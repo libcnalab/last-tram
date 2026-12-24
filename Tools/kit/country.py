@@ -204,6 +204,19 @@ class Country:
                     o = np.array((way[0], 0, way[1])) * side; sag = (top + last) / 2 - (0, 0.5, 0)
                     s.rod(BLACK, last + o, sag + o, 0.012, 3); s.rod(BLACK, sag + o, top + o, 0.012, 3)
             last = top; self.solids.append(((x, y + 3.0, z), (0.3, 6.0, 0.3)))
+        # And along the roads that leave it: the wire goes where the mast, the chapel and the quarry are.
+        for line, _ in self.byways.values():
+            last = None
+            for i in range(6, len(line) - 6, 9):
+                a, b = line[i - 1], line[i + 1]; way = (b - a) / np.linalg.norm(b - a); r = np.array((-way[1], way[0])); x, z = line[i] + r * (ROAD / 2 + 3.2); y = self.height(x, z)
+                if any(math.hypot(x - px, z - pz) < radius * 0.7 for px, pz, radius in self.pads): last = None; continue      # Not across what is built.
+                s.rod(M['planks'], (x, y - 0.3, z), (x, y + 7.0, z), 0.11, 6); s.rod(M['planks'], (x - way[0] * 0.9, y + 6.5, z - way[1] * 0.9), (x + way[0] * 0.9, y + 6.5, z + way[1] * 0.9), 0.05, 4)
+                top = np.array((x, y + 6.6, z))
+                if last is not None and np.linalg.norm(top - last) < 80:
+                    for side in (-0.8, 0.8):
+                        o = np.array((way[0], 0, way[1])) * side; sag = (top + last) / 2 - (0, 0.5, 0)
+                        s.rod(BLACK, last + o, sag + o, 0.012, 3); s.rod(BLACK, sag + o, top + o, 0.012, 3)
+                last = top; self.solids.append(((x, y + 3.0, z), (0.3, 6.0, 0.3)))
         self.save(s, 'Poles')
 
     def spot(self, i, aside):
