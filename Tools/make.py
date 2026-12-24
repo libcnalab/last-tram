@@ -49,6 +49,19 @@ def city_scene(town):
         if shape.parts: shape.place().save(f'City/Solid{k}'); s.add(f'Solid {k}', parent=solid, ModelCollider={'model': Asset(f'Models/City/Solid{k}.glb')})
     tube = s.add('Tunnel Lamps')      # Not among the lamps of the streets: these burn by day.
     for k, (x, y, z) in enumerate(town.tunnel_lamps): s.add(f'Tunnel Light {k}', (x, y, z), parent=tube, Light={'kind': 'Point', 'color': [255, 214, 150, 255], 'intensity': 2.4, 'range': 13.0, 'drawDistance': 130.0})
+    # Rooms one walks into: each lies deep under its house, where nothing of the town is, and a door in the street and
+    # one in the room lead from one to the other.
+    from kit import rooms, prefabs as figures
+    built = rooms.make(); under = s.add('Rooms')
+    for name, x, z, looks in town.doors:
+        room = built[name]; rx, ry, rz = round(x - room.wide / 2, 2), -40.0, round(z - room.deep / 2, 2); here = s.add(name, (rx, ry, rz), parent=under)
+        s.add(name + ' Room', parent=here, ModelRenderer={'model': Asset(f'Models/Rooms/{name}.glb'), 'castShadows': False}); s.add(name + ' Solid', parent=here, ModelCollider={'model': Asset(f'Models/Rooms/{name}Solid.glb')})
+        for k, at in enumerate(room.lamps): s.add(f'{name} Lamp {k}', at, parent=here, Light={'kind': 'Point', 'color': [255, 214, 164, 255], 'intensity': 1.6, 'range': 8.0, 'drawDistance': 60.0})
+        for who, called, px, pz, heading, idle in room.people: figures.person(s, who, (px, 0.05, pz), heading, parent=here, title=called, mind='Stand', idle=idle)
+        for k, (kind, px, pz, reach) in enumerate(room.sold): s.add(f'{name} {kind}', (px, 0.1, pz), parent=here, G_Service={'kind': kind, 'reach': reach})
+        ahead = (0.0, 1.5) if looks == 0 else (0.0, -1.5)
+        s.add(name + ' Inside', (room.entry[0], 0.1, room.entry[1]), parent=here, turn=180); s.add(name + ' Outside', (x + ahead[0], city.KERB + 0.05, z + ahead[1]), turn=looks)
+        s.add(name + ' Way In', (x, city.KERB + 1.0, z), G_Door={'to': name + ' Inside', 'prompt': 'Go in', 'reach': 1.9}); s.add(name + ' Way Out', (room.door[0], 1.0, room.door[1]), parent=here, G_Door={'to': name + ' Outside', 'prompt': 'Go out', 'reach': 1.5})
     shops = s.add('Services')
     for k, (kind, x, z, reach) in enumerate(town.services): s.add(f'{kind} {k}', (x, city.KERB, z), parent=shops, G_Service={'kind': kind, 'reach': reach})
     things, lamps = s.add('Things'), s.add('Lamps')

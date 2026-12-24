@@ -10,7 +10,7 @@ enum class Faction { Civilian, Police, Friends, Rivals, Player, Mob };  // Mob: 
 /** @brief What somebody has in hand. */
 enum class Arm { None, Fists, Bat, Pistol, Shotgun, Tommy };
 /** @brief What somebody does when nobody tells them. */
-enum class Mind { None, Stroll, Stand, Guard, Attack, Follow, Flee, Cower };
+enum class Mind { None, Stroll, Stand, Guard, Attack, Follow, Flee, Cower, Pace };  // Pace: to a place and back, with a rest at either end: somebody of the country.
 
 /**
  * @brief Anybody in Port Merrow: walks, stands, sits in a car, is hurt and dies, holds a weapon and uses it.
@@ -32,6 +32,7 @@ public:
     float apart_ = 0.0f;        // Seconds its leader has been on another floor than it.
     EntityRef follows;       ///< Whom it goes after, when its mind is to follow.
     bool keep = false;       ///< Stays in the scene when it is far away or dead: somebody of a mission.
+    Vector3 paceTo;          ///< Where it goes to and comes back from, when its mind is to pace: so far from where it stands.
     bool bounty = false;     ///< One of the town's gangsters: in a free ride there is money for whoever outlives him.
 
     /** @brief Gives it another mind, and that is what it comes back to when a fight or a fright is over. */
@@ -119,6 +120,8 @@ private:
     float aisleWide_ = 0.6f, aisleLong_ = 4.0f, turnedIn_ = 0.0f;
     bool seated_ = false, driving_ = false, over_ = false, taken_ = false;
     float halt_ = 0.0f, power_ = 1.0f;
+    Vector3 home_;       // Where it stood when the scene began.
+    bool out_ = true;    // Whether it is on its way there, or back.
     Vector3 before_;
     // Of its mind.
     EntityHandle foe_;

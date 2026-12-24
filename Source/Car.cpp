@@ -14,6 +14,7 @@ void Car::describe(ComponentType<Car>& type)
     type.enumField("driver", &Car::driver, {{"None", Driver::None}, {"Player", Driver::Player}, {"Traffic", Driver::Traffic}, {"Police", Driver::Police}, {"Script", Driver::Script}, {"Chase", Driver::Chase}});
     type.field("cruise", &Car::cruise).tooltip("Metres a second, when the town drives it.");
     type.field("fuel", &Car::fuel).tooltip("Litres in the tank, of fifty.");
+    type.field("dented", &Car::dented).tooltip("How much of it is pushed in, all four sides together.");
     type.field("locked", &Car::locked).tooltip("Its doors are shut: who wants it has to force one.");
 }
 
@@ -27,8 +28,27 @@ void Car::mend()
 {
     health = 100.0f;
     leaking_ = false;
+    for (float& one : dents_) { one = 0.0f; }
+    showDents();
     std::size_t at = 0;
     for (Entity* child : entity().children()) { if (Wheel* wheel = child->get<Wheel>(); wheel != nullptr && at < grips_.size()) { wheel->grip = grips_[at++]; } }
+}
+
+void Car::dent(const Vector3& lostHere, float lost)
+{
+    // What the car lost in speed, as the car itself has it: lost towards its back, it ran into something with its
+    // front; towards its right, something came at it from the left.
+    const int where = std::fabs(lostHere.z) >= std::fabs(lostHere.x) ? (lostHere.z > 0.0f ? 0 : 1) : (lostHere.x > 0.0f ? 2 : 3);
+    dents_[where] = std::min(dents_[where] + (lost - 2.0f) / 11.0f, 1.0f);
+    // A front that is pushed in far enough has no lamps left.
+    showDents();
+}
+
+void Car::showDents()
+{
+    constexpr const char* kForms[] = {"Front", "Rear", "Left", "Right"};
+    dented = dents_[0] + dents_[1] + dents_[2] + dents_[3];
+    if (ModelAnimation* body = entity().get<ModelAnimation>()) { for (int k = 0; k < 4; ++k) { body->setShape(kForms[k], dents_[k]); } }
 }
 
 int Car::gear() const
@@ -156,7 +176,10 @@ void Car::explode()
         body->angularVelocity = body->angularVelocity + Vector3{dice().between(-2.0f, 2.0f), dice().between(-1.0f, 1.0f), dice().between(-2.0f, 2.0f)};
     }
     playSound(entity(), "Boom");
-    // What is left is black: tin, glass and tyres alike.
+    // Nothing of it keeps its form,
+    for (float& one : dents_) { one = std::max(one, 0.85f); }
+    showDents();
+    // and what is left is black: tin, glass and tyres alike.
     const AssetRef burnt{Uuid::parse(Stock::kBurnt)};
     std::vector<Entity*> all{&entity()};
     for (std::size_t i = 0; i < all.size(); ++i)
@@ -328,12 +351,15 @@ void Car::onFixedUpdate(float step)
     if (vehicle == nullptr || body == nullptr) { return; }
     // A blow is a speed that is gone within one step.
     const float lost = length(body->velocity - lastVelocity_);
+    blow_ = body->velocity - lastVelocity_;
     lastVelocity_ = body->velocity;
     if (lost > 2.2f && noise_ <= 0.0f)
     {
         noise_ = 0.35f;
         playSound(entity(), lost > 5.0f ? "Crash" : "Bump");
         hurt((lost - 2.0f) * 4.0f, nullptr);
+        const Quaternion turned = transform().world().rotation;
+        dent(rotate(Quaternion{-turned.x, -turned.y, -turned.z, turned.w}, blow_), lost);
         if (Game* game = theOnly<Game>(world()); game != nullptr && driver == Driver::Player && lost > 4.0f) { game->crashed(lost); }
     }
     noise_ = std::max(noise_ - step, 0.0f);
@@ -474,7 +500,7 @@ void Car::onUpdate(float elapsed)
             driver = Driver::None;
         }
     }
-    if (Entity* lamps = childOf(entity(), "Lamps")) { lamps->setEnabled(manned && game != nullptr && game->isDark()); }
+    if (Entity* lamps = childOf(entity(), "Lamps")) { lamps->setEnabled(manned && game != nullptr && game->isDark() && dents_[0] < 0.55f); }  // A front pushed in that far has no lamps left.
     if (Entity* smoke = childOf(entity(), "Smoke")) { smoke->setEnabled(health < 45.0f); }
     if (Entity* siren = childOf(entity(), "Siren"))
     {

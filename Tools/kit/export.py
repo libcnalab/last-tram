@@ -60,5 +60,8 @@ def country(land):
     from . import country as lands_; lands_ox, lands_oz = lands_.OX, lands_.OZ
     """The road of the country, for the cars that the game drives there: every other point of it."""
     out = ['// Written by Tools/make.py from Tools/kit/country.py: the road north of Port Merrow. Do not change it here.', '#pragma once', '', 'namespace Country', '{',
-           '    inline constexpr float kRoad[][3] = {' + ', '.join(f'{{{x + lands_ox:.1f}f, {land.level[i] + 0.1:.2f}f, {z + lands_oz:.1f}f}}' for i, (x, z) in enumerate(land.path) if i % 2 == 0) + '};', '}', '']
+           '    inline constexpr float kRoad[][3] = {' + ', '.join(f'{{{x + lands_ox:.1f}f, {land.level[i] + 0.1:.2f}f, {z + lands_oz:.1f}f}}' for i, (x, z) in enumerate(land.path) if i % 2 == 0) + '};',
+           '    /** @brief The roads from the town to that one, each from where a street of the town ends to where it joins: all their points one after another, and how many each has. */',
+           '    inline constexpr float kWays[][3] = {' + ', '.join(f'{{{x + lands_ox:.1f}f, {high[i] + 0.1:.2f}f, {z + lands_oz:.1f}f}}' for line, high, _ in land.ways for i, (x, z) in enumerate(line) if i % 2 == 0) + '};',
+           '    inline constexpr int kWayPoints[] = {' + ', '.join(str(len(range(0, len(line), 2))) for line, _, _ in land.ways) + '};', '}', '']
     write_if_new(ROOT / 'Source' / 'Country.hpp', '\n'.join(out))

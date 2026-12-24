@@ -2,6 +2,14 @@
 #include "Service.hpp"
 
 CNA_GAMEPLAY_COMPONENT(Service, "LastTram.Service")
+CNA_GAMEPLAY_COMPONENT(Door, "LastTram.Door")
+
+void Door::describe(ComponentType<Door>& type)
+{
+    type.field("to", &Door::to).tooltip("The name of an entity: where one stands afterwards, and as it is turned.");
+    type.field("prompt", &Door::prompt).tooltip("What the player is told: Go in, Go out.");
+    type.field("reach", &Door::reach).tooltip("How near one has to be, in metres.");
+}
 
 void Service::describe(ComponentType<Service>& type)
 {

@@ -68,6 +68,7 @@ def road_path():
 class Country:
     def __init__(self):
         self.h = heights(); self.path = road_path(); self.models, self.things, self.solids, self.marks, self.pads = [], [], [], {}, []
+        self.walkers = []      # Who goes to and fro out there: where from, how far in the world's measure, and who.
         self.sites, self.services, self.folk, self.lights = {}, [], [], []      # What is built where; where money buys something; who stands about; what burns by night.
         n = SIDE + 1; gz, gx = np.mgrid[0:n, 0:n] * CELL
         # Towards the town the land comes down to the level of its streets; and the river cuts its bed through all of it.
@@ -275,6 +276,9 @@ class Country:
         """A place given as something built has it: so far along the road from its middle, so far towards the road. @return x, y, z as the world has them, and a heading."""
         x, y, z, heading = at; a = math.radians(heading); c, s_ = math.cos(a), math.sin(a)
         return x + lx * c + lz * s_ + OX, y, z - lx * s_ + lz * c + OZ, heading + turn
+    def span(self, at, lx, lz, tx, tz):
+        """From one place of a site to another, as the world has it: what somebody who paces is told."""
+        a, b = self.within(at, lx, lz), self.within(at, tx, tz); return (b[0] - a[0], 0.0, b[2] - a[2])
     def site(self, name, where, build):
         """Something built on level ground beside the road: its model, where it stands, and what of it stops things."""
         x, y, z, heading = self.spot(*where); at = (x, y, z, heading - 90.0); heading = at[3]      # Turned so that what is built looks at the road: its own +z goes towards it.
@@ -299,6 +303,8 @@ class Country:
             for k in range(9): s.box(M['planks'], (-60 + k * 13.0 - 0.06, 0, 44.9), (-60 + k * 13.0 + 0.06, 1.1, 45.1), 1.0, 'b')
             for yy in (0.45, 0.95): s.rod(M['planks'], (-60, yy, 45.0), (44, yy, 45.0), 0.04, 4)
             self.folk += [(self.within(at, -8.0, 33.0, 60), 'Man1', 'Talk'), (self.within(at, -6.6, 33.8, -120), 'Lady2', 'Talk'), (self.within(at, 60.0, 29.0, 0), 'Man5', 'Wait'), (self.within(at, -76.0, 30.5, 20), 'Lady4', 'Idle'), (self.within(at, 22.0, 30.0, 180), 'Man3', 'Smoke')]
+            # And those who have somewhere to go: along the green, to the store and back, to chapel.
+            for (lx, lz), (tx, tz), who in (((-40.0, 36.0), (38.0, 36.0), 'Lady1'), ((30.0, 31.0), (58.0, 30.0), 'Man2'), ((-20.0, 29.5), (-72.0, 31.0), 'Lady3'), ((10.0, 8.0), (10.0, 30.0), 'Man6'), ((-50.0, 40.0), (20.0, 41.0), 'Man4')): self.walkers.append((self.within(at, lx, lz), self.span(at, lx, lz, tx, tz), who))
             return [((px, 0.8, 32.0), (0.7, 1.6, 0.6)) for px in (58.5, 64.5)] + [((-78.9, 4.5, 26.9), (3.4, 9.0, 3.1))]
         self.site('village', VILLAGE, build)
     def sawmill(self):
@@ -314,6 +320,7 @@ class Country:
                 for k, (dy, dz) in enumerate(((0.35, -0.75), (0.35, 0.0), (0.35, 0.75), (0.95, -0.38), (0.95, 0.38), (1.55, 0.0))): s.lathe(bark, [(-4.5, 0.0), (-4.5, 0.33), (4.5, 0.31), (4.5, 0.0)], 8, (cx, dy, cz + dz), axis='x', metres=2.0)
             for k in range(4): s.box(wood, (8.0, 0.05 + k * 0.32, 10.0), (13.0, 0.3 + k * 0.32, 12.2), 2.0)      # And boards.
             self.folk += [(self.within(at, 3.0, 6.5, 30), 'Man4', 'Wait'), (self.within(at, -15.0, 12.5, 140), 'Man6', 'Smoke')]
+            self.walkers.append((self.within(at, -20.0, 8.0), self.span(at, -20.0, 8.0, 9.0, 8.5), 'Man1'))      # From the logs to the boards and back.
             return [((cx, 1.0, cz), (9.0, 2.0, 2.4)) for cx, cz in ((-24.0, 16.0), (-12.0, 18.0), (22.0, 14.0))] + [((0.0, 2.2, -12.07), (36.3, 4.4, 0.3)), ((0.0, 0.45, -5.5), (12.0, 0.9, 2.0)), ((10.5, 0.7, 11.1), (5.0, 1.4, 2.2))] \
                 + [((float(px), 2.3, pz), (0.3, 4.6, 0.3)) for px in np.arange(-18, 18.1, 6.0) for pz in (-12.0, 2.0)]
         self.site('sawmill', SAWMILL, build)
@@ -344,6 +351,7 @@ class Country:
                 s.box(wood, (-1.1, 1.38, -2.86), (1.1, 1.52, -2.78), 1.0); s.rod(wood, (0, 0.2, 4.1), (0, 1.3, 3.9), 0.03, 4); s.place()
             plane(20.0, 24.0, 35.0)
             self.folk += [(self.within(at, 24.0, 28.5, -100), 'Man2', 'Wait')]
+            self.walkers.append((self.within(at, 26.0, 26.0), self.span(at, 26.0, 26.0, 52.0, 27.0), 'Man5'))    # Between the aeroplane and the hangar.
             return [((x0, 2.0, (z0 + z1) / 2), (0.3, 4.0, z1 - z0)), ((x1, 2.0, (z0 + z1) / 2), (0.3, 4.0, z1 - z0)), (((x0 + x1) / 2, 2.0, z1), (x1 - x0, 4.0, 0.3)), ((20.0, 1.4, 24.5), (7.0, 2.8, 6.5)), ((-30.0, 3.5, 26.0), (0.3, 7.0, 0.3))]
         self.site('airfield', AIRFIELD, build)
     def shore(self, i, back=7.0):

@@ -50,6 +50,7 @@ private:
 
     std::vector<EntityHandle> driving_, walking_, roaming_;  // Those of the town, and the few on the road round the lake.
     std::vector<Vector3> road_;
+    std::vector<std::vector<Vector3>> ways_;  // The roads between the town and the one round the lake, each from the town outwards.
     std::map<std::uint32_t, EntityHandle> standing_;
     std::vector<EntityHandle> shown_;  ///< Of each kind one, below the ground, for a few frames: so that it is read now.
     int showing_ = 0;

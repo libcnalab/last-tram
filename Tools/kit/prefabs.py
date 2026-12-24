@@ -19,6 +19,7 @@ def car(s, name, tint, info, at=(0, 0, 0), turn=0, parent=None, title=None, **mo
                  Vehicle={'topSpeed': info['speed'], 'acceleration': info['pull'], 'braking': 9.0, 'centerOfMass': [0, -0.32, 0], 'steepestLean': 60.0},
                  BoxCollider={'size': [1.56, 0.62, long], 'center': [0, 0.68, middle], 'friction': 0.3},
                  ModelRenderer={'model': Asset(f'Models/Cars/{name}{tint}.glb'), 'farModel': Asset(f'Models/Cars/{name}{tint}Far.glb'), 'farDistance': 38.0, 'drawDistance': 260.0},
+                 ModelAnimation={'clip': '', 'playing': False},      # For its dents: the forms of its body that the game gives it more and more of.
                  G_Car={'model': name, **more})
     top = info['top']; back = info['rear'] if not truck else info['cowl'] + 1.3
     s.add('Cabin', (0, 0, 0), parent=root, BoxCollider={'size': [info['half'] * 2 - 0.06, top - info['belt'], back - info['cowl'] - 0.3], 'center': [0, (top + info['belt']) / 2, (back + info['cowl']) / 2 + 0.05], 'friction': 0.3})

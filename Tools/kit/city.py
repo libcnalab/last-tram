@@ -199,6 +199,7 @@ class City:
     def __init__(self):
         self.models, self.colliders, self.props, self.lamps, self.marks, self.signals = [], [], [], [], {}, []
         self.tunnel_lamps = []   # Lamps that burn by day too: where each hangs.
+        self.doors = []          # Rooms one walks into: which, where its door is in the street, and which way one looks who comes out of it (0 south, 180 north).
         self.services = []  # Where money buys something: what, where, and how near one has to be.
         self.slabs = []     # What stops things and is no box: triangles, three corners each, solid from the side they go round anticlockwise.
         self.sign = 0
@@ -319,7 +320,7 @@ class City:
         s.box(M['limestone'], (cx - 6.2, KERB + 3.6, front), (cx + 6.2, KERB + 4.4, front + 3.7), 3.0); board(s, 'hospital', (cx, front + 3.7), KERB + 4.0, (0, 1), 8.6, 0.06)
         s.box(white, (cx - 1.5, 6.6, front + 0.05), (cx + 1.5, 9.6, front + 0.14), 1.0, 'n'); s.box(cross, (cx - 0.35, 7.0, front + 0.14), (cx + 0.35, 9.2, front + 0.2), 1.0, 'n'); s.box(cross, (cx - 1.1, 7.75, front + 0.14), (cx + 1.1, 8.45, front + 0.2), 1.0, 'n')
         for a in (-9.0, 9.0): self.prop('bench', cx + a, front + 6.0, 0); self.prop('tree2', cx + a * 1.9, Z - 6.0, rng.uniform(0, 360))
-        self.marks['hospital'] = (cx, front + 5.0); self.service('doctor', cx, front + 1.4, 3.6)
+        self.marks['hospital'] = (cx, front + 5.0); self.doors.append(('Hospital', cx, front + 0.7, 0))      # The doctor is within.
     def garage(self, s, x, z, X, Z, rng):
         """Voss Auto Repair: a hall with three doors to Quay Street and pumps before it; behind it a yard, and along the
         street to the north a row of shops, the gunsmith's among them."""
@@ -327,6 +328,7 @@ class City:
         h = self.house(s, 'W', x + 5 * BAY, Z - 9 * BAY, X - 5 * BAY, Z, 'nsew', rng, 1, 'works', 'gates1'); self.sawtooth(s, h, rng); board(s, 'garage', (cx, Z + 0.02), STREET + 0.1, (0, 1), 12.0, 0.15)
         for k in range(8): self.prop(rng.choice(['tyre', 'barrel', 'crate', 'tyre']), rng.uniform(x + 2, x + 5 * BAY - 2), rng.uniform(Z - 9 * BAY, Z - 3), rng.uniform(0, 360))
         self.pumps(s, cx - 13.0, Z + WALK, 1); self.service('repair', cx + 12.0, Z + WALK + 2.6, 7.5); self.marks['garageVoss'] = (cx + 12.0, Z + WALK + 2.6)
+        s.box(M['panel'], (cx + 19.9, KERB, Z), (cx + 21.1, KERB + 2.15, Z + 0.07), 1.2, 'n'); self.doors.append(('Workshop', cx + 20.5, Z + 0.7, 0))      # A door for those who come on foot.
         # The row to the north: the gunsmith in the middle of it, his three windows side by side.
         at = 0
         for k, n in enumerate((6, 5, 6, 5, 6)):
@@ -334,7 +336,7 @@ class City:
             hh = self.house(s, 'S', a, z, b, z + deep, 'n' + ('w' if k == 0 else '') + ('e' if k == 4 else ''), rng, 3 if mine else None, 'dark' if mine else None, 'homes4' if mine else None)
             if mine:
                 board(s, 'guns', ((a + b) / 2, z - 0.02), STREET - 0.745, (0, -1), 9.0, 0.1); self.marks['gunsmith'] = ((a + b) / 2, z - 2.0)
-                for q, kind in enumerate(('pistol', 'shotgun', 'tommy')): self.service(kind, (a + b) / 2 + (q - 1) * 2.6, z - 1.3, 1.3)
+                self.doors.append(('Gunsmith', (a + b) / 2, z - 0.7, 180))      # What he sells, he sells over his counter.
 
 
     def gable(self, s, h):

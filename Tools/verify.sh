@@ -88,10 +88,13 @@ play tunnelplayer Scenes/Dev/TunnelPlayer.cnascene 1100 '40 +W'
 played taxiwhole tunneltown bridgetown tunnelplayer
 play lock Scenes/Dev/Lock.cnascene 420 '30 +U'
 play clock Scenes/Dev/Clock.cnascene 300 ''
+play roomin Scenes/Dev/Rooms.cnascene 110 $'60 +U\n64 -U'
+play roomout Scenes/Dev/Rooms.cnascene 220 $'60 +U\n64 -U\n150 +U\n154 -U'
+play dent Scenes/Dev/Dent.cnascene 420 '40 +W'
 play intro Scenes/Intro.cnascene 420 ''
 play extreme Scenes/FreeRideExtreme.cnascene 300 ''
 play gears Scenes/Dev/Gears.cnascene 420 $'30 +G\n34 -G\n60 +W'
-played lock gears clock intro extreme
+played lock gears clock intro extreme dent roomin roomout
 
 # A free ride: one walks, the town fills with cars and people, and nobody is hurt by standing about.
 expect ride "sum('LastTram.Car' in e['components'] for e in world['entities']) >= 12"
@@ -134,6 +137,8 @@ sys.exit(0 if saved.get('money') == 160 and saved.get('chapter') == 2 else 1)" |
 # The country: the ground carries one, the car that stands there is got into and driven along the road.
 expect country "part('Start', 'Car')['driver'] == 'Player' and by['Start']['position'][1] > 1.0 and abs(by['Start']['position'][1] - by['Emil']['position'][1]) < 2.0"
 expect country "sum(e['name'].startswith('Ground') for e in world['entities']) > 200"
+# Out there people have somewhere to go: one of the village has left where the scene put her.
+expect country "(lambda was, now: sum((a - b) ** 2 for a, b in zip(was, now)) ** 0.5 > 3.0)(next(e for e in __import__('json').load(open('$root/Scenes/Land.cnascene'))['entities'] if e['name'] == 'Walker 0')['components']['CNA.Transform']['position'], by['Walker 0']['position'])"
 
 # saved <name> <python that is true of `saved`, the values of the saved game>
 saved() {
@@ -196,6 +201,11 @@ expect gears "text('HudGear') == '1.' and by['Start']['position'][0] > 128"
 expect clock "by['FailedMenu']['active'] and text('FailedWhy') == 'Too late.'"
 expect intro "text('HudTitle') == 'Port Merrow, 1931'"
 expect extreme "text('HudGoal').startswith('Free Ride Extreme.') and 'Fares' in text('HudGoal')"
+# A car that runs into a wall is pushed in, and shows it.
+expect dent "part('Start', 'Car')['dented'] > 0.05 and part('Start', 'Car')['health'] < 100"
+# Through the door of the hospital one stands in its room, deep under the house, where the sister is; and through the room's door in the street again.
+expect roomin "by['Emil']['position'][1] < -30 and near('Emil', 'Sister', 8) and part('Emil', 'Person')['health'] == 100"
+expect roomout "-1 < by['Emil']['position'][1] < 2"
 # Two officers to a car of the police.
 expect patrols "sum(1 for e in world['entities'] if e['components'].get('LastTram.Car', {}).get('driver') == 'Police') >= 1"
 expect patrols "sum(1 for e in world['entities'] if e['components'].get('LastTram.Person', {}).get('faction') == 'Police') == 2 * sum(1 for e in world['entities'] if e['components'].get('LastTram.Car', {}).get('driver') == 'Police')"

@@ -98,6 +98,35 @@ void Player::use(Person& person)
     });
     Car* near = nullptr;
     RailCar* stopped = nullptr;
+    // A door, into a room or out of it.
+    Door* door = nullptr;
+    if (thing == nullptr)
+    {
+        float nearest = 1000.0f;
+        world().each<Door>([&](Door& one) {
+            const Vector3 there = one.entity().transform().worldPosition();
+            const float away = flatDistance(there, here);
+            if (away < one.reach && away < nearest && std::fabs(there.y - here.y) < 2.5f) { nearest = away; door = &one; }
+        });
+    }
+    if (door != nullptr)
+    {
+        prompt_ = door->prompt;
+        if (input().wasPressed("Use"))
+        {
+            if (const Entity* at = world().find(door->to))
+            {
+                // Where it leads, turned as what stands there is turned; and the picture looks the same way.
+                const Studio::WorldTransform there = at->transform().world();
+                transform().setWorldPosition(there.position);
+                const float heading = headingOf(rotate(there.rotation, {0.0f, 0.0f, 1.0f}));
+                person.face(heading);
+                transform().rotation = turned(heading);
+                if (FollowCamera* camera = theOnly<FollowCamera>(world())) { camera->lookAlong(heading); }
+            }
+        }
+        return;
+    }
     // Then a counter where something is sold, if one needs what it sells.
     Game* game = theOnly<Game>(world());
     Service* shop = thing == nullptr && game != nullptr ? game->serviceAt(here, false) : nullptr;
@@ -113,7 +142,7 @@ void Player::use(Person& person)
             if (&one == &person || one.isSeated() || std::fabs(one.transform().worldPosition().y - here.y) > 1.5f) { return; }
             const float away = flatDistance(one.transform().worldPosition(), here);
             if (one.leaves() != Arm::None && away < nearest) { nearest = away; fallen = &one; }
-            if (!one.isDead() && away < close && (one.faction == Faction::Civilian || one.faction == Faction::Police || one.faction == Faction::Mob) && (one.mind == Mind::Stroll || one.mind == Mind::Stand) && !one.keep) { close = away; met = &one; }
+            if (!one.isDead() && away < close && (one.faction == Faction::Civilian || one.faction == Faction::Police || one.faction == Faction::Mob) && (one.mind == Mind::Stroll || one.mind == Mind::Stand || one.mind == Mind::Pace) && !one.keep) { close = away; met = &one; }
         });
     }
     if (fallen != nullptr) { met = nullptr; }

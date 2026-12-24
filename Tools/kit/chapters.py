@@ -785,6 +785,12 @@ def trials():
     car(s, 'Calder', 'Grey', 'Start', (123.0, 289.72), -90); s.write()
     # A time that was given runs out, and that is the end of it.
     s, _ = scene('Dev/Clock', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='clock 2 "Too late."\n'); s.write()
+    # A car that is driven into a wall has its front pushed in.
+    s, _ = scene('Dev/Dent', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='seat Player Start wheel\n')
+    car(s, 'Calder', 'Grey', 'Start', (123.0, 281.0), 180); s.write()
+    # A room is gone into by its door in the street, and left by the door in the room.
+    hx = city.street_x(9) + city.ROAD / 2 + city.WALK + city.BLOCK_W / 2; hz = city.ROAD / 2 + city.WALK + 13 * city.BAY
+    s, _ = scene('Dev/Rooms', 'day', at=(hx, 0.3, hz + 1.7), turn=180, cars=0, walkers=0, police=0.0); s.write()
     # A car of the police has two officers in it.
     s, _ = scene('Dev/Patrols', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=8, walkers=0, police=1.0); s.write()
 

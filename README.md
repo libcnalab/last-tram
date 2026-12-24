@@ -50,7 +50,7 @@ The keys are those of the game it takes after, as far as they could be found out
 | Shift; Caps Lock | walk while it is held; walk until it is pressed again |
 | E or Numpad 0 | jump |
 | Q or Ctrl | down on one's heels, and up again |
-| Right mouse button or U | get in, board, use, buy; speak to somebody in the street; take a dead man's gun; held, it forces the door of a car that is shut |
+| Right mouse button or U | get in, board, use, buy; go in by a door, and out; speak to somebody in the street; take a dead man's gun; held, it forces the door of a car that is shut |
 | Left mouse button or F | fire; a gun that is drawn is aimed where the cross is. In a streetcar and on the elevated too. With the fists or a bat: hold to wind up, let go to strike |
 | Mouse wheel, Page Up, Page Down; 1 2 3 4 | another weapon |
 | L or R | reload |
@@ -83,7 +83,7 @@ Every one of them can be changed in the game, under Options and Controls; what t
 Money comes from the chapters of the story and, in a free ride, from fast driving (a dollar for every second above
 sixty miles an hour, two above eighty), from fares (sit in a cab, stop beside whoever waves, take them where they
 say) and from the town's gangsters (forty dollars a man, a hundred a car). It goes
-to the doctor at St. Bride's Hospital, to Voss's garage, to Harlow the gunsmith, and into the tank: a car has fifty
+to the doctor at St. Bride's Hospital and to Harlow the gunsmith, whose doors one goes in by, to Voss's garage, and into the tank: a car has fifty
 litres, a bar under the speedometer shows them, and pumps stand at the kerb in town and at two places on Shore Road.
 The map shows all of them. A fine is ten dollars; an arrest in a free ride is fifty and what one carried.
 

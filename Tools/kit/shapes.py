@@ -29,7 +29,9 @@ def rot_y(degrees):
     return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
 
 class Shape:
-    def __init__(self): self.parts, self.turn, self.at = {}, np.eye(3), np.zeros(3)
+    def __init__(self):
+        self.parts, self.turn, self.at = {}, np.eye(3), np.zeros(3)
+        self.shapes = {}      # Other forms the model can take, by name: each says where every point of it is then. They become morph targets.
     def place(self, at=(0, 0, 0), degrees=0): self.at, self.turn = np.asarray(at, float), rot_y(degrees); return self
     def soup(self, material, points, normals, uvs):
         """@param points Three to a triangle, anticlockwise from outside."""
@@ -155,6 +157,10 @@ class Shape:
             materials.append(material.json(picture))
             meshes.append({'name': material.name, 'primitives': [{'attributes': {'POSITION': add(unique[:, :3].copy(), 'VEC3', 34962, True), 'NORMAL': add(unique[:, 3:6].copy(), 'VEC3', 34962), 'TEXCOORD_0': add(unique[:, 6:].copy(), 'VEC2', 34962)},
                                                               'indices': add(index.reshape(-1).astype(np.uint32), 'SCALAR', 34963), 'material': len(materials) - 1}]})
+            if self.shapes:      # How far each point is from where it was, in each of the model's other forms.
+                where = unique[:, :3].astype(np.float64)
+                meshes[-1]['primitives'][0]['targets'] = [{'POSITION': add(np.round(form(where.copy()) - where, 4).astype(np.float32), 'VEC3', 34962, True)} for form in self.shapes.values()]
+                meshes[-1]['weights'] = [0.0] * len(self.shapes); meshes[-1]['extras'] = {'targetNames': list(self.shapes)}
             nodes.append({'name': material.name, 'mesh': len(meshes) - 1})
         doc = {'asset': {'version': '2.0', 'generator': 'Last Tram'}, 'scene': 0, 'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': nodes, 'meshes': meshes, 'materials': materials,
                'accessors': accessors, 'bufferViews': views, 'buffers': [{'byteLength': len(blob)}]}

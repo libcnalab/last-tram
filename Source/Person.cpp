@@ -35,7 +35,8 @@ void Person::describe(ComponentType<Person>& type)
     type.field("health", &Person::health);
     type.enumField("faction", &Person::faction, {{"Civilian", Faction::Civilian}, {"Police", Faction::Police}, {"Friends", Faction::Friends}, {"Rivals", Faction::Rivals}, {"Player", Faction::Player}, {"Mob", Faction::Mob}});
     type.enumField("arm", &Person::arm, {{"None", Arm::None}, {"Fists", Arm::Fists}, {"Bat", Arm::Bat}, {"Pistol", Arm::Pistol}, {"Shotgun", Arm::Shotgun}, {"Tommy", Arm::Tommy}});
-    type.enumField("mind", &Person::mind, {{"None", Mind::None}, {"Stroll", Mind::Stroll}, {"Stand", Mind::Stand}, {"Guard", Mind::Guard}, {"Attack", Mind::Attack}, {"Follow", Mind::Follow}, {"Flee", Mind::Flee}, {"Cower", Mind::Cower}});
+    type.enumField("mind", &Person::mind, {{"None", Mind::None}, {"Stroll", Mind::Stroll}, {"Stand", Mind::Stand}, {"Guard", Mind::Guard}, {"Attack", Mind::Attack}, {"Follow", Mind::Follow}, {"Flee", Mind::Flee}, {"Cower", Mind::Cower}, {"Pace", Mind::Pace}});
+    type.field("paceTo", &Person::paceTo).tooltip("For a mind that paces: so far from where it stands it goes, and comes back.");
     type.field("walk", &Person::walk).tooltip("The animation it walks with: Walk, WalkCasual, WalkStern, WalkLady, Limp.");
     type.field("idle", &Person::idle).tooltip("The animation it stands with: Idle, Wait, Talk, Argue, Smoke, Sad.");
     type.field("accuracy", &Person::accuracy).range(0.0f, 1.0f);
@@ -77,6 +78,7 @@ void Person::onStart()
     const Vector3 ahead = rotate(transform().world().rotation, {0.0f, 0.0f, 1.0f});
     heading_ = headingOf(ahead);
     before_ = transform().worldPosition();
+    home_ = before_;
     loaded_ = infoOf(arm).rounds;
     calm_ = mind == Mind::Attack ? Mind::Guard : mind == Mind::Flee || mind == Mind::Cower ? Mind::Stand : mind;
     lane_ = dice().between(-1.0f, 1.0f);
@@ -473,13 +475,22 @@ void Person::fight(float elapsed)
 void Person::think(float elapsed)
 {
     // Spoken to, one stands and listens; unless there is something worse to mind.
-    if (halt_ > 0.0f && (mind == Mind::Stroll || mind == Mind::Stand)) { halt_ -= elapsed; go({}); return; }
+    if (halt_ > 0.0f && (mind == Mind::Stroll || mind == Mind::Stand || mind == Mind::Pace)) { halt_ -= elapsed; go({}); return; }
     halt_ = 0.0f;
     switch (mind)
     {
         case Mind::None: break;
         case Mind::Stroll: walkRound(elapsed); break;
         case Mind::Stand: go({}); break;
+        case Mind::Pace:
+        {
+            // There, a rest, back, a rest: what one sees of anybody who has something to do in a yard.
+            const Vector3 to = flat((out_ ? home_ + paceTo : home_) - transform().worldPosition());
+            if (length(to) < 0.6f) { out_ = !out_; halt_ = dice().between(2.5f, 7.0f); go({}); break; }
+            face(headingOf(to));
+            go(normalize(to) * pace_);
+            break;
+        }
         case Mind::Guard:
         case Mind::Attack: fight(elapsed); break;
         case Mind::Follow:

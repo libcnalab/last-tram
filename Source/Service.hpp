@@ -16,3 +16,17 @@ public:
     std::string kind = "fuel";  ///< fuel or repair, for whoever sits at a wheel; doctor, pistol, shotgun or tommy, on foot.
     float reach = 5.0f;         ///< Metres.
 };
+
+/**
+ * @brief A door one goes through: in the street, into a room; in the room, back into the street.
+ *
+ * It says where one stands afterwards, by the name of something that is there and looks the way one is to look.
+ */
+class Door final : public Component
+{
+public:
+    static void describe(ComponentType<Door>& type);
+    std::string to;                 ///< The name of an entity: where one stands afterwards, and as it is turned.
+    std::string prompt = "Go in";   ///< What the player is told.
+    float reach = 1.8f;             ///< Metres.
+};

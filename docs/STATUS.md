@@ -99,6 +99,13 @@ people walk.
 - **A car at the kerb is shut**: its door is forced by holding the key, the longer the better the car, and that is a
   car taken if an officer sees it. Cars of the story and those one finds standing in a free ride are open.
 - **Those who are with one** are named over one's health, with theirs.
+- **Cars are pushed in**: a knock shows where it struck, at the front, at the tail or on either side, more with every
+  knock; a front that is pushed in far has no lamps left; what has gone up is a heap. A garage puts it right.
+- **Three rooms one walks into** from the street, each by a door and out again by the room's own: St. Bride's, with a
+  sister at her desk who sees to one for money, and beds; Harlow's, with his counter and what hangs behind it, where
+  the guns are bought; and Voss's workshop, with a chassis up on blocks. They lie under their houses.
+- **The country has traffic and people**: cars on the roads between the town and Shore Road, which drive on into the
+  streets or round the lake; and at the village, the sawmill and the flying club people who go to and fro.
 - **A watch**: a time one was given stands on the window and runs down. One fare in three is in a hurry and pays double
   in time; the story can set one with `clock`, and end when it runs out.
 - **A make one does not know** takes two and a half times as long to force, once: having sat in one, one knows it.
@@ -153,10 +160,9 @@ people walk.
 
 ## There is not
 
-- Rooms other than the Blue Heron: the hospital, the garage and the gunsmith's are doors and windows one stands
-  before; the warehouse and the depot hall are places out of doors.
+- Rooms other than the Blue Heron and those three: the warehouse and the depot hall are places out of doors. One does
+  not see a door open: one stands before it, and then inside.
 - A conversation: people in the street say one thing to one word, and then it is over.
-- Traffic on the roads between the town and Shore Road, and anybody who walks out there.
 - Boats one can board; and whoever falls into the river is fished out, he does not swim.
 - Names for the three who can play: they are One, Two and Three. And nothing in the story itself is timed.
 - Whatever else the options of the other game hold: only miles or kilometres and the subtitles could be found out.
@@ -173,8 +179,7 @@ Judged from the pictures in `pictures`, which the software renderer drew exactly
   seventeen thousand faces, rain, lamps by night.
 - **Where it is poorer**: it was all made by programs, and it shows. Twenty cars, not sixty, and all of one family. A town of three quarters of a
   square kilometre, long and narrow along its lake. Fronts of houses that repeat. Faces that move a jaw when they speak and nothing else: no eyes that
-  turn, no brows, no lips that shape a word. Cars that do not dent.
-  Scenes of the story that are a few cameras and a few gestures, not played by actors frame by frame.
+  turn, no brows, no lips that shape a word.   Scenes of the story that are a few cameras and a few gestures, not played by actors frame by frame.
 - **What cannot be told from a picture**: how evenly it runs, how it feels at the wheel, how it sounds.
 
 ## Not tried

@@ -31,7 +31,7 @@ namespace
         return otherwise;
     }
     Arm armOf(const std::string& word) { return pick<Arm>(word, {{"None", Arm::None}, {"Fists", Arm::Fists}, {"Bat", Arm::Bat}, {"Pistol", Arm::Pistol}, {"Shotgun", Arm::Shotgun}, {"Tommy", Arm::Tommy}}, Arm::None); }
-    Mind mindOf(const std::string& word) { return pick<Mind>(word, {{"None", Mind::None}, {"Stroll", Mind::Stroll}, {"Stand", Mind::Stand}, {"Guard", Mind::Guard}, {"Attack", Mind::Attack}, {"Follow", Mind::Follow}, {"Flee", Mind::Flee}, {"Cower", Mind::Cower}}, Mind::Stand); }
+    Mind mindOf(const std::string& word) { return pick<Mind>(word, {{"None", Mind::None}, {"Stroll", Mind::Stroll}, {"Stand", Mind::Stand}, {"Guard", Mind::Guard}, {"Attack", Mind::Attack}, {"Follow", Mind::Follow}, {"Flee", Mind::Flee}, {"Cower", Mind::Cower}, {"Pace", Mind::Pace}}, Mind::Stand); }
     Faction factionOf(const std::string& word) { return pick<Faction>(word, {{"Civilian", Faction::Civilian}, {"Police", Faction::Police}, {"Friends", Faction::Friends}, {"Rivals", Faction::Rivals}, {"Mob", Faction::Mob}}, Faction::Civilian); }
 }
 
@@ -1028,7 +1028,7 @@ void Game::onUpdate(float elapsed)
     }
     if (!paused_ && !over_) { law(elapsed); }
     // Whoever falls into the river is not seen again in a chapter of the story; from a free ride he is fished out.
-    if (Player* one = player(); one != nullptr && !over_ && one->isOnFoot() && one->entity().transform().worldPosition().y < -9.0f)
+    if (Player* one = player(); one != nullptr && !over_ && one->isOnFoot() && one->entity().transform().worldPosition().y < -9.0f && one->entity().transform().worldPosition().y > -30.0f)  // Deeper than that are the rooms of the town, which lie under their houses.
     {
         Person* person = one->entity().get<Person>();
         if (!freeRide || person == nullptr) { fail("The Merrow took you, and kept you."); }

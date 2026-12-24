@@ -5,6 +5,7 @@
 #include "Game.hpp"
 #include "Person.hpp"
 #include "Roads.hpp"
+#include "Country.hpp"
 
 CNA_GAMEPLAY_COMPONENT(Traffic, "LastTram.Traffic")
 CNA_GAMEPLAY_COMPONENT(Signal, "LastTram.Signal")
@@ -263,15 +264,38 @@ void Traffic::roam(const Vector3& centre)
         if (flatDistance(entity->transform().worldPosition(), centre) > 560.0f) { world().destroy(*entity); return true; }
         return false;
     });
-    if (roaming_.size() >= 5) { return; }
-    if (road_.empty()) { road_ = Game::countryRoad(); }
+    if (road_.empty())
+    {
+        road_ = Game::countryRoad();
+        std::size_t at = 0;
+        for (const int count : Country::kWayPoints)
+        {
+            std::vector<Vector3>& way = ways_.emplace_back();
+            for (int k = 0; k < count; ++k, ++at) { way.push_back({Country::kWays[at][0], Country::kWays[at][1], Country::kWays[at][2]}); }
+        }
+    }
+    // Who has come to the end of a road between the town and the lake goes on: into the streets, or round the lake.
+    for (const EntityHandle& handle : roaming_)
+    {
+        Entity* entity = world().find(handle);
+        Car* car = entity != nullptr ? entity->get<Car>() : nullptr;
+        if (car == nullptr || !car->hasArrived() || car->isWreck()) { continue; }
+        if (entity->transform().worldPosition().z > City::kNorth - 40.0f) { car->joinTown(); driving_.push_back(handle); }
+        else { car->follow(road_, true, 1.7f); }
+    }
+    std::erase_if(roaming_, [&](const EntityHandle& handle) { const Entity* entity = world().find(handle); const Car* car = entity != nullptr ? entity->get<Car>() : nullptr; return car != nullptr && car->driver == Driver::Traffic; });
+    if (roaming_.size() >= 7) { return; }
     for (int attempt = 0; attempt < 6 && !road_.empty(); ++attempt)
     {
-        const std::size_t at = static_cast<std::size_t>(dice_.below(static_cast<int>(road_.size())));
-        const float away = flatDistance(road_[at], centre);
-        if (away < 280.0f || away > 460.0f) { continue; }
+        // On the road round the lake, or on one of those between it and the town: to market, or home from it.
+        const bool between = !ways_.empty() && dice_.chance(0.45f);
+        const std::vector<Vector3>& line = between ? ways_[static_cast<std::size_t>(dice_.below(static_cast<int>(ways_.size())))] : road_;
+        if (line.size() < 8) { continue; }
+        const std::size_t at = static_cast<std::size_t>(between ? 2 + dice_.below(static_cast<int>(line.size()) - 6) : dice_.below(static_cast<int>(line.size())));
+        const float away = flatDistance(line[at], centre);
+        if (away < (between ? 200.0f : 280.0f) || away > 460.0f) { continue; }
         bool taken = false;
-        world().each<Car>([&](const Car& other) { taken = taken || flatDistance(other.transform().worldPosition(), road_[at]) < 40.0f; });
+        world().each<Car>([&](const Car& other) { taken = taken || flatDistance(other.transform().worldPosition(), line[at]) < 40.0f; });
         if (taken) { continue; }
         // One in five out there is the highway patrol of the county, in a car that is larger and faster than the town's.
         const bool trooper = dice_.chance(std::min(police * 2.0f, 0.5f));
@@ -281,9 +305,9 @@ void Traffic::roam(const Vector3& centre)
         Car* car = made != nullptr ? made->get<Car>() : nullptr;
         if (car == nullptr) { return; }
         const bool back = dice_.chance(0.5f);
-        std::vector<Vector3> trail = road_;
+        std::vector<Vector3> trail = line;
         if (back) { std::reverse(trail.begin(), trail.end()); }
-        const std::size_t here = back ? road_.size() - 1 - at : at;
+        const std::size_t here = back ? line.size() - 1 - at : at;
         const Vector3 way = normalize(flat(trail[(here + 1) % trail.size()] - trail[here]));
         made->transform().position = trail[here] + Vector3{-way.z, 0.0f, way.x} * 1.7f + Vector3{0.0f, 0.35f, 0.0f};
         made->transform().rotation = pointed(way);
@@ -297,7 +321,7 @@ void Traffic::roam(const Vector3& centre)
             if (trooper) { person->faction = Faction::Police; person->arm = Arm::Fists; person->accuracy = 0.55f; }
             car->seat(*person, place);
         }
-        car->follow(std::move(trail), true, 1.7f);
+        car->follow(std::move(trail), !between, 1.7f);
         roaming_.push_back(made->handle());
         return;
     }

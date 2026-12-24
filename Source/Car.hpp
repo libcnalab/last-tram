@@ -48,6 +48,7 @@ public:
     /** @brief Whether whoever plays changes its gears himself, and which he is in: -1 backwards, 0 none, 1 to 5. */
     [[nodiscard]] bool isManual() const { return manual_; }
     [[nodiscard]] int gear() const;
+    float dented = 0.0f;  ///< How much of it is pushed in, all four sides together: 0 as it left the works, 4 a heap.
     bool locked = false;  ///< It stands at a kerb with its doors shut: who wants it has to force one, which takes a moment.
     [[nodiscard]] bool isLeaking() const { return leaking_; }
     /** @brief Where one stands to get in, in the scene. */
@@ -63,6 +64,8 @@ public:
     /** @brief Lets it drive along points, one after another: a road in the country. With `round` it begins again at the end. */
     /** @param lane How far to the right of the line it keeps: nothing for one that races, a lane's width for one that meets others. */
     void follow(std::vector<Vector3> trail, bool round, float lane = 0.0f);
+    /** @brief Leaves the road it followed and drives on by the streets, as the town's cars do. */
+    void joinTown() { trail_.clear(); arrived_ = false; routed_ = false; driver = Driver::Traffic; }
     /** @brief How many of those points it has passed, all rounds together. */
     [[nodiscard]] int passed() const { return passed_; }
     /** @brief Whether whoever plays has told it to keep under the speed the law allows. */
@@ -86,7 +89,7 @@ private:
     Roads::Crossing from_;
     int way_ = 0, then_ = 0;
     bool routed_ = false, hasGoal_ = false, arrived_ = false, running_ = false;
-    Vector3 goal_, lastVelocity_;
+    Vector3 goal_, lastVelocity_, blow_;  // blow_: what the last step changed about its speed.
     EntityHandle chased_, wheel_;
     float stuck_ = 0.0f, noise_ = 0.0f, horn_ = 0.0f, length_ = 4.4f, volley_ = 0.0f;
     std::vector<Vector3> trail_;
@@ -100,6 +103,10 @@ private:
     bool manual_ = false;        // Gears by hand, for whoever plays.
     int gear_ = 1;
     std::vector<float> grips_;   // What each tyre held before one of them was shot flat.
+    float dents_[4] = {0.0f, 0.0f, 0.0f, 0.0f};  // How far its front, its tail, its left and its right side are pushed in: 0 not, 1 as far as tin goes.
+    /** @brief A knock that took so much speed, from that side of the car: it shows. */
+    void dent(const Vector3& lostHere, float lost);
+    void showDents();
     float foot_ = 0.0f;  // How much petrol the engine is given, as the ear follows it: not at once.
     EntityHandle wrecker_;
 };

@@ -244,6 +244,23 @@ MODELS = {
     'Hauler': (dict(kind='truck', wheelbase=3.4, radius=0.44, track=0.78, bed=1.1, half=0.72, header=1.66, hood=(0.36, 1.25, 0.6, 1.3), cowl=-0.75, nose=0.3, sill=0.5, belt=1.16, lamp=0.1), {'Green': (0.06, 0.13, 0.09), 'Red': (0.3, 0.05, 0.04), 'Grey': (0.2, 0.2, 0.2)}, 21, 2.6, 2600),
     'Parcel': (dict(kind='van', wheelbase=3.0, radius=0.42, track=0.76, bed=0.9, half=0.72, header=1.66, hood=(0.35, 1.22, 0.58, 1.28), cowl=-0.6, sill=0.48, belt=1.14, sign='bakery'), {'Cream': (0.6, 0.55, 0.42), 'Blue': (0.06, 0.1, 0.2)}, 23, 3.0, 2000),
 }
+def dents(front, rear, half):
+    """What a car looks like after it has run into something: its front pushed in, its tail, either side. Four forms of
+    the same body, each as bad as it gets; the game gives a car as much of each as the knocks it took.
+
+    @param front, rear Where the body ends before and behind, along z; it looks to -z. @param half Half its width."""
+    def crumple(p, a, b, c):      # Tin does not fold evenly: a little more here, a little less there, the same at every making.
+        h = np.sin(p[:, 0] * a + p[:, 1] * b + p[:, 2] * c) * 43758.5453; return h - np.floor(h) - 0.5
+    def end(p, at, sgn):          # sgn 1: the front is pushed back; -1: the tail is pushed in.
+        q = p.copy(); t = np.clip(1.0 - sgn * (p[:, 2] - at) / 1.15, 0, 1); t = t * t * (3 - 2 * t)
+        q[:, 2] += sgn * t * (0.4 + 0.24 * crumple(p, 37.1, 91.7, 53.3)); q[:, 0] += t * 0.14 * crumple(p, 61.3, 17.9, 71.1); q[:, 1] -= t * 0.07 * (p[:, 1] > 0.75) - t * 0.05 * crumple(p, 23.3, 47.1, 13.7)
+        return q
+    def side(p, sgn):             # sgn -1: the left side, which is at -x; 1 the right.
+        q = p.copy(); middle = (front + rear) / 2; t = np.clip((sgn * p[:, 0] - half * 0.3) / (half * 0.7), 0, 1) * np.exp(-((p[:, 2] - middle) / 1.25) ** 2) * (p[:, 1] < 1.45)
+        q[:, 0] -= sgn * t * (0.2 + 0.14 * crumple(p, 43.7, 29.3, 83.9)); q[:, 2] += t * 0.08 * crumple(p, 19.1, 67.3, 31.7)
+        return q
+    return {'Front': lambda p: end(p, front, 1), 'Rear': lambda p: end(p, rear, -1), 'Left': lambda p: side(p, -1), 'Right': lambda p: side(p, 1)}
+
 def make():
     """@return For each model what a scene needs to put it together."""
     made = {}
@@ -251,7 +268,8 @@ def make():
         for tint, colour in colours.items():
             car = Car(**{**what, 'colour': colour}); kind = 'truck' if car.kind == 'van' else car.kind; van = car.kind == 'van'; car.kind = 'truck' if van else car.kind
             if van: car.load_kind = 'van'
-            body = car.body(True) if not van else van_body(car, True); body.save(f'Cars/{name}{tint}'); far = car.body(False) if not van else van_body(car, False); far.save(f'Cars/{name}{tint}Far')
+            body = car.body(True) if not van else van_body(car, True)
+            body.shapes = dents(car.zf - car.nose - 0.25, (car.zr + car.bed + 0.15) if car.kind == 'truck' else car.tail + 0.4, car.half); body.save(f'Cars/{name}{tint}'); far = car.body(False) if not van else van_body(car, False); far.save(f'Cars/{name}{tint}Far')
         wheel(f'{name}Wheel', car.wheels, car.radius, 0.14 if car.kind != 'truck' else 0.2, car.white, car.kind != 'truck')
         made[name] = dict(colours=list(colours), speed=speed, pull=pull, mass=mass, wheelbase=car.wheelbase, track=car.track, radius=car.radius, front=car.zf - car.nose - 0.25, rear=(car.zr + car.bed + 0.15) if car.kind == 'truck' else car.tail + 0.4,
                           half=car.half, sill=car.sill, belt=car.belt, top=car.top if car.kind not in ('roadster',) else car.belt + 0.4, cowl=car.cowl, seat=(-0.33, car.sill + 0.05, car.cowl + 0.72), triangles=body.triangles(), far=far.triangles())
