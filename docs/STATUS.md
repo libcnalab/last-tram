@@ -66,7 +66,8 @@ people walk.
   has left him behind; none steps into the street at one's back. Nobody pushes a car along by walking into it.
 - **Wheels**: a shot at a wheel lets the air out, a second takes it off and it rolls away; the car does not go up
   for it, drags on what is gone, and with three or four off lies where it is.
-- **The horn** sounds while the key is held.
+- **The horn** sounds while the key is held, and those on foot before the car step out of its way; so do those a
+  car comes at fast.
 - **Six wards**, Old Town, Downtown, The Harbour, The Island, Ashgrove and The Works, each with a tune of its own
   that comes up as one comes into it, and its name on the screen; out of town the music of the road.
 - **Not every street goes through**: east of the Merrow seven stretches are walks under trees, with grass, benches

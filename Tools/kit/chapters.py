@@ -808,6 +808,9 @@ def trials():
     gx, gz = city.street_x(12) + 30.0, city.street_z(2) + city.LANE
     s, _ = scene('Dev/Green', 'day', at=(gx - 6.0, 0.2, gz + 9.0), turn=-90, cars=0, walkers=0, police=0.0, story='seat Driver Mover wheel\nwait 0.3\ntown Mover\n')
     car(s, 'Calder', 'Grey', 'Mover', (gx, gz), -90); someone(s, 'Man1', 'Driver', (gx, 0.05, gz + 3.3), 90); s.write()
+    # Somebody of the street who stands before a car steps out of its way when its horn sounds.
+    s, _ = scene('Dev/HornAside', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='seat Player Start wheel\n')
+    car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); prefabs.person(s, 'Man2', (138.0, 0.2, 289.72), 90, title='Idler', mind='Stand'); s.write()
     # A car with no wheels left goes nowhere, whatever the foot does.
     s, _ = scene('Dev/NoWheels', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='seat Player Start wheel\nwait 0.5\nunwheel Start\n')
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.write()

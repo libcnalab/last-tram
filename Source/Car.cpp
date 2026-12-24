@@ -422,6 +422,14 @@ void Car::steer(float step)
     if (wanted < 0.5f && room < 4.0f) { horn_ += step; if (horn_ > 5.0f) { horn_ = -dice().between(2.0f, 9.0f); playSound(entity(), "Horn"); } }
 }
 
+void Car::scare(Person& one, const Vector3& from, float seconds)
+{
+    // People of the street only, and only those who were going about their own business: not whoever the story has put
+    // somewhere. `from` is on the car's path, a little beyond its middle as seen from them: so they go to their own side.
+    if (one.faction != Faction::Civilian || one.keep || (one.mind != Mind::Stroll && one.mind != Mind::Stand)) { return; }
+    one.flee(from, seconds);
+}
+
 void Car::knockDown()
 {
     const float now = speed();
@@ -432,6 +440,8 @@ void Car::knockDown()
         if (one.isSeated() || one.isDead()) { return; }
         const Vector3 to = one.transform().worldPosition() - here;
         const float before = dot(to, f), beside = std::fabs(dot(to, r));
+        // Whoever sees a car come at him at speed gets out of its way: to the side, the shortest way off its path.
+        if (std::fabs(now) > 4.5f && before > length_ * 0.5f + 0.7f && before < 3.0f + std::fabs(now) * 0.9f && beside < 1.7f && std::fabs(to.y) < 1.6f) { scare(one, here + f * before - r * (dot(to, r) >= 0.0f ? 0.6f : -0.6f), 1.2f); }
         if (before < 0.4f || before > length_ * 0.5f + 0.7f || beside > 1.05f || std::fabs(to.y) > 1.6f) { return; }
         Person* by = atWheel();
         one.hurt(std::fabs(now) * 7.0f, by != nullptr ? &by->entity() : nullptr, here);
@@ -514,6 +524,16 @@ void Car::onUpdate(float elapsed)
             if (const Entity* child = childOf(entity(), "Horn"))
             {
                 if (AudioSource* horn = child->get<AudioSource>()) { horn->is3D = false; horn->loop = true; if (held) { horn->play(); } else { horn->stop(); } }
+            }
+            // And it is what a horn is for: those on foot before the car step out of its way.
+            if (held)
+            {
+                const Vector3 here = transform().worldPosition(), f = ahead(), r{-f.z, 0.0f, f.x};
+                world().each<Person>([&](Person& one) {
+                    if (one.isSeated() || one.isDead()) { return; }
+                    const Vector3 to = one.transform().worldPosition() - here;
+                    if (const float before = dot(to, f); before > 1.5f && before < 24.0f && std::fabs(dot(to, r)) < 2.6f && std::fabs(to.y) < 1.6f) { scare(one, here + f * before - r * (dot(to, r) >= 0.0f ? 0.6f : -0.6f), 1.6f); }
+                });
             }
         }
         // Petrol: a little while the engine turns, much more with the foot down. A full tank is a quarter of an hour of hard driving.

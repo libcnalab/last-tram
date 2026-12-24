@@ -103,6 +103,8 @@ private:
     Vector3 goal_, lastVelocity_, blow_;  // blow_: what the last step changed about its speed.
     EntityHandle chased_, wheel_;
     float stuck_ = 0.0f, noise_ = 0.0f, horn_ = 0.0f, length_ = 4.4f, volley_ = 0.0f;
+    /** @brief Somebody of the street gets out of the way: away from @p from, for so long. */
+    void scare(Person& one, const Vector3& from, float seconds);
     float held_ = 0.0f;       // Seconds it has stood where it did not mean to: before something that does not move, or against a wall.
     float evade_ = 0.0f;      // Seconds left of getting round it: first back, then forward and aside.
     float evadeTo_ = 1.0f;    // To which side: -1 left, 1 right; the other one each time, and to the left the first.

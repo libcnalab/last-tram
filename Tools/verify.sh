@@ -220,7 +220,10 @@ play horn Scenes/Dev/Gears.cnascene 70 '60 +K'
 play quarter Scenes/Dev/Quarter.cnascene 300 '20 +W'
 play nowheels Scenes/Dev/NoWheels.cnascene 480 '90 +W'
 play green Scenes/Dev/Green.cnascene 1500 ''
-played unseen seen outrun push round wheel horn quarter nowheels green
+play hornaside Scenes/Dev/HornAside.cnascene 200 '90 +K'
+played unseen seen outrun push round wheel horn quarter nowheels green hornaside
+# The horn is what it is for: somebody who stood before the car has stepped aside.
+expect hornaside "abs(by['Idler']['position'][2] - 289.72) > 1.2"
 # Where a street was never cut through, a car of the town goes another way: it has gone on, and it is not on the walk under the trees.
 expect green "$(python3 -c "import sys; sys.path.insert(0, '$root/Tools'); from kit import city; print(f\"abs(by['Mover']['position'][0] - {city.street_x(12) + 30.0}) + abs(by['Mover']['position'][2] - {city.street_z(2)}) > 60 and not ({city.street_x(13) + 7.0} < by['Mover']['position'][0] < {city.street_x(15) - 7.0} and abs(by['Mover']['position'][2] - {city.street_z(2)}) < 7.0)\")")"
 # With every wheel shot off the car lies where it is, foot down or not.
