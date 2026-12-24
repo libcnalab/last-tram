@@ -223,7 +223,10 @@ play green Scenes/Dev/Green.cnascene 1500 ''
 play hornaside Scenes/Dev/HornAside.cnascene 200 '90 +K'
 play outside Scenes/Dev/Outside.cnascene 300 ''
 play redlight Scenes/Dev/RedLight.cnascene 900 '420 +W'
-played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight
+play glass Scenes/Dev/Glass.cnascene 120 ''
+played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass
+# A car that is shot at is hurt, and the game goes on with its glass in stars (the picture of it was looked at).
+expect glass "60 < part('Start', 'Car')['health'] < 100"
 # Over a crossing against the light where an officer sees it: a fine.
 expect redlight "text('HudWanted') == 'POLICE:  A FINE' and by['Start']['position'][0] > 178"
 # Out of town: wind and birds and the music of the road; the town and its tunes are not heard.

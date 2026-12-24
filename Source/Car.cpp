@@ -103,6 +103,11 @@ void Car::mend()
 {
     health = 100.0f;
     leaking_ = false;
+    if (shattered_)
+    {
+        shattered_ = false;
+        if (ModelRenderer* shown = entity().get<ModelRenderer>()) { std::erase_if(shown->partMaterials, [](const auto& one) { return one.first == "glass"; }); }
+    }
     for (float& one : dents_) { one = 0.0f; }
     showDents();
     std::size_t at = 0;
@@ -219,6 +224,13 @@ void Car::hurt(float amount, Entity* by)
             if (one->faction == Faction::Civilian) { one->flee(transform().worldPosition(), 12.0f); }
             else if (by != nullptr && one->mind != Mind::None) { if (const Person* shooter = by->get<Person>(); shooter != nullptr && one->isFoeOf(*shooter)) { one->attack(*by); } }
         }
+    }
+    // A shot goes through glass more often than through anything else of a car, and the glass shows it.
+    if (by != nullptr && !shattered_ && !isWreck() && dice().chance(0.4f))
+    {
+        shattered_ = true;
+        if (ModelRenderer* shown = entity().get<ModelRenderer>()) { shown->partMaterials.emplace_back("glass", AssetRef{Uuid::parse(Stock::kShattered)}); }
+        playSound(entity(), "Glass");
     }
     // A shot now and then finds the tank, and what is in it runs out on the road.
     if (by != nullptr && !leaking_ && !isWreck() && dice().chance(0.12f))

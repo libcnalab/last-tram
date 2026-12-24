@@ -1,0 +1,15 @@
+{
+  "formatVersion": 1,
+  "name": "Shattered",
+  "diffuseColor": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "metallic": 0.0,
+  "roughness": 0.08,
+  "alphaMode": "BLEND",
+  "alpha": 1.0,
+  "doubleSided": true,
+  "diffuseTexture": "dc9a4d01-5944-5a79-93f8-e84a7ce5219b"
+}

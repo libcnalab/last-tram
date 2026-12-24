@@ -32,7 +32,7 @@ def car(s, name, tint, info, at=(0, 0, 0), turn=0, parent=None, title=None, **mo
     s.add('Door', (-info['half'] - 0.8, 0.05, info['cowl'] + 0.75), parent=root); s.add('Door2', (info['half'] + 0.8, 0.05, info['cowl'] + 0.75), parent=root)
     s.add('Lamps', (0, 0.95, info['front'] + 0.2), parent=root, enabled=False, Light={'kind': 'Spot', 'color': [255, 232, 180, 255], 'intensity': 3.2, 'range': 30.0, 'innerAngle': 14.0, 'outerAngle': 30.0, 'drawDistance': 170.0})
     engine = 'engine_truck' if truck else 'engine_fast' if name in ('Comet', 'Regent', 'Sovereign', 'Baron', 'Ardent', 'Vandal', 'Brannock', 'Pursuit', 'Trooper') else 'engine_six' if name in ('Marlow', 'Calder', 'Harrow', 'Cab', 'Patrol') else 'engine'
-    for child, clip, more_ in (('Engine', engine, {'loop': True, 'volume': 0.0}), ('EngineLoad', engine + '_load', {'loop': True, 'volume': 0.0}), ('Starter', 'starter', {'volume': 0.5}), ('Boom', 'boom', {'volume': 1.0}), ('Horn', 'klaxon' if name in ('Hauler', 'Marlow', 'Cab') else 'horn', {}), ('Skid', 'skid', {'loop': True, 'volume': 0.0}), ('Crash', 'crash', {}), ('Bump', 'bump', {}), ('DoorSound', 'door', {}), ('Siren', 'siren', {'loop': True, 'volume': 0.6})):
+    for child, clip, more_ in (('Engine', engine, {'loop': True, 'volume': 0.0}), ('EngineLoad', engine + '_load', {'loop': True, 'volume': 0.0}), ('Starter', 'starter', {'volume': 0.5}), ('Boom', 'boom', {'volume': 1.0}), ('Horn', 'klaxon' if name in ('Hauler', 'Marlow', 'Cab') else 'horn', {}), ('Skid', 'skid', {'loop': True, 'volume': 0.0}), ('Crash', 'crash', {}), ('Glass', 'glass', {}), ('Bump', 'bump', {}), ('DoorSound', 'door', {}), ('Siren', 'siren', {'loop': True, 'volume': 0.6})):
         if child == 'Siren' and name not in ('Patrol', 'Pursuit', 'Trooper'): continue
         s.add(child, (0, 0.8, -0.5), parent=root, AudioSource={'clip': Asset(f'Sounds/{clip}.wav'), 'is3D': True, 'group': 'Cars', **more_})
     # What burns when it is shot to pieces, a moment before it goes up and for a while after.
@@ -66,8 +66,29 @@ def burnt():
     path = ASSETS / 'Materials' / 'Burnt.cnamaterial'
     write_if_new(path, json.dumps({'formatVersion': 1, 'name': 'Burnt', 'diffuseColor': [0.012, 0.011, 0.01], 'metallic': 0.1, 'roughness': 0.95}, indent=2) + '\n'); sidecar(path, 'Material', 'CNA.MaterialImporter')
 
+def shattered():
+    """What the glass of a car is once a shot has gone through it: stars of cracks round the holes, and the holes."""
+    import math, random
+    import numpy as np
+    from PIL import Image, ImageDraw
+    from .pictures import store
+    from .project import ASSETS, sidecar, write_if_new
+    side = 256; im = Image.new('RGBA', (side, side), (26, 34, 34, 104)); d = ImageDraw.Draw(im); rng = random.Random(7)
+    for cx, cy in ((44, 52), (150, 40), (226, 96), (96, 132), (190, 176), (40, 206), (128, 232)):      # A window is a quarter of this picture: each shows a star or two.
+        rays = []
+        for k in range(rng.randint(9, 13)):      # Cracks that run out from where it struck,
+            a = 2 * math.pi * k / 11 + rng.uniform(-0.2, 0.2); long = rng.uniform(18, 56); mid = (cx + math.cos(a + rng.uniform(-0.15, 0.15)) * long * 0.5, cy + math.sin(a + rng.uniform(-0.15, 0.15)) * long * 0.5)
+            end = (cx + math.cos(a) * long, cy + math.sin(a) * long); d.line([(cx, cy), mid, end], fill=(222, 232, 232, 235), width=2 if k % 3 == 0 else 1); rays.append((a, long))
+        for ring in (0.28, 0.55):                # rings that join them,
+            points = [(cx + math.cos(a) * long * ring, cy + math.sin(a) * long * ring) for a, long in rays]; d.line(points + points[:1], fill=(205, 218, 218, 190), width=1)
+        d.ellipse((cx - 5, cy - 5, cx + 5, cy + 5), fill=(8, 10, 10, 30), outline=(235, 240, 240, 245))      # and the hole.
+    store('Cars/shattered.png', np.asarray(im, float) / 255.0)
+    path = ASSETS / 'Materials' / 'Shattered.cnamaterial'
+    write_if_new(path, json.dumps({'formatVersion': 1, 'name': 'Shattered', 'diffuseColor': [1.0, 1.0, 1.0], 'metallic': 0.0, 'roughness': 0.08, 'alphaMode': 'BLEND', 'alpha': 1.0, 'doubleSided': True,
+                                   'diffuseTexture': asset('Textures/Cars/shattered.png')}, indent=2) + '\n'); sidecar(path, 'Material', 'CNA.MaterialImporter')
+
 def make(info):
-    burnt()
+    burnt(); shattered()
     for name, one in info.items():
         for tint in one['colours']: p = Prefab(f'Cars/{name}{tint}'); car(p, name, tint, one); p.write()
     for name in PEOPLE: p = Prefab(f'People/{name}'); person(p, name); p.write()

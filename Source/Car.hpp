@@ -123,6 +123,7 @@ private:
     std::vector<float> radii_;   // How large each wheel was before it came off.
     std::vector<bool> drives_;   // Whether each wheel was driven, before it came off.
     std::vector<int> tyres_;     // Of each wheel: 0 round, 1 flat, 2 gone.
+    bool shattered_ = false;     // Whether a shot has gone through its glass.
     bool honking_ = false;       // Whether whoever plays has the horn down.
     float dents_[4] = {0.0f, 0.0f, 0.0f, 0.0f};  // How far its front, its tail, its left and its right side are pushed in: 0 not, 1 as far as tin goes.
     /** @brief A knock that took so much speed, from that side of the car: it shows. */

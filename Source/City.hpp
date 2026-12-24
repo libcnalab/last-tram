@@ -64,6 +64,8 @@ namespace Stock
 {
     /** @brief The material of a car that has burnt out. */
     inline constexpr const char* kBurnt = "a27400d8-dd73-55fb-848a-c0ad010992a7";
+    /** @brief The glass of a car that a shot has gone through. */
+    inline constexpr const char* kShattered = "95f0abaa-7a06-5c42-8275-fb354399417c";
     /** @brief A model of car: the prefabs it comes as, by colour, and how it goes. */
     struct CarModel { const char* name; const char* prefabs[6]; float topSpeed, length; const char* says; };
     inline constexpr CarModel kCars[] = {
