@@ -52,7 +52,9 @@ Or open `LastTram.cnaproject` in CNA Studio and press Play.
 
 `DIRECTORY` then holds `LastTram.exe`, its libraries and everything it reads: 246 MB. It was run in Wine 10 on a
 virtual display: a drive through Downtown is the same picture as on Linux, a little warmer, as Direct3D 9 gets the
-sky's light as one colour from everywhere. On Windows itself nobody has run it yet.
+sky's light as one colour from everywhere. On Windows 10 itself it was run once, in VirtualBox, whose graphics have
+no driver: Direct3D 9 refused a texture there, the game went on with the renderer that needs no graphics card, and
+drew the street. On a Windows machine with a graphics card nobody has run it yet.
 
 The keys are those of the game it takes after, as far as they could be found out:
 

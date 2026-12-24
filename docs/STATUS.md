@@ -81,7 +81,8 @@ people walk.
   over the western hill and through the north-east, with the wireless mast on Signal Hill, St. Anne's chapel and a
   stone quarry beside them, all on the map.
 - **A game for Windows**: built on Linux with MinGW-w64 and run in Wine, where it draws the town as on Linux (see the
-  README). Not yet run on Windows itself.
+  README); and once on Windows 10 in VirtualBox, where it starts, finds no usable Direct3D 9, goes on with the
+  software renderer and draws the street. Not yet run on a Windows machine with a graphics card.
 - **While a scene is loaded** the screen is not merely dark: the name of the game is on it, and one of a dozen things
   worth knowing.
 - **The game begins with its intro**: five moves of the camera over the town, which Enter leaves.
@@ -240,4 +241,4 @@ Judged from the pictures in `pictures`, which the software renderer drew exactly
 - The whole screen: the virtual display has no window manager and refused it.
 - How fast it is drawn on a desktop. Off the screen, a Radeon 780M drew a free ride at 45 to 51 frames a second on
   the level the game comes with (measured once, on 2026-12-24, before the draws were nearly halved).
-- Windows itself (in Wine the game runs), a browser, a gamepad.
+- Windows with a graphics card (in Wine and in a Windows 10 without one the game runs), a browser, a gamepad.
