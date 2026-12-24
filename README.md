@@ -42,6 +42,18 @@ It needs the game SDK of CNA Studio (`cmake --build build --target cna-game-sdk`
 
 Or open `LastTram.cnaproject` in CNA Studio and press Play.
 
+**For Windows** the game is made on Linux with MinGW-w64, against the SDK that `cna-game-sdk-windows` writes to
+`build/sdk-windows` in CNA Studio, and is drawn with Direct3D 9:
+
+    sdk=../cna-studio/build/sdk-windows
+    cmake -S . -B build-probe/windows -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$sdk/lib/cmake/CnaGameplay/windows.cmake -DCMAKE_PREFIX_PATH=$sdk
+    cmake --build build-probe/windows --parallel 4
+    cmake --install build-probe/windows --prefix DIRECTORY --strip
+
+`DIRECTORY` then holds `LastTram.exe`, its libraries and everything it reads: 246 MB. It was run in Wine 10 on a
+virtual display: a drive through Downtown is the same picture as on Linux, a little warmer, as Direct3D 9 gets the
+sky's light as one colour from everywhere. On Windows itself nobody has run it yet.
+
 The keys are those of the game it takes after, as far as they could be found out:
 
 | On foot | |

@@ -80,6 +80,8 @@ people walk.
 - **More country**: three more roads leave the road round the lake and come back to it, over the northern ridge,
   over the western hill and through the north-east, with the wireless mast on Signal Hill, St. Anne's chapel and a
   stone quarry beside them, all on the map.
+- **A game for Windows**: built on Linux with MinGW-w64 and run in Wine, where it draws the town as on Linux (see the
+  README). Not yet run on Windows itself.
 - **While a scene is loaded** the screen is not merely dark: the name of the game is on it, and one of a dozen things
   worth knowing.
 - **The game begins with its intro**: five moves of the camera over the town, which Enter leaves.
@@ -236,5 +238,6 @@ Judged from the pictures in `pictures`, which the software renderer drew exactly
 - The car one chose for a free ride: the menu remembers it and the ride puts it there, but only the lines of code say
   so; it was not looked at.
 - The whole screen: the virtual display has no window manager and refused it.
-- How fast it is drawn by a graphics card. On the software renderer a street at night takes a tenth of a second.
-- Windows, a browser, a gamepad.
+- How fast it is drawn on a desktop. Off the screen, a Radeon 780M drew a free ride at 45 to 51 frames a second on
+  the level the game comes with (measured once, on 2026-12-24, before the draws were nearly halved).
+- Windows itself (in Wine the game runs), a browser, a gamepad.
