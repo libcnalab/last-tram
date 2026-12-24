@@ -97,7 +97,7 @@ def leaves():
         store(f'Ground/{name}.png', np.asarray(image, np.float32) / 255)
 
 def tree(name, seed, height, crown, cloth='leaves', trunk=0.22):
-    s, rng = Shape(), random.Random(seed); bark = Material('bark', 'Ground/bark'); leaf = Material(cloth, 'Ground/' + cloth, ext='.png', alpha='MASK', two_sided=True, rough=0.75)
+    s, rng = Shape(), random.Random(seed); bark = Material('bark', 'Ground/bark'); leaf = Material(cloth, 'Ground/' + cloth, ext='.png', alpha='MASK', two_sided=True, rough=1.0)
     tips = []
     def grow(at, way, long, radius, depth):
         end = at + way * long; s.rod(bark, at, end, radius, 7 if depth == 0 else 5, 1.2)
@@ -114,8 +114,13 @@ def tree(name, seed, height, crown, cloth='leaves', trunk=0.22):
         for _ in range(3):
             at = tip + np.array([rng.uniform(-0.5, 0.5) for _ in range(3)]) * crown * 0.3; size = crown * rng.uniform(0.38, 0.6)
             a, lean = rng.uniform(0, 3.14), rng.uniform(-0.5, 0.5); u = np.array((math.cos(a), lean, math.sin(a))) * size / 2; v = np.array((-math.sin(a) * lean, 1.0, math.cos(a) * lean)); v = v / np.linalg.norm(v) * size / 2
+            # Its face looks out of the crown, the way its normals do. With its back outwards a card is lit as if it
+            # looked away from whoever sees it, and shows the grey of the sky instead of leaves.
+            if np.dot(np.cross(u, v), at - middle + np.array((0, 0.4, 0))) < 0: u = -u
             corners = [at - u - v, at + u - v, at + u + v, at - u + v]
-            normals = [(c - middle) / (np.linalg.norm(c - middle) or 1) * 0.7 + np.array((0, 0.5, 0)) for c in corners]; normals = [n / np.linalg.norm(n) for n in normals]
+            # Lit as part of a round crown, but not so far from the way the card really looks that it is seen edge on by its light.
+            face = np.cross(u, v); face = face / np.linalg.norm(face)
+            normals = [(c - middle) / (np.linalg.norm(c - middle) or 1) * 0.45 + np.array((0, 0.3, 0)) + face * 0.75 for c in corners]; normals = [n / np.linalg.norm(n) for n in normals]
             flip = rng.random() < 0.5; uv = [(1, 1), (0, 1), (0, 0), (1, 0)] if flip else [(0, 1), (1, 1), (1, 0), (0, 0)]
             s.soup(leaf, [corners[i] for i in (0, 1, 2, 0, 2, 3)], [normals[i] for i in (0, 1, 2, 0, 2, 3)], [uv[i] for i in (0, 1, 2, 0, 2, 3)])
     s.save('Props/' + name)
