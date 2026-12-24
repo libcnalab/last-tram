@@ -2,5 +2,22 @@
   "formatVersion": 1,
   "id": "3515a0e8-4292-5e42-bd33-d805a11465e6",
   "type": "Model",
-  "importer": "CNA.ModelImporter"
+  "importer": "CNA.ModelImporter",
+  "settings": {
+    "meshCount": 4,
+    "vertexCount": 3376,
+    "triangleCount": 4708,
+    "materialCount": 4,
+    "animationCount": 0,
+    "skippedPrimitives": 0,
+    "modelSize": [
+      1.103534,
+      1.7618822,
+      0.48830518
+    ]
+  },
+  "sourceStamp": {
+    "size": 219568,
+    "modifiedTime": -4639598750
+  }
 }

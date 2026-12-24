@@ -5,6 +5,8 @@
 #include "Person.hpp"
 
 class Car;
+class FollowCamera;
+class Game;
 class RailCar;
 
 /** @brief What the one who plays does with the figure it is on: walks it, gets it into cars, makes it use what it holds. */
@@ -22,9 +24,13 @@ public:
     [[nodiscard]] RailCar* ride() const;
     /** @brief What it would do with the Use key now: "Get in", "Talk"; empty for nothing. */
     [[nodiscard]] const std::string& prompt() const { return prompt_; }
+    /** @brief How far something has come that takes a moment of holding a button, from 0 to 1: a blow wound up, a door forced. Below 0: nothing. */
+    [[nodiscard]] float bar() const { return bar_; }
     /** @brief Gives it a weapon and rounds for it. */
     void give(Arm arm, int rounds);
     [[nodiscard]] bool has(Arm arm) const { return owned_[static_cast<int>(arm)]; }
+    /** @brief Takes away all it carries but its fists. */
+    void disarm();
     void getIn(Car& car);
     /** @brief Whether it stands on its own feet: in no car and on no train. */
     [[nodiscard]] bool isOnFoot() const { return car() == nullptr && ride() == nullptr; }
@@ -38,10 +44,14 @@ protected:
 
 private:
     void use(Person& person);
+    /** @brief What it holds: another weapon, a fresh magazine, away with it; and the shot. @param seated In a car or on a train. */
+    void arms(Person& person, Game* game, const FollowCamera* camera, float elapsed, bool seated);
     EntityHandle car_, ride_;
     std::string prompt_;
     bool owned_[6] = {true, true, false, false, false, false};
     bool walks_ = false;         // Caps Lock: walking until it is pressed again.
     Arm hidden_ = Arm::Fists;    // What was put away with H, to be drawn again.
     float hold_ = 0.0f;
+    float wind_ = 0.0f, pick_ = 0.0f, bar_ = -1.0f;  // Seconds a blow has been wound up; seconds a door has been worked at; and what of the two is shown.
+    bool winding_ = false;
 };

@@ -200,6 +200,12 @@ def land_scene():
         model, box, far = props.KINDS[kind]
         s.add(f'{kind} {k}', (tx, ty, tz), parent=things, turn=turn, scale=size, ModelRenderer={'model': Asset(model), 'drawDistance': far, 'castShadows': far < 400 or solid})
     s.add('Solid', parent=ground, ModelCollider={'model': Asset('Models/Country/Solid.glb')})
+    # Where petrol is sold out there, who stands about, and the light on the point of the lake. In the world's own measure.
+    shops = s.add('Country Services')
+    for k, (kind, x, y, z, reach) in enumerate(land.services): s.add(f'{kind} out {k}', (x, y + 0.1, z), parent=shops, G_Service={'kind': kind, 'reach': reach})
+    folk = s.add('Country Folk')
+    for k, ((x, y, z, heading), who, idle) in enumerate(land.folk): prefabs.person(s, who, (x, y + 0.12, z), heading, parent=folk, title=f'Countryman {k}', mind='Stand', idle=idle)
+    for k, (x, y, z) in enumerate(land.lights): s.add(f'Beacon {k}', (x, y, z), Light={'kind': 'Point', 'color': [255, 236, 190, 255], 'intensity': 5.0, 'range': 60.0, 'drawDistance': 1500.0})
     s.write()
 
 def country(name='Country', hour='day', at=None, story=None, **game):
@@ -338,11 +344,22 @@ def free_ride():
         s, _ = scene('FreeRide' if hour == 'day' else 'FreeRideNight', hour, at=(130.0, 0.2, 291.9), cars=24 if hour == 'day' else 12, walkers=40 if hour == 'day' else 16, freeRide=True, title='Port Merrow, 1931', story='''
 goal "The town is yours, and the roads north of it. Take a car, or walk."
 give Pistol 28
+arm Emil Fists
+note "Your pistol is in your pocket: H draws it. A gun in the hand, where an officer sees it, is an arrest." 9
 ''')
         car(s, 'Marlow', 'Maroon', 'Start', (123.0, 289.72), -90)
         # Three that are worth looking for: in the yard of the Heron, in the yard of the depot, and on the quay.
         car(s, 'Ardent', 'Silver', 'Special 1', (146.0, 322.0), 90); car(s, 'Vandal', 'Flame', 'Special 2', (590.0, 262.0), 180); car(s, 'Brannock', 'Red', 'Special 3', (420.0, 436.0), 90)
         s.write()
+    # The other free ride: for whoever has come to the end of the story. No police; three things to do, each paid with a car.
+    s, _ = scene('FreeRideExtreme', 'dusk', at=(130.0, 0.2, 291.9), cars=24, walkers=40, police=0.0, freeRide=True, extreme=True, title='Free Ride Extreme', story='''
+goal "Free Ride Extreme."
+give Pistol 70
+give Tommy 150
+arm Emil Fists
+note "No police. Three fares, two cars of the mob, a hundred miles an hour: each is paid with a car." 10
+''')
+    car(s, 'Cab', 'Yellow', 'Start', (123.0, 289.72), -90); s.write()
     s, _ = scene('Dev/Signal', 'day', at=(176.0, 0.2, 293.0), turn=140, cars=24, walkers=40); s.write()
     s, _ = scene('Dev/Rail', 'day', at=(557.0, 0.2, 251.0), turn=-90, cars=4, walkers=6); s.write()
     s, _ = scene('Dev/Exit', 'day', at=(city.street_x(5) + 6.0, 0.2, 34.0), turn=0, cars=10, walkers=10, story='seat Player Start wheel\n'); car(s, 'Calder', 'Grey', 'Start', (city.street_x(5) + city.LANE, 30.0), 0); s.write()
@@ -352,8 +369,38 @@ give Pistol 28
     s, _ = scene('Dev/Drive', 'day', at=(130.0, 0.2, 291.9), cars=10, walkers=14, story='seat Player Start wheel\n')
     car(s, 'Marlow', 'Maroon', 'Start', (123.0, 289.72), -90); s.write()
 
+def intro():
+    """What the menu shows to whoever asks for it again: the town at dusk from over the water, along the river, under the
+    elevated, and the name of the game."""
+    s, _ = scene('Intro', 'dusk', at=(60.0, 0.2, 300.0), cars=18, walkers=30, police=0.05, title='', story='''
+hold
+fade out 0
+camera "Cam Fly"
+fade in 2.5
+title "Port Merrow, 1931"
+move "Cam Fly" to "Fly 1" in 13
+fade out 0.8
+camera "Cam River"
+fade in 0.8
+move "Cam River" to "River 1" in 12
+fade out 0.8
+camera "Cam Street"
+fade in 0.8
+title "Last Tram"
+move "Cam Street" to "Street 1" in 11
+fade out 2
+scene Scenes/Menu.cnascene 0.5
+''')
+    half = city.walls(city.RIVER); mid = sum(half) / 2; quay = city.SIZE_Z + city.ROAD / 2 + 16
+    for name, at, towards, end, end_towards in (('Fly', (mid - 230.0, 46.0, quay + 250.0), (mid, 6.0, quay - 60.0), (mid - 60.0, 20.0, quay + 60.0), (mid, 4.0, quay - 140.0)),
+                                               ('River', (mid, 7.0, city.street_z(5) + 20.0), (mid, 3.0, city.street_z(4)), (mid, 6.0, city.street_z(3) + 30.0), (mid, 4.0, city.street_z(2))),
+                                               ('Street', (city.street_x(4) + 40.0, 2.2, city.street_z(4) + 3.0), (city.street_x(3), 3.5, city.street_z(4)), (city.street_x(2) + 50.0, 2.6, city.street_z(4) + 3.0), (city.street_x(1), 4.0, city.street_z(4)))):
+        camera(s, 'Cam ' + name, at, towards, 50); one = camera(s, name + ' 1', end, end_towards, 50)
+        del s.entities[[e['id'] for e in s.entities].index(str(one))]['components']['CNA.Camera']      # Where the camera comes to: a place, not a second camera.
+    s.write()
+
 def make(info):
-    INFO.update(info); ui.fonts(); ui.sprites(); land_scene(); menu(); free_ride(); mission1(); shore_road()
+    INFO.update(info); ui.fonts(); ui.sprites(); land_scene(); menu(); free_ride(); intro(); mission1(); shore_road()
     for label in ('meet', 'drive', 'fight', 'police', 'back'): mission1('Dev/M1' + label, startAt=label)
     mission1('Dev/M1whole', by_itself=True)
     mission2(); mission2('Dev/M2whole', by_itself=True); mission2('Dev/M2druggist', startAt='druggist')

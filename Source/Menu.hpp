@@ -22,6 +22,10 @@ private:
     void showCar(int index);
     /** @brief Writes which car a free ride begins with; `step` goes on to the next that one has driven. */
     void chooseRideCar(int step);
+    /** @brief Writes how full the streets of a free ride are to be; `which` of them goes on to the next amount. */
+    void chooseRideCrowd(const char* which);
+    /** @brief Writes who plays; `step` goes on to the next of the three, each of whom has a game of their own. */
+    void choosePlayer(int step);
     /** @brief Writes on the page of keys which key does what, and which line waits for one. */
     void showKeys();
     int asking_ = -1;      // The line of that page that waits for a key, or none.

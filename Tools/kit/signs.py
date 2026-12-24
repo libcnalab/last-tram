@@ -22,13 +22,15 @@ BOARDS = {
     'soap': (640, 420, ['PEARL', 'WASHES ALL', '5¢ a cake'], 'fat', (24, 60, 108), (226, 214, 180), 0), 'coal': (640, 420, ['BRANNIGAN', 'COAL & ICE', 'delivered daily'], 'slab', (232, 220, 190), (34, 32, 34), 0),
     'cola': (640, 420, ['Drink', 'SARSA', 'in bottles'], 'hand', (240, 226, 200), (148, 28, 22), 0), 'smokes': (640, 420, ['GOLDEN PIPE', 'Tobacco', 'mild as May'], 'deco', GOLD, (24, 50, 40), 0),
     'rourke': (1000, 150, ['ROURKE BROS. STEVEDORES'], 'block', (222, 210, 180), (26, 46, 34), 0), 'cannery': (1000, 150, ['MERROW FISH CANNERY Co.'], 'slab', (226, 216, 190), (50, 62, 72), 0), 'storage': (1000, 150, ['LAKESHORE COLD STORAGE'], 'block', (30, 30, 30), (196, 188, 168), 0),
+    'hospital': (1000, 150, ["ST. BRIDE'S HOSPITAL"], 'caps', (40, 36, 32), (214, 208, 190), 0), 'guns': (1000, 150, ['HARLOW & SON  GUNSMITHS'], 'old', GOLD, (30, 34, 26), 0), 'tunnel': (1000, 150, ['MERROW TUNNEL  1927'], 'block', (40, 38, 36), (176, 170, 158), 0),
+    'store': (1000, 150, ['LOON CORNERS  GENERAL STORE'], 'slab', CREAM, (30, 56, 44), 0), 'mill': (1000, 150, ['HARTE & SONS  LUMBER'], 'block', (30, 26, 22), (190, 160, 110), 0), 'airfield': (1000, 150, ['MERROW FLYING CLUB'], 'deco', (30, 40, 70), (222, 212, 188), 0),
     'station': (640, 130, ['UNION STREET'], 'caps', WHITE, (26, 50, 44), 0), 'station2': (640, 130, ['ORPHEUM SQUARE'], 'caps', WHITE, (26, 50, 44), 0), 'gas': (420, 300, ['BEACON', 'GASOLINE'], 'block', WHITE, (150, 34, 26), 1),
     'plate': (256, 128, ['PM·31·406'], 'tall', (226, 206, 120), (22, 36, 60), 0), 'poster1': (300, 420, ['ORPHEUM', 'Clara Whitlock', 'nightly'], 'deco', (240, 210, 140), (110, 24, 28), 0), 'poster2': (300, 420, ['VOTE', 'HALVORSEN', 'for a clean city'], 'block', (30, 40, 70), (222, 212, 188), 0),
     'poster3': (300, 420, ['SHORE ROAD', 'RACE', 'Sunday at noon'], 'block', (24, 24, 24), (214, 160, 60), 0), 'wanted': (300, 420, ['REWARD', '$500', '9th Precinct'], 'slab', (40, 34, 28), (216, 204, 176), 0),
     'taxi': (256, 100, ['MERROW CAB'], 'tall', (24, 24, 24), (226, 176, 40), 0), 'policecar': (256, 100, ['POLICE'], 'caps', WHITE, (20, 22, 28), 0), 'line6': (420, 100, ['6  HARBOR – PARK'], 'block', (250, 232, 180), (18, 18, 18), 1), 'speed': (150, 190, ['SPEED', '25'], 'tall', BLACK, (232, 226, 208), 0),
     'country': (420, 300, ['LEAVING', 'PORT MERROW'], 'caps', WHITE, (30, 56, 44), 0), 'motel': (420, 300, ['PINE LODGE', 'cabins'], 'hand', CREAM, (54, 34, 22), 0), 'dairy': (420, 300, ['ASHDOWN', 'FARM'], 'old', (40, 30, 22), (220, 210, 186), 0),
 }
-BOARDS = {name: (round(b[0] * 0.66), round(b[1] * 0.66), *b[2:]) for name, b in BOARDS.items()}   # Written as if there were room for more.
+BOARDS = {name: (round(b[0] * 0.6), round(b[1] * 0.6), *b[2:]) for name, b in BOARDS.items()}   # Written as if there were room for more.
 PLACES = {}
 def _pack():
     x = y = row = 0

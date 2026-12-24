@@ -11,7 +11,27 @@ PIPER = DEPS / 'venvs' / 'piper' / 'bin' / 'piper'; MODEL = DEPS / 'piper-voices
 # Who: the speaker of the model, how slowly they speak, and what they are called under the picture.
 CAST = {'Emil': (21, 1.0, 'Emil'), 'Emil38': (21, 1.14, ''), 'Nico': (28, 0.96, 'Nico'), 'Leo': (36, 1.0, 'Leo'), 'Marchetti': (27, 1.16, 'Mr. Marchetti'), 'Silas': (26, 1.15, 'Silas Crane'),
         'Hobbs': (48, 1.05, 'Old Hobbs'), 'Petey': (35, 0.94, 'Petey'), 'Clara': (4, 1.02, 'Clara'), 'Ada': (9, 1.04, 'Miss Lindqvist'), 'Rourke': (31, 1.06, 'Rourke'), 'Pike': (42, 1.04, 'Inspector Pike'),
-        'Farmer': (51, 1.05, 'Mr. Ashdown'), 'Baker': (44, 1.0, 'Mr. Winters'), 'Tailor': (70, 1.08, 'Mr. Rosen'), 'Druggist': (55, 1.0, 'Mr. Doyle'), 'Cop': (32, 1.0, 'Officer'), 'Thug': (53, 1.0, "Rourke's man"), 'Barman': (6, 1.0, 'Barman'), 'Driver': (7, 1.0, 'Driver')}
+        'Farmer': (51, 1.05, 'Mr. Ashdown'), 'Baker': (44, 1.0, 'Mr. Winters'), 'Tailor': (70, 1.08, 'Mr. Rosen'), 'Druggist': (55, 1.0, 'Mr. Doyle'), 'Cop': (32, 1.0, 'Officer'), 'Thug': (53, 1.0, "Rourke's man"), 'Barman': (6, 1.0, 'Barman'), 'Driver': (7, 1.0, 'Driver'),
+        'Passer': (44, 0.98, 'Passer-by'), 'PasserLady': (4, 0.94, 'Passer-by'), 'Mobster': (53, 1.06, 'Man in a dark coat')}
+# What the town has to say to whoever speaks to it: how things are, where things are, and to be let alone. The game
+# reads the same lines from Source/City.hpp, so that what is heard is what is written.
+HELLO = ['Excuse me.', 'Good day to you.', 'A word, if you have a moment.', 'Pardon me.']
+TOWN = ['Morning.', 'Have you a light? No? Never mind.', 'Mind the streetcar. It does not mind you.', 'Forty cents an hour, and glad of it, the way things are.',
+        "If it is a doctor you want, Saint Bride's is on the island, at the north end.", 'Voss on Quay Street mends anything with wheels. He is on the island, by the water.',
+        "Harlow sells a gun to anybody with the money. On the island, round the back of Voss's.", 'Petrol? There are pumps on Chapel Street, and more at the garage on the island.',
+        'Market Street goes under the river now. Since twenty-seven. I still take the bridge.', 'Keep under forty past the Ninth Precinct, mister. They have a new car.',
+        'They say the Blue Heron serves more than coffee. I would not know.', 'Those men in the long cars are best let alone. You did not hear that from me.',
+        'The boats? Coal for the gas works, mostly. Up the river and down again.', 'It will rain on the lake by evening. It always does.',
+        'I have nothing to say to you.', 'Do I know you? I think not.', 'The elevated is quicker, if you can bear the stairs.', 'Shore Road on a Sunday, that is the place to be. If you have a car that goes.',
+        'A cab? Drive one yourself. There is always somebody who wants to be somewhere else.', 'My brother went out to Loon Corners. He says the air is free there, and nothing else is.']
+LAW = ['Move along.', 'Keep it under forty, and we shall get on.', 'I have my eye on you.', 'Nothing to see here.', 'If you have lost something, the precinct is on Market Street.', 'A quiet night is all I ask.']
+MOB = ['Walk on, friend.', 'You did not see us.', 'It is a fine evening. Do not spoil it.', 'You are in my light.', 'Ask at the Heron. Or better, do not ask.']
+def chatter():
+    """Every one of those lines, spoken. @return For each sound the name it has in a scene, and its file."""
+    out = []
+    for letter, who, lines in (('H', 'Emil', HELLO), ('T', 'Passer', TOWN), ('F', 'PasserLady', TOWN), ('L', 'Cop', LAW), ('M', 'Mobster', MOB)):
+        for k, words in enumerate(lines): out.append((f'Chat {letter}{k}', say(who, words)[0]))
+    return out
 
 def say(who, words):
     """@return The name of the sound below Assets/Voices, and how long it lasts."""

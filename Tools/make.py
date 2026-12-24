@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kit import cars, city, export, facades, ground, maps, music, play, prefabs, props, rail, scenes, signs, sounds, weapons
+from kit import boats, cars, city, export, facades, ground, maps, music, play, prefabs, props, rail, scenes, signs, sounds, weapons
 from kit.scenes import Asset, Scene
 
 def city_scene(town):
@@ -31,6 +31,9 @@ def city_scene(town):
                 a, b = max(low[0], k * city.STEP_X), min(high[0], (k + 1) * city.STEP_X)
                 if b > a: strip((a + b) / 2).place().box(plain, (a, low[1], low[2]), (b, high[1], high[2]), 50.0)
         else: strip(centre[0]).place().box(plain, low, high, 50.0)
+    for corners in town.slabs:
+        a, b, c = (np.array(p) for p in corners); up = np.cross(b - a, c - a); up /= np.linalg.norm(up)
+        strip((a[0] + b[0] + c[0]) / 3).place().soup(plain, [a, b, c], [up] * 3, [(0, 0)] * 3)
     for kind, x, y, z, turn in town.props:
         box = props.KINDS[kind][1]
         if box: strip(x).place((x, y, z), turn).box(plain, (-box[0] / 2, 0, -box[2] / 2), (box[0] / 2, box[1], box[2] / 2), 50.0)
@@ -44,6 +47,10 @@ def city_scene(town):
     solid = s.add('Solid')
     for k, shape in enumerate(strips):
         if shape.parts: shape.place().save(f'City/Solid{k}'); s.add(f'Solid {k}', parent=solid, ModelCollider={'model': Asset(f'Models/City/Solid{k}.glb')})
+    tube = s.add('Tunnel Lamps')      # Not among the lamps of the streets: these burn by day.
+    for k, (x, y, z) in enumerate(town.tunnel_lamps): s.add(f'Tunnel Light {k}', (x, y, z), parent=tube, Light={'kind': 'Point', 'color': [255, 214, 150, 255], 'intensity': 2.4, 'range': 13.0, 'drawDistance': 130.0})
+    shops = s.add('Services')
+    for k, (kind, x, z, reach) in enumerate(town.services): s.add(f'{kind} {k}', (x, city.KERB, z), parent=shops, G_Service={'kind': kind, 'reach': reach})
     things, lamps = s.add('Things'), s.add('Lamps')
     for k, (kind, x, y, z, turn) in enumerate(town.props):
         model, box, far = props.KINDS[kind]; more = {}
@@ -65,6 +72,16 @@ def city_scene(town):
         return one
     railcar('Tram 1', 'Tram', 'tram', 40.0, (2.4, 2.9, 11.0), 0.3); railcar('Tram 2', 'Tram', 'tram', 540.0, (2.4, 2.9, 11.0), 0.3)
     first = railcar('El 1', 'ElCar', 'el', 60.0, (2.7, 2.9, 14.0), 0.45, floor=0.85); railcar('El 2', 'ElCar', 'el', 60.0, (2.7, 2.9, 14.0), 0.45, floor=0.85, follows=first, gap=14.7)
+    # What goes on the water: a tug with its barge on each arm of the river, and the steamer on the lake.
+    water = s.add('Boats')
+    def boat(name, model, route, begin, speed, follows=None, far=520.0, smoke=None):
+        one = s.add(name, (0, -40, 0), parent=water, ModelRenderer={'model': Asset(f'Models/Boats/{model}.glb'), 'drawDistance': far}, G_Boat={'route': route, 'begin': begin, 'speed': speed})
+        if smoke: s.add('Smoke', smoke, parent=one, ParticleEmitter={'rate': 7.0, 'lifetime': 4.5, 'speed': 1.6, 'angle': 14.0, 'startSize': 0.5, 'endSize': 3.2, 'startColor': [40, 40, 42, 170], 'endColor': [110, 110, 112, 0], 'gravityScale': -0.06, 'maximum': 40})
+        if smoke: s.add('Chug', (0, 1.5, 0), parent=one, AudioSource={'clip': Asset('Sounds/tug.wav'), 'loop': True, 'playOnAwake': True, 'is3D': True, 'volume': 0.5})
+        return one
+    for route, begin in (('Merrow', 120.0), ('Channel', 610.0)):
+        boat(f'Tug {route}', 'Tug', route, begin, 3.4, smoke=(0, 3.1, 1.2)); boat(f'Barge {route}', 'Barge', route, begin - 21.5, 3.4)
+    boat('Steamer', 'Steamer', 'Lake', 300.0, 5.5, far=1800.0, smoke=(0, 10.8, 4.0))
     s.write()
     return s
 
@@ -74,7 +91,7 @@ def main(words):
     if every or 'props' in words or 'city' in words or 'scenes' in words or 'cars' in words: props.make()
     if every or 'sounds' in words: sounds.make(); music.make()
     if every or 'city' in words or 'scenes' in words or 'cars' in words:
-        town = city.City().build(); made = city_scene(town); info = cars.make(); prefabs.make(info); export.header(town, info)
+        boats.make(); town = city.City().build(); made = city_scene(town); info = cars.make(); prefabs.make(info); export.header(town, info)
         weapons.make(); from kit import country as lands; export.country(lands.make()); maps.region(); play.make(info)
         print(f'{len(town.models)} models, {len(town.colliders)} walls, {len(town.props)} things, {len(made.entities)} entities')
 main(sys.argv[1:])

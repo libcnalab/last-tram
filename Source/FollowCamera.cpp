@@ -41,7 +41,8 @@ void FollowCamera::onLateUpdate(float elapsed)
         const float quick = 0.4f + 1.6f * static_cast<float>(world().settings().number("look", 0.4));
         const Vector2 mouse = input().holdsPointer() ? input().pointerDelta() : Vector2{};
         const float turn = (mouse.x * 0.0025f + input().axis("LookX") * 2.2f * real) * quick;
-        const float tilt = (mouse.y * 0.0025f - input().axis("LookY") * 1.6f * real) * quick;
+        // Up is down for whoever asked for it in the options, as at the stick of an aeroplane.
+        const float tilt = (mouse.y * 0.0025f - input().axis("LookY") * 1.6f * real) * quick * (world().settings().flag("invertY") ? -1.0f : 1.0f);
         heading_ -= turn;
         down_ = std::clamp(down_ + tilt, -0.5f, 1.2f);
         idle_ = turn != 0.0f || tilt != 0.0f ? 0.0f : idle_ + real;

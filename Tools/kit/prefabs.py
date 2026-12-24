@@ -30,10 +30,13 @@ def car(s, name, tint, info, at=(0, 0, 0), turn=0, parent=None, title=None, **mo
     seat = info['seat']; s.add('Seat', (seat[0], seat[1] + 0.02, seat[2]), parent=root, turn=180); s.add('Seat2', (-seat[0], seat[1] + 0.02, seat[2]), parent=root, turn=180); s.add('Seat3', (0.0, seat[1] + 0.02, min(seat[2] + 0.95, info['rear'] - 0.75)), parent=root, turn=180)
     s.add('Door', (-info['half'] - 0.8, 0.05, info['cowl'] + 0.75), parent=root); s.add('Door2', (info['half'] + 0.8, 0.05, info['cowl'] + 0.75), parent=root)
     s.add('Lamps', (0, 0.95, info['front'] + 0.2), parent=root, enabled=False, Light={'kind': 'Spot', 'color': [255, 232, 180, 255], 'intensity': 3.2, 'range': 30.0, 'innerAngle': 14.0, 'outerAngle': 30.0, 'drawDistance': 170.0})
-    engine = 'engine_truck' if truck else 'engine_fast' if name in ('Comet', 'Regent') else 'engine'
-    for child, clip, more_ in (('Engine', engine, {'loop': True, 'volume': 0.0}), ('Horn', 'klaxon' if name in ('Hauler', 'Marlow', 'Cab') else 'horn', {}), ('Skid', 'skid', {'loop': True, 'volume': 0.0}), ('Crash', 'crash', {}), ('Bump', 'bump', {}), ('DoorSound', 'door', {}), ('Siren', 'siren', {'loop': True, 'volume': 0.6})):
-        if child == 'Siren' and name != 'Patrol': continue
-        s.add(child, (0, 0.8, -0.5), parent=root, AudioSource={'clip': Asset(f'Sounds/{clip}.wav'), 'is3D': True, **more_})
+    engine = 'engine_truck' if truck else 'engine_fast' if name in ('Comet', 'Regent', 'Sovereign', 'Baron', 'Ardent', 'Vandal', 'Brannock', 'Pursuit', 'Trooper') else 'engine_six' if name in ('Marlow', 'Calder', 'Harrow', 'Cab', 'Patrol') else 'engine'
+    for child, clip, more_ in (('Engine', engine, {'loop': True, 'volume': 0.0}), ('EngineLoad', engine + '_load', {'loop': True, 'volume': 0.0}), ('Starter', 'starter', {'volume': 0.5}), ('Boom', 'boom', {'volume': 1.0}), ('Horn', 'klaxon' if name in ('Hauler', 'Marlow', 'Cab') else 'horn', {}), ('Skid', 'skid', {'loop': True, 'volume': 0.0}), ('Crash', 'crash', {}), ('Bump', 'bump', {}), ('DoorSound', 'door', {}), ('Siren', 'siren', {'loop': True, 'volume': 0.6})):
+        if child == 'Siren' and name not in ('Patrol', 'Pursuit', 'Trooper'): continue
+        s.add(child, (0, 0.8, -0.5), parent=root, AudioSource={'clip': Asset(f'Sounds/{clip}.wav'), 'is3D': True, 'group': 'Cars', **more_})
+    # What burns when it is shot to pieces, a moment before it goes up and for a while after.
+    s.add('Fire', (0, 0.9, middle), parent=root, enabled=False, ParticleEmitter={'rate': 26.0, 'lifetime': 0.7, 'speed': 2.2, 'angle': 28.0, 'startSize': 0.7, 'endSize': 0.15, 'startColor': [255, 190, 80, 235], 'endColor': [160, 40, 10, 0],
+                                                                               'gravityScale': -0.25, 'maximum': 40, 'additive': True})
     s.add('Smoke', (0, 1.0, info['front'] + 0.5), parent=root, enabled=False, ParticleEmitter={'rate': 14.0, 'lifetime': 2.2, 'speed': 1.2, 'angle': 25.0, 'startSize': 0.35, 'endSize': 1.6, 'startColor': [60, 60, 60, 170], 'endColor': [90, 90, 90, 0], 'gravityScale': -0.05, 'maximum': 60})
     return root
 
@@ -55,7 +58,15 @@ def person(s, name, at=(0, 0, 0), turn=0, parent=None, player=False, title=None,
         s.add(child, (0, 1.2, 0), parent=root, AudioSource={'clip': Asset(f'Sounds/{clip}.wav'), 'is3D': True, 'volume': 0.8 if child != 'Step' else 0.35})
     return root
 
+def burnt():
+    """What a car is made of once it has burnt out: one black for the tin, the glass and the tyres alike."""
+    import json
+    from .project import ASSETS, sidecar, write_if_new
+    path = ASSETS / 'Materials' / 'Burnt.cnamaterial'
+    write_if_new(path, json.dumps({'formatVersion': 1, 'name': 'Burnt', 'diffuseColor': [0.012, 0.011, 0.01], 'metallic': 0.1, 'roughness': 0.95}, indent=2) + '\n'); sidecar(path, 'Material', 'CNA.MaterialImporter')
+
 def make(info):
+    burnt()
     for name, one in info.items():
         for tint in one['colours']: p = Prefab(f'Cars/{name}{tint}'); car(p, name, tint, one); p.write()
     for name in PEOPLE: p = Prefab(f'People/{name}'); person(p, name); p.write()

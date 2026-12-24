@@ -150,8 +150,6 @@ class Shape:
             accessors.append(one); return len(accessors) - 1
         for material, soups in self.parts.items():
             rows = np.hstack([np.vstack([s[k] for s in soups]) for k in range(3)]).astype(np.float32)
-            if material.two_sided:      # The game draws a face from its front only: what is to be seen from both sides is there twice.
-                behind = rows.reshape(-1, 3, rows.shape[1])[:, ::-1, :].copy(); behind[..., 3:6] *= -1; rows = np.vstack([rows, behind.reshape(-1, rows.shape[1])])
             rows[:, :3] = np.round(rows[:, :3], 4); rows[:, 3:6] = np.round(rows[:, 3:6], 3); rows[:, 6:] = np.round(rows[:, 6:], 4)
             unique, index = np.unique(rows + 0.0, axis=0, return_inverse=True)
             materials.append(material.json(picture))

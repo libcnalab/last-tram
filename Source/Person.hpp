@@ -6,7 +6,7 @@
 #include <optional>
 
 /** @brief Whose side somebody is on. */
-enum class Faction { Civilian, Police, Friends, Rivals, Player };
+enum class Faction { Civilian, Police, Friends, Rivals, Player, Mob };  // Mob: gangsters of the town, who mind their own business until they are shot at.
 /** @brief What somebody has in hand. */
 enum class Arm { None, Fists, Bat, Pistol, Shotgun, Tommy };
 /** @brief What somebody does when nobody tells them. */
@@ -32,6 +32,7 @@ public:
     float apart_ = 0.0f;        // Seconds its leader has been on another floor than it.
     EntityRef follows;       ///< Whom it goes after, when its mind is to follow.
     bool keep = false;       ///< Stays in the scene when it is far away or dead: somebody of a mission.
+    bool bounty = false;     ///< One of the town's gangsters: in a free ride there is money for whoever outlives him.
 
     /** @brief Gives it another mind, and that is what it comes back to when a fight or a fright is over. */
     void become(Mind mind);
@@ -54,6 +55,8 @@ public:
     /** @brief A shot, or a blow, if it is ready for one. @return Whether there was one. */
     bool fire(const Vector3& at);
     void reload();
+    /** @brief The next blow with the fists or a bat is so many times as hard: it was wound up. */
+    void windUp(float times) { power_ = times; }
     [[nodiscard]] int loaded() const { return loaded_; }
     int spare = 0;  ///< Rounds that are not in the weapon. Only the player counts them.
     bool unhurt = false;  ///< Nothing harms it: a cheat.
@@ -75,8 +78,18 @@ public:
     [[nodiscard]] bool isSeated() const { return seated_; }
     /** @brief A shot was fired there. */
     void hear(const Vector3& where, Entity* by);
+    /** @brief Goes for that one, with whatever it holds, until one of the two is down. */
+    void attack(Entity& whom);
+    /** @brief Runs from there for so many seconds, whoever it is. */
+    void flee(const Vector3& from, float seconds);
     /** @brief Begins to walk round the blocks, from a place on the pavement of one. */
     void stroll(int column, int row, int side, float along, int direction);
+    /** @brief What somebody who is dead still has on him for whoever takes it: a gun, or nothing. */
+    [[nodiscard]] Arm leaves() const;
+    /** @brief It is taken from him. */
+    void strip() { taken_ = true; take(Arm::None); }
+    /** @brief Stands still for so many seconds and looks that way: somebody has spoken to it. */
+    void stop(float seconds, float towards) { halt_ = seconds; face(towards); }
     /** @brief Whether that one is somebody to fight. */
     [[nodiscard]] bool isFoeOf(const Person& other) const;
     [[nodiscard]] static int roundsOf(Arm arm);
@@ -104,7 +117,8 @@ private:
     float ready_ = 0.0f, reloading_ = 0.0f, flash_ = 0.0f, dead_ = 0.0f, acting_ = 0.0f, speaking_ = 0.0f;
     bool gesturing_ = false, mouthing_ = false, crouched_ = false, standing_ = false, inside_ = false;
     float aisleWide_ = 0.6f, aisleLong_ = 4.0f, turnedIn_ = 0.0f;
-    bool seated_ = false, driving_ = false, over_ = false;
+    bool seated_ = false, driving_ = false, over_ = false, taken_ = false;
+    float halt_ = 0.0f, power_ = 1.0f;
     Vector3 before_;
     // Of its mind.
     EntityHandle foe_;

@@ -33,7 +33,7 @@ namespace
 void Person::describe(ComponentType<Person>& type)
 {
     type.field("health", &Person::health);
-    type.enumField("faction", &Person::faction, {{"Civilian", Faction::Civilian}, {"Police", Faction::Police}, {"Friends", Faction::Friends}, {"Rivals", Faction::Rivals}, {"Player", Faction::Player}});
+    type.enumField("faction", &Person::faction, {{"Civilian", Faction::Civilian}, {"Police", Faction::Police}, {"Friends", Faction::Friends}, {"Rivals", Faction::Rivals}, {"Player", Faction::Player}, {"Mob", Faction::Mob}});
     type.enumField("arm", &Person::arm, {{"None", Arm::None}, {"Fists", Arm::Fists}, {"Bat", Arm::Bat}, {"Pistol", Arm::Pistol}, {"Shotgun", Arm::Shotgun}, {"Tommy", Arm::Tommy}});
     type.enumField("mind", &Person::mind, {{"None", Mind::None}, {"Stroll", Mind::Stroll}, {"Stand", Mind::Stand}, {"Guard", Mind::Guard}, {"Attack", Mind::Attack}, {"Follow", Mind::Follow}, {"Flee", Mind::Flee}, {"Cower", Mind::Cower}});
     type.field("walk", &Person::walk).tooltip("The animation it walks with: Walk, WalkCasual, WalkStern, WalkLady, Limp.");
@@ -42,6 +42,8 @@ void Person::describe(ComponentType<Person>& type)
     type.field("sight", &Person::sight).tooltip("How far it sees, in metres.");
     type.field("follows", &Person::follows);
     type.field("keep", &Person::keep).tooltip("Stays when it is far away or dead: somebody of a mission.");
+    type.field("spare", &Person::spare).tooltip("Rounds that are not in the weapon. Only whoever plays counts them.");
+    type.field("bounty", &Person::bounty).tooltip("One of the town's gangsters: in a free ride there is money for whoever outlives him.");
 }
 
 void Usable::describe(ComponentType<Usable>& type)
@@ -61,6 +63,14 @@ void Person::become(Mind wanted)
 }
 
 int Person::roundsOf(Arm arm) { return infoOf(arm).rounds; }
+
+Arm Person::leaves() const
+{
+    if (!isDead() || taken_) { return Arm::None; }
+    if (arm >= Arm::Pistol) { return arm; }
+    // An officer has his revolver in its holster, and a man of the mob something under his coat, drawn or not.
+    return faction == Faction::Police || faction == Faction::Rivals || faction == Faction::Mob || bounty ? Arm::Pistol : Arm::None;
+}
 
 void Person::onStart()
 {
@@ -93,7 +103,7 @@ bool Person::isFoeOf(const Person& other) const
     if (faction == Faction::Police)
     {
         const Game* game = theOnly<Game>(world());
-        return other.faction == Faction::Player && game != nullptr && game->wanted() >= 2;
+        return other.faction == Faction::Player && game != nullptr && game->wanted() >= 3;
     }
     return false;
 }
@@ -109,6 +119,12 @@ bool Person::sees(const Vector3& point, const Entity* whom) const
     // What is in the way may be the one looked at, or the car they sit in.
     for (const Entity* at = hit->entity; at != nullptr; at = at->parent()) { if (at == whom) { return true; } }
     for (const Entity* at = whom; at != nullptr; at = at->parent()) { if (at == hit->entity) { return true; } }
+    // Or any part of it: its cabin is a collider of its own, below the car and not above whoever sits in it.
+    for (const Entity* own = whom != nullptr ? whom->parent() : nullptr; own != nullptr; own = own->parent())
+    {
+        if (own->get<Car>() == nullptr && own->get<RailCar>() == nullptr) { continue; }
+        for (const Entity* at = hit->entity; at != nullptr; at = at->parent()) { if (at == own) { return true; } }
+    }
     return hit->distance > far - 0.6f;
 }
 
@@ -174,7 +190,8 @@ bool Person::fire(const Vector3& at)
             const float away = length(flat(to));
             if (away < best && std::fabs(to.y) < 1.5f && dot(normalize(flat(to)), aheadOf(heading_)) > 0.5f) { best = away; struck = &other; }
         });
-        if (struck != nullptr) { struck->hurt(info.damage, &entity(), transform().worldPosition()); playSound(entity(), "Blow"); }
+        if (struck != nullptr) { struck->hurt(info.damage * power_, &entity(), transform().worldPosition()); playSound(entity(), "Blow"); }
+        power_ = 1.0f;
         if (game != nullptr && struck != nullptr && faction == Faction::Player) { game->crime(struck->faction == Faction::Police ? 3 : 1, transform().worldPosition(), "assault"); }
         return true;
     }
@@ -191,7 +208,24 @@ bool Person::fire(const Vector3& at)
     {
         const float wide = (info.spread + (1.0f - accuracy) * 0.07f) * (crouched_ ? 0.6f : 1.0f);
         const Vector3 shot = normalize(way + side * dice().between(-wide, wide) + up * dice().between(-wide, wide));
-        const auto hit = raycast(world(), from, shot, info.reach, &entity());
+        // Out of a car or a streetcar the shot goes through what one sits in: glass, and an open window.
+        auto hit = raycast(world(), from, shot, info.reach, &entity());
+        if (seated_)
+        {
+            Vector3 origin = from;
+            float left = info.reach;
+            const auto mine = [this](const Entity* struck) {
+                for (const Entity* at = struck; at != nullptr; at = at->parent()) { for (const Entity* own = entity().parent(); own != nullptr; own = own->parent()) { if (at == own) { return true; } } }
+                return false;
+            };
+            for (int tries = 0; tries < 26 && hit && mine(hit->entity); ++tries)
+            {
+                const float skip = hit->distance + 0.6f;
+                origin = origin + shot * skip;
+                left -= skip;
+                hit = left > 0.0f ? raycast(world(), origin, shot, left, &entity()) : std::nullopt;
+            }
+        }
         if (!hit) { continue; }
         Person* struck = nullptr;
         Car* dented = nullptr;
@@ -206,10 +240,31 @@ bool Person::fire(const Vector3& at)
     return true;
 }
 
+void Person::attack(Entity& whom)
+{
+    foe_ = whom.handle();
+    mind = Mind::Attack;
+    mood_ = 8.0f;
+    look_ = 0.0f;
+}
+
+void Person::flee(const Vector3& from, float seconds)
+{
+    threat_ = from;
+    mind = Mind::Flee;
+    mood_ = seconds;
+}
+
 void Person::hear(const Vector3& where, Entity* by)
 {
     if (isDead() || seated_ || by == &entity()) { return; }
     const float away = length(where - transform().worldPosition());
+    // The town's gangsters let a shot pass that is not meant for them; one fired beside them is.
+    if (const Person* shooter = by != nullptr ? by->get<Person>() : nullptr; faction == Faction::Mob && shooter != nullptr && shooter->faction == Faction::Player && away < 14.0f)
+    {
+        if (Game* game = theOnly<Game>(world())) { game->rouse(transform().worldPosition(), *by); }
+        return;
+    }
     if (faction == Faction::Civilian && away < 34.0f && mind != Mind::None)
     {
         threat_ = where;
@@ -234,6 +289,7 @@ void Person::hurt(float amount, Entity* by, const Vector3& from)
     {
         game->crime(faction == Faction::Police ? 3 : 2, transform().worldPosition(), "assault");
     }
+    if (faction == Faction::Mob && attacker != nullptr && attacker->faction == Faction::Player && game != nullptr) { game->rouse(transform().worldPosition(), *by); }
     if (health <= 0.0f) { die(from); return; }
     act("Hit");
     if (faction == Faction::Civilian && mind != Mind::None) { threat_ = from; mind = Mind::Flee; mood_ = 10.0f; }
@@ -416,6 +472,9 @@ void Person::fight(float elapsed)
 
 void Person::think(float elapsed)
 {
+    // Spoken to, one stands and listens; unless there is something worse to mind.
+    if (halt_ > 0.0f && (mind == Mind::Stroll || mind == Mind::Stand)) { halt_ -= elapsed; go({}); return; }
+    halt_ = 0.0f;
     switch (mind)
     {
         case Mind::None: break;

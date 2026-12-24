@@ -1,5 +1,5 @@
 """Chapters three to seven: the Blue Heron, where each begins, and what is done after one leaves by its back door."""
-from . import country as lands, prefabs, rooms, story as tales, ui
+from . import city, country as lands, prefabs, rooms, story as tales, ui
 from .play import INFO, camera, car, country, figure, mark, scene
 from .scenes import Asset, Scene
 
@@ -592,11 +592,12 @@ done 7
     s.write()
 
 def tutorial(name='Tutorial', test=False):
-    """What the keys do, in a quiet place: on foot, at the wheel, with a pistol."""
+    """All that one does in the game, one thing after another, in a quiet place: on foot, with people, at the wheel and
+    at the pump, with a pistol, out of a car, and with the law."""
     land = lands.make(); S = lambda lx, lz, turn=0.0: lands.beside(land, 'station', lx, lz, turn); far = land.place(lands.STATION[0] + 30, 1.7)
     s, _ = country(name, 'day', S(0.0, 8.5, 180), title='', next='Scenes/Menu.cnascene', story='''
 title "First Steps"
-goal "Walk to the mark by the pumps."
+goal "1. On foot.  Walk to the mark by the pumps."
 note "W, A, S and D or the arrows take you there. The mouse looks about." 10
 mark T1
 near Player T1 3
@@ -604,34 +605,74 @@ goal "Go on to the mark by the cabins."
 note "You run. Hold Shift to walk; Caps Lock walks for good. E jumps, Q goes down on your heels." 12
 mark T2
 near Player T2 3
-goal "Get into the car."
+title "People"
+goal "2. People.  Speak to the man who waits by the pumps."
+note "Stand before somebody and press the right mouse button, or U. People in the street say what they know: where the doctor is, the garage, the gunsmith." 14
+mark Keeper
+listen
+spoken
+title "The Car"
+goal "3. The car.  Get into the car."
 note "The right mouse button, or U, gets you into a car that stands, and out of it again." 10
 mark Start
 incar Start
-goal "Drive along the road to the mark."
-note "The arrows drive, brake and steer. Space is the hand brake, K the horn, C another view, F5 keeps you under the limit." 16
+pay 20
+goal "The tank is all but dry. Stop beside the pumps and fill it."
+note "The bar under the needle is the petrol. Beside a pump, standing, the right mouse button or U buys a full tank. Petrol, a mended car, a doctor and guns cost money." 16
+mark Pumps
+fuelled Start
+unmark
+title "The Road"
+goal "4. The road.  Drive along it to the mark."
+note "The arrows drive, brake and steer. Space is the hand brake, K the horn, C another view, F5 keeps you under the limit. Tab unfolds the map." 16
 mark T3
 near Player T3 14
 goal "Stop, and get out."
 unmark
 onfoot
+title "A Gun"
 give Pistol 42
 enable Foe
 mind Foe Attack
-goal "One of Rourke's men has been waiting by the road, and he is armed."
-note "The mouse wheel or 1 to 4 choose what you hold. The left mouse button fires where the cross is. L loads, H puts it away." 16
+goal "5. A gun.  One of Rourke's men has been waiting by the road, and he is armed."
+note "The mouse wheel or 1 to 4 choose what you hold. The left mouse button fires where the cross is. L loads, H puts it away, Q makes you smaller." 16
 dead Foe
+goal "Take his pistol: stand over him and press the right mouse button, or U."
+note "Whoever falls with a gun leaves it, and what was in it, to whoever takes it." 10
+taken Foe
+title "From the Wheel"
+goal "6. From the wheel.  Get back into the car."
+note "One shoots out of a car too, and out of the streetcar and the elevated: the left mouse button, where the picture looks." 14
+mark Start
+incar Start
+enable Foe2
+mind Foe2 Attack
+goal "Another of them, on the road ahead. Deal with him from the car, or over him."
+mark Foe2
+dead Foe2
+unmark
+title "The Law"
+goal "7. The law.  An officer has seen you speeding. Stop, and let him come up to you."
+note "A FINE: stop, let the officer reach you, and it is ten dollars. An ARREST, as for a gun in the hand: let him reach you and the chapter is over; out of his sight he gives up. They SHOOT when you have shot." 18
+arm Emil Fists
+enable Sergeant
+wanted 1
+lose
 goal ""
-note "Tab unfolds the map of the town, F1 says what is asked of you, Y what you carry. Esc stops the game." 10
-wait 7
+note "On the map of the town a red cross is the hospital, M the garage, G the gunsmith and P petrol. Y says what you carry, F1 what is asked. Esc stops the game." 14
+wait 9
 title "That is all there is to it"
 wait 4
 scene Scenes/Menu.cnascene 0.8
 ''')
-    x, y, z, h = S(-9.0, 6.0); prefabs.car(s, 'Marlow', 'Green', INFO['Marlow'], (x, y + 0.3, z), h, title='Start')
-    for title, at in (('T1', S(7.0, 4.5)), ('T2', S(-6.0, -20.0)), ('T3', far)): s.add(title, (at[0], at[1] + 0.2, at[2]))
+    x, y, z, h = S(-9.0, 6.0); one = prefabs.car(s, 'Marlow', 'Green', INFO['Marlow'], (x, y + 0.3, z), h, title='Start'); s.entities[[e['id'] for e in s.entities].index(str(one))]['components']['LastTram.Car']['fuel'] = 3.0
+    for title, at in (('T1', S(7.0, 4.5)), ('T2', S(-6.0, -20.0)), ('T3', far), ('Pumps', S(7.0, 4.6))): s.add(title, (at[0], at[1] + 0.2, at[2]))
+    kx, ky, kz, kh = S(11.5, 7.5, 180); prefabs.person(s, 'Man5', (kx, ky + 0.15, kz), kh, title='Keeper', mind='Stand', idle='Wait')
     fx, fy, fz, fh = land.place(lands.STATION[0] + 34, 9.0); off(s, someone(s, 'Gunman2', 'Foe', (fx, fy, fz), fh + 180, faction='Rivals', arm='Pistol', accuracy=0.15, mind='Stand'))
-    if test: auto(s, (('mark T1', 'put Emil T1'), ('mark T2', 'put Emil T2'), ('mark Start', 'seat Emil Start wheel'), ('mark T3', 'put Start T3\nunseat Emil\nput Emil T3'), ('mind Foe Attack', 'kill Foe')))
+    fx, fy, fz, fh = land.place(lands.STATION[0] + 48, 2.5); off(s, someone(s, 'Gunman1', 'Foe2', (fx, fy, fz), fh + 180, faction='Rivals', arm='Pistol', accuracy=0.12, mind='Stand'))
+    fx, fy, fz, fh = land.place(lands.STATION[0] + 31, -5.0); off(s, someone(s, 'Cop1', 'Sergeant', (fx, fy, fz), fh + 90, faction='Police', mind='Stand'))
+    if test: auto(s, (('mark T1', 'put Emil T1'), ('mark T2', 'put Emil T2'), ('listen', 'heard'), ('mark Start', 'seat Emil Start wheel'), ('mark Pumps', 'fuel Start 50'), ('mark T3', 'put Start T3\nunseat Emil\nput Emil T3'),
+                      ('mind Foe Attack', 'kill Foe'), ('goal "Take his pistol: stand over him and press the right mouse button, or U."', 'strip Foe'), ('goal "6. From the wheel.  Get back into the car."', 'seat Emil Start wheel'), ('mind Foe2 Attack', 'kill Foe2')))
     if test: lines = next(e for e in s.entities if e['name'] == 'Story')['components']['CNA.Sequence']; lines['script'] = lines['script'].replace('scene Scenes/Menu.cnascene 0.8', 'set taught true\nsave')
     s.write()
 
@@ -678,9 +719,12 @@ def railshow():
     s.write()
 
 def carshot():
-    """A scene to try what a car is worth against a gun: one sits at the wheel, and a man with a tommy gun stands before it."""
-    s, _ = scene('Dev/CarShot', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='seat Player Start wheel\nmind Gunner Attack\n')
-    car(s, 'Calder', 'Grey', 'Start', (123.0, 289.72), -90); someone(s, 'Gunman2', 'Gunner', (109.0, 0.05, 289.9), 90, faction='Rivals', arm='Tommy', accuracy=0.7, mind='Stand')
+    """A scene to try what a car is worth against a gun: one sits at the wheel, and the car is hit sixteen times.
+
+    The shots are the story's own and not a gunman's: where a gunman ends up standing, and whether a letter box is
+    then between him and the car, is chance, and this is to say the same every time."""
+    s, _ = scene('Dev/CarShot', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='seat Player Start wheel\nwait 0.5\n' + 'hurt Start 4\n' * 16)
+    car(s, 'Calder', 'Grey', 'Start', (123.0, 289.72), -90)
     s.write()
 
 def tramshot():
@@ -689,7 +733,63 @@ def tramshot():
     someone(s, 'Gunman2', 'Gunner', (194.5, 0.05, 305.0), -90, faction='Rivals', arm='Tommy', accuracy=0.7, mind='Stand')
     s.write()
 
+def trials():
+    """Scenes that try one thing each, for Tools/verify.sh: none of them is part of the game."""
+    # The track of the elevated carries whoever stands on it.
+    s, _ = scene('Dev/Deck', 'day', at=(city.street_x(4) + 30.0, city.City.EL_DECK + 0.6, city.street_z(2)), turn=90, cars=0, walkers=0, police=0.0); s.write()
+    # A car that is shot to pieces goes up, and the man in it has got out before.
+    s, _ = scene('Dev/Blast', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='seat Driver Target wheel\nwait 0.5\nhurt Target 300\n')
+    car(s, 'Calder', 'Grey', 'Target', (108.0, 289.72), -90); someone(s, 'Man1', 'Driver', (108.0, 0.05, 293.0), 90); s.write()
+    # The same, to be looked at: from a few paces, at the moment it goes up.
+    s, _ = scene('Dev/BlastShow', 'day', at=(120.5, 0.2, 292.6), turn=-90, cars=0, walkers=0, police=0.0, story='hold\ncamera "Cam Blast"\nwait 0.5\nhurt Target 300\n')
+    car(s, 'Calder', 'Grey', 'Target', (108.0, 289.72), -90); camera(s, 'Cam Blast', (118.5, 2.3, 296.5), (108.0, 2.2, 289.7), 55); s.write()
+    # Who is to be arrested and lets an officer come up to him is taken in: in a free ride that costs money, and one is let go at the precinct.
+    s, _ = scene('Dev/Arrest', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='pay 80\ngive Pistol 14\nwait 0.5\nwanted 2\n')
+    someone(s, 'Cop1', 'Officer', (133.0, 0.05, 291.9), 90, faction='Police', mind='Stand'); s.write()
+    # What money buys: a doctor on foot, petrol at the wheel.
+    s, _ = scene('Dev/Doctor', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='pay 100\nhurt Emil 150\n')
+    s.add('Surgery', (130.0, 0.15, 291.9), G_Service={'kind': 'doctor', 'reach': 3.0}); s.write()
+    s, _ = scene('Dev/Pump', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='pay 100\nseat Player Start wheel\n')
+    one = car(s, 'Calder', 'Grey', 'Start', (123.0, 289.72), -90); s.entities[[e['id'] for e in s.entities].index(str(one))]['components']['LastTram.Car']['fuel'] = 4.0
+    s.add('Pump', (123.0, 0.15, 289.72), G_Service={'kind': 'fuel', 'reach': 6.0}); s.write()
+    # The town's gangsters leave one alone until one of them is hit: then all of them are after one.
+    s, _ = scene('Dev/Mob', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='wait 0.5\nhurt Mobster 10\n')
+    someone(s, 'Gunman1', 'Mobster', (121.0, 0.05, 291.9), 90, faction='Mob', mind='Stand', bounty=True); someone(s, 'Gunman2', 'Mobster 2', (117.0, 0.05, 294.0), 90, faction='Mob', mind='Stand', bounty=True); s.write()
+    # Who lies there with a gun has it taken from him; who stands there is spoken to and answers.
+    s, _ = scene('Dev/Loot', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='kill Mobster\n')
+    someone(s, 'Gunman1', 'Mobster', (128.9, 0.05, 291.9), 90, faction='Mob', mind='Stand', bounty=True); s.write()
+    s, _ = scene('Dev/Talk', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True)
+    prefabs.person(s, 'Man1', (128.6, 0.2, 291.9), 90, title='Stranger', mind='Stand'); s.write()
+    # Out of a car one shoots through its own glass: a man who stands before it is hit.
+    s, _ = scene('Dev/DriveBy', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='give Tommy 100\nseat Player Start wheel\n')
+    car(s, 'Calder', 'Grey', 'Start', (123.0, 289.72), -90); someone(s, 'Man2', 'Mark', (109.0, 0.05, 289.4), -90, faction='Rivals', mind='Stand'); s.write()
+    # Whoever sits in a cab in a free ride is hailed by somebody on the pavement.
+    s, _ = scene('Dev/Taxi', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=30, police=0.0, freeRide=True, story='seat Player Start wheel\n')
+    car(s, 'Cab', 'Yellow', 'Start', (123.0, 289.72), -90); s.write()
+    # The same to its end: the cab is put beside the fare, and then where the fare wants to go; it is paid.
+    s, _ = scene('Dev/TaxiWhole', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=30, police=0.0, freeRide=True, story='seat Player Start wheel\nwait 9\ncabto\nwait 3\ncabto\nwait 3\n')
+    car(s, 'Cab', 'Yellow', 'Start', (123.0, 289.72), -90); s.write()
+    # The tunnel and a bridge, driven: by the town's own driving from the old town to the island under the river, and up on to
+    # the iron bridge; and by whoever plays, with the foot down, in at one end of the tunnel and out at the other.
+    zc = city.street_z(city.TUNNEL[1]); west = city.street_x(city.TUNNEL[0] - 1)
+    s, _ = scene('Dev/TunnelTown', 'day', at=(west - 40.0, 0.2, zc + 9.0), turn=90, cars=0, walkers=0, police=0.0, story='seat Chauffeur Start wheel\ndrive Start TunnelEast 12\narrived Start\nset through true\nsave\n')
+    car(s, 'Calder', 'Grey', 'Start', (west - 30.0, zc + city.LANE), -90); someone(s, 'Man1', 'Chauffeur', (west - 30.0, 0.05, zc + 5.0), 90); s.write()
+    s, _ = scene('Dev/BridgeTown', 'day', at=(city.street_x(6) - 40.0, 0.2, city.street_z(2) + 9.0), turn=90, cars=0, walkers=0, police=0.0, story='seat Chauffeur Start wheel\ndrive Start Bridge2 10\narrived Start\nset over true\nsave\n')
+    car(s, 'Calder', 'Grey', 'Start', (city.street_x(6) - 30.0, city.street_z(2) + city.LANE), -90); someone(s, 'Man1', 'Chauffeur', (city.street_x(6) - 30.0, 0.05, city.street_z(2) + 5.0), 90); s.write()
+    s, _ = scene('Dev/TunnelPlayer', 'day', at=(west + 2.0, 0.2, zc + 9.0), turn=90, cars=0, walkers=0, police=0.0, story='seat Player Start wheel\n')
+    car(s, 'Calder', 'Grey', 'Start', (west - 4.0, zc + city.LANE), -90); s.write()
+    # A car that is shut is forced by holding the key; and gears changed by hand stay where they are put.
+    s, _ = scene('Dev/Lock', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0)      # Not a free ride: there the street has officers in it, and they would have seen it.
+    one = car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.entities[[e['id'] for e in s.entities].index(str(one))]['components']['LastTram.Car']['locked'] = True; s.write()
+    s, _ = scene('Dev/Gears', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='seat Player Start wheel\n')
+    car(s, 'Calder', 'Grey', 'Start', (123.0, 289.72), -90); s.write()
+    # A time that was given runs out, and that is the end of it.
+    s, _ = scene('Dev/Clock', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='clock 2 "Too late."\n'); s.write()
+    # A car of the police has two officers in it.
+    s, _ = scene('Dev/Patrols', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=8, walkers=0, police=1.0); s.write()
+
 def make():
+    trials()
     carshot(); tramshot(); railshow(); gaits(); seats(); tours(); tutorial(); tutorial('Dev/Tutorialwhole', test=True)
     for chapter in TALES: tale(chapter)
     tale(3, test=True)

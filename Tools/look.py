@@ -17,6 +17,7 @@ def write(x, y, z, yaw, pitch, time='day', view=55.0):
     s.add('Sun', (0, 50, 0), turn=sun, Light={'kind': 'Directional', 'color': colour, 'intensity': strength})
     s.add('Camera', (x, y, z), turn=(yaw, pitch), Camera={'projection': 'Perspective', 'fieldOfView': view, 'nearPlane': 0.2, 'farPlane': 2500.0, 'clearColor': fog})
     s.add('City', SceneInclude={'scene': 'Scenes/City.cnascene'})
+    s.add('Country', SceneInclude={'scene': 'Scenes/Land.cnascene'})
     s.write()
 a = sys.argv[1:]
 write(*[float(v) for v in a[:5]], *(a[5:6] or ['day']), *[float(v) for v in a[6:7]])

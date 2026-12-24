@@ -8,6 +8,7 @@
 #include "FollowCamera.hpp"
 #include "Player.hpp"
 #include "Rail.hpp"
+#include "Service.hpp"
 #include "Traffic.hpp"
 #include "Country.hpp"
 
@@ -31,7 +32,7 @@ namespace
     }
     Arm armOf(const std::string& word) { return pick<Arm>(word, {{"None", Arm::None}, {"Fists", Arm::Fists}, {"Bat", Arm::Bat}, {"Pistol", Arm::Pistol}, {"Shotgun", Arm::Shotgun}, {"Tommy", Arm::Tommy}}, Arm::None); }
     Mind mindOf(const std::string& word) { return pick<Mind>(word, {{"None", Mind::None}, {"Stroll", Mind::Stroll}, {"Stand", Mind::Stand}, {"Guard", Mind::Guard}, {"Attack", Mind::Attack}, {"Follow", Mind::Follow}, {"Flee", Mind::Flee}, {"Cower", Mind::Cower}}, Mind::Stand); }
-    Faction factionOf(const std::string& word) { return pick<Faction>(word, {{"Civilian", Faction::Civilian}, {"Police", Faction::Police}, {"Friends", Faction::Friends}, {"Rivals", Faction::Rivals}}, Faction::Civilian); }
+    Faction factionOf(const std::string& word) { return pick<Faction>(word, {{"Civilian", Faction::Civilian}, {"Police", Faction::Police}, {"Friends", Faction::Friends}, {"Rivals", Faction::Rivals}, {"Mob", Faction::Mob}}, Faction::Civilian); }
 }
 
 void Game::describe(ComponentType<Game>& type)
@@ -40,6 +41,7 @@ void Game::describe(ComponentType<Game>& type)
     type.field("title", &Game::title).tooltip("Of the mission; shown when it begins.");
     type.field("next", &Game::next).tooltip("The scene that follows when the mission is done.");
     type.field("freeRide", &Game::freeRide).label("Free Ride");
+    type.field("extreme", &Game::extreme).tooltip("The other free ride: no police, and three things to do that are each paid with a car.");
     type.field("map", &Game::map).tooltip("Whether there is a map of where this scene is.");
     type.field("scene", &Game::scene).tooltip("The path of this scene, to come back to when it is tried again.");
     type.field("startAt", &Game::startAt).tooltip("A label of the story to begin at: for trying a part of it alone.");
@@ -106,6 +108,20 @@ void Game::onStart()
             lines->run(label);
         }
         else { lines->run(); }
+    }
+    // How far one sees is the player's to say: from half a kilometre to all of it.
+    const float view = std::clamp(static_cast<float>(world().settings().number("view", 1.0)), 0.0f, 1.0f);
+    world().each<Camera>([view](Camera& camera) { camera.farPlane = std::min(camera.farPlane, 500.0f + 2000.0f * view); });
+    if (Traffic* town = theOnly<Traffic>(world()); freeRide && town != nullptr)
+    {
+        const Progress& asked = world().settings();
+        const auto level = [&asked](const char* key, int usual) { return std::clamp(static_cast<int>(asked.number(key, usual)), 0, 3); };
+        constexpr int kCars[] = {0, 6, 11, 17}, kWalkers[] = {0, 8, 15, 24};
+        constexpr float kPolice[] = {0.0f, 0.05f, 0.1f, 0.22f}, kMob[] = {0.0f, 0.04f, 0.08f, 0.16f};
+        town->cars = kCars[level("rideCars", 2)];
+        town->walkers = kWalkers[level("rideWalkers", 2)];
+        town->police = extreme ? 0.0f : kPolice[level("ridePolice", 2)];
+        town->gang = extreme ? kMob[3] : kMob[level("rideMob", 1)];
     }
     // A free ride begins with the car one chose in the menu, where the scene has put one to begin with.
     if (Entity* start = world().find("Start"); freeRide && start != nullptr && start->get<Car>() != nullptr)
@@ -193,6 +209,16 @@ void Game::cheat()
     if (key.size() != 1 || std::isalpha(static_cast<unsigned char>(key[0])) == 0) { return; }
     typed_ += static_cast<char>(std::toupper(static_cast<unsigned char>(key[0])));
     if (typed_.size() > 24) { typed_.erase(0, typed_.size() - 24); }
+    // Whoever is in the middle of such a word does not mean its letters as keys: P does not pause, M does not unfold the
+    // map and Y does not turn out the pockets. From the second letter of a word on, the key is the word's alone.
+    for (const char* word : {"TYPEWRITER", "IRONSIDES", "DOCTOR", "BANKROLL", "QUIETNIGHT", "LASTSTOP", "SUNDAYDRIVE"})
+    {
+        const std::string_view whole{word};
+        for (std::size_t length = std::min(whole.size(), typed_.size()); length >= 2; --length)
+        {
+            if (std::string_view{typed_}.substr(typed_.size() - length) == whole.substr(0, length)) { input().swallow(key); break; }
+        }
+    }
     const auto ends = [this](const char* word) { const std::string_view all{typed_}, with{word}; return all.size() >= with.size() && all.substr(all.size() - with.size()) == with; };
     Player* one = player();
     Person* person = one != nullptr ? one->entity().get<Person>() : nullptr;
@@ -222,6 +248,359 @@ void Game::cheat()
     typed_.clear();
 }
 
+Service* Game::serviceAt(const Vector3& here, bool atWheel) const
+{
+    Service* found = nullptr;
+    float best = 1.0e9f;
+    world().each<Service>([&](Service& one) {
+        const bool forCars = one.kind == "fuel" || one.kind == "repair";
+        const Vector3 there = one.entity().transform().worldPosition();
+        const float away = flatDistance(there, here);
+        if (forCars == atWheel && away < one.reach && away < best && std::fabs(there.y - here.y) < 3.0f) { best = away; found = &one; }
+    });
+    return found;
+}
+
+int Game::price(const Service& service, std::string* words) const
+{
+    const Player* one = player();
+    const Person* person = one != nullptr ? one->entity().get<Person>() : nullptr;
+    const Car* car = one != nullptr ? one->car() : nullptr;
+    const auto say = [words](std::string text) { if (words != nullptr) { *words = std::move(text); } };
+    // Nobody serves a car that the police are after.
+    if ((service.kind == "fuel" || service.kind == "repair") && wanted_ > 0) { return 0; }
+    if (service.kind == "fuel" && car != nullptr)
+    {
+        // Ten cents a litre, which is dear; but so is being found on Shore Road with a dry tank.
+        const float missing = Car::kTank - car->fuel;
+        if (missing < 1.0f) { return 0; }
+        say("Fill the tank");
+        return std::max(static_cast<int>(std::lround(missing * 0.1f)), 1);
+    }
+    if (service.kind == "repair" && car != nullptr)
+    {
+        if ((car->health >= 99.0f && !car->isLeaking()) || car->hasBlown()) { return 0; }
+        say("Have the car mended");
+        return std::max(static_cast<int>(std::ceil((100.0f - std::max(car->health, 0.0f)) * 0.6f)), 2);
+    }
+    if (service.kind == "doctor" && person != nullptr && car == nullptr)
+    {
+        if (person->health >= 100.0f) { return 0; }
+        say("See the doctor");
+        return std::max(static_cast<int>(std::ceil((100.0f - person->health) * 0.5f)), 2);
+    }
+    struct Gun { const char* kind; Arm arm; const char* whole; const char* rounds; int first, more; };
+    for (const Gun& gun : {Gun{"pistol", Arm::Pistol, "A pistol and 35 rounds", "35 rounds for the pistol", 45, 8}, Gun{"shotgun", Arm::Shotgun, "A shotgun and 16 shells", "16 shells for the shotgun", 110, 12},
+                           Gun{"tommy", Arm::Tommy, "A tommy gun and 100 rounds", "100 rounds for the tommy gun", 320, 30}})
+    {
+        if (service.kind != gun.kind || one == nullptr || car != nullptr) { continue; }
+        say(one->has(gun.arm) ? gun.rounds : gun.whole);
+        return one->has(gun.arm) ? gun.more : gun.first;
+    }
+    return 0;
+}
+
+std::string Game::offer(const Service& service) const
+{
+    std::string words;
+    const int cost = price(service, &words);
+    return cost > 0 ? words + "   $" + std::to_string(cost) : std::string{};
+}
+
+void Game::buy(const Service& service)
+{
+    std::string words;
+    const int cost = price(service, &words);
+    Player* one = player();
+    if (cost <= 0 || one == nullptr) { return; }
+    Progress& progress = world().progress();
+    if (progress.number("money") < cost) { note("That is $" + std::to_string(cost) + ", and you have not got it.", 4.0f); return; }
+    progress.set("money", Studio::JsonValue{progress.number("money") - cost});
+    Person* person = one->entity().get<Person>();
+    Car* car = one->car();
+    if (service.kind == "fuel" && car != nullptr) { car->fuel = Car::kTank; note("The tank is full."); }
+    else if (service.kind == "repair" && car != nullptr) { car->mend(); note("As good as it left the works."); }
+    else if (service.kind == "doctor" && person != nullptr) { person->health = 100.0f; note("Stitched, bandaged and sent home."); }
+    else if (service.kind == "pistol") { one->give(Arm::Pistol, 35); note("Wrapped in brown paper."); }
+    else if (service.kind == "shotgun") { one->give(Arm::Shotgun, 16); note("Wrapped in brown paper."); }
+    else if (service.kind == "tommy") { one->give(Arm::Tommy, 100); note("In a violin case, as is the custom."); }
+    playSound(entity(), "CoinSound");
+}
+
+void Game::earn(double dollars, const std::string& why)
+{
+    Progress& progress = world().progress();
+    progress.set("money", Studio::JsonValue{progress.number("money") + dollars});
+    note("$ " + std::to_string(static_cast<int>(dollars)) + "   " + why, 4.0f);
+    playSound(entity(), "CoinSound");
+}
+
+void Game::blast(const Vector3& at, Entity* by, const Entity* source, float bounty)
+{
+    const auto burst = [&](int count, float life, float speed, float from, float to, Color begin, Color end, bool additive, float gravity, float angle) {
+        Entity& made = world().createEntity("Blast");
+        made.transform().position = at;
+        ParticleEmitter& emitter = made.add<ParticleEmitter>();
+        emitter.rate = 0.0f;
+        emitter.burst = count;
+        emitter.duration = 0.05f;
+        emitter.removeWhenDone = true;
+        emitter.lifetime = life;
+        emitter.speed = speed;
+        emitter.angle = angle;
+        emitter.gravityScale = gravity;
+        emitter.startSize = from;
+        emitter.endSize = to;
+        emitter.startColor = begin;
+        emitter.endColor = end;
+        emitter.additive = additive;
+    };
+    burst(36, 0.75f, 6.5f, 1.0f, 3.6f, Color{255, 196, 96, 255}, Color{130, 34, 10, 0}, true, -0.15f, 85.0f);    // The ball of fire,
+    burst(28, 3.4f, 2.4f, 1.3f, 5.4f, Color{38, 38, 38, 225}, Color{72, 72, 72, 0}, false, -0.07f, 60.0f);       // the smoke that stands over it,
+    burst(44, 1.2f, 13.0f, 0.09f, 0.02f, Color{255, 232, 160, 255}, Color{210, 90, 30, 0}, true, 1.0f, 80.0f);   // and what flies off.
+    world().each<Person>([&](Person& one) {
+        const float away = length(one.transform().worldPosition() - at);
+        if (!one.isDead() && away < 9.0f) { one.hurt(170.0f * (1.0f - away / 9.0f), by, at); }
+    });
+    world().each<Car>([&](Car& other) {
+        const float away = length(other.transform().worldPosition() - at);
+        if (&other.entity() != source && away < 8.0f) { other.hurt(50.0f * (1.0f - away / 8.0f), by); }
+    });
+    world().each<Person>([&](Person& one) { one.hear(at, by); });
+    if (const Entity* body = playerBody())
+    {
+        const float away = length(body->transform().worldPosition() - at);
+        if (FollowCamera* camera = theOnly<FollowCamera>(world()); camera != nullptr && away < 45.0f) { camera->shake(3.0f * (1.0f - away / 45.0f)); }
+    }
+    if (const Person* who = by != nullptr ? by->get<Person>() : nullptr; who != nullptr && who->faction == Faction::Player)
+    {
+        if (bounty > 0.0f && freeRide) { earn(bounty, "for a car of the mob"); count("mob", 1.0); }
+        else { crime(2, at, "a car blown up"); }
+    }
+}
+
+void Game::rouse(const Vector3& where, Entity& by)
+{
+    // Whoever of them is near takes it as meant for all of them: those on foot draw, those in a car come after.
+    bool any = false;
+    world().each<Person>([&](Person& one) {
+        if (one.faction != Faction::Mob || one.isDead() || length(one.transform().worldPosition() - where) > 55.0f) { return; }
+        one.faction = Faction::Rivals;
+        any = true;
+        one.take(dice().chance(0.25f) ? Arm::Tommy : Arm::Pistol);
+        if (!one.isSeated()) { one.attack(by); }
+    });
+    Entity* prey = playerBody();
+    world().each<Car>([&](Car& car) {
+        if (car.bounty <= 0.0f || car.isWreck() || car.driver != Driver::Traffic || flatDistance(car.transform().worldPosition(), where) > 70.0f) { return; }
+        for (Person* one : car.riders()) { if (one->faction == Faction::Mob) { one->faction = Faction::Rivals; one->take(Arm::Pistol); } }
+        car.driver = Driver::Chase;
+        car.chase(prey);
+        any = true;
+    });
+    if (any) { note("They do not take that kindly.", 3.0f); }
+}
+
+void Game::sound(const std::string& name) const
+{
+    if (const Entity* found = world().find(name)) { if (AudioSource* source = found->get<AudioSource>()) { source->play(); } }
+}
+
+void Game::chat(Person& who, const Person& to)
+{
+    // One speaks first, as one does; what the town has to say comes back when one has done: how it is, where things
+    // are, and to be let alone. The words are in City.hpp, where the tools that speak them put them.
+    const bool police = who.faction == Faction::Police, mob = who.faction == Faction::Mob, lady = who.entity().name().starts_with("Lady");
+    const int hello = dice().below(static_cast<int>(std::size(Talk::kHello)));
+    const int line = dice().below(static_cast<int>(police ? std::size(Talk::kLaw) : mob ? std::size(Talk::kMob) : std::size(Talk::kTown)));
+    const Vector3 towards = flat(to.transform().worldPosition() - who.transform().worldPosition());
+    who.stop(5.5f, headingOf(length(towards) > 0.05f ? towards : aheadOf(who.heading())));
+    chat_ = std::string{"Emil:  "} + Talk::kHello[hello];
+    chatLeft_ = 1.6f;
+    sound("Chat H" + std::to_string(hello));
+    answer_ = std::string{police ? "Officer:  " : mob ? "Man in a dark coat:  " : "Passer-by:  "} + (police ? Talk::kLaw[line] : mob ? Talk::kMob[line] : Talk::kTown[line]);
+    answerSound_ = std::string{"Chat "} + (police ? "L" : mob ? "M" : lady ? "F" : "T") + std::to_string(line);
+    answerIn_ = 1.4f;
+    answerer_ = who.entity().handle();
+}
+
+void Game::count(const char* what, double more)
+{
+    if (!extreme) { return; }
+    Progress& settings = world().settings();
+    const std::string key = std::string{"extreme."} + what;
+    settings.set(key, Studio::JsonValue{std::max(settings.number(key), more < 0.0 ? -more : settings.number(key) + more)});  // Below nought: a mark to reach, not something to add.
+    (void)settings.save();
+}
+
+void Game::tasks(float)
+{
+    // Three things to do, each paid with a car that is fast and nothing else. What was done stays done.
+    struct Task { const char* key; double needed; const char* car; const char* says; };
+    constexpr Task kTasks[] = {{"fares", 3.0, "Ardent", "Three fares taken where they wanted to go"}, {"mob", 2.0, "Vandal", "Two cars of the mob sent up"}, {"speed", 100.0, "Brannock", "A hundred miles an hour"}};
+    Progress& settings = world().settings();
+    if (const Player* one = player(); one != nullptr && one->car() != nullptr) { count("speed", -static_cast<double>(std::fabs(one->car()->speed()) * 2.237f)); }
+    std::string shown = "Free Ride Extreme.";
+    for (const Task& task : kTasks)
+    {
+        const double done = settings.number(std::string{"extreme."} + task.key);
+        const bool paid = settings.flag(std::string{"driven."} + task.car);
+        shown += std::string{"   "} + (std::string_view{task.key} == "fares" ? "Fares " : std::string_view{task.key} == "mob" ? "Mob cars " : "Miles an hour ") + std::to_string(static_cast<int>(std::min(done, task.needed))) + "/" + std::to_string(static_cast<int>(task.needed));
+        if (done < task.needed || paid) { continue; }
+        settings.set(std::string{"driven."} + task.car, Studio::JsonValue{true});
+        (void)settings.save();
+        note(std::string{task.says} + ": the " + task.car + " is yours. Choose it as your car for a free ride.", 9.0f);
+        playSound(entity(), "GoalSound");
+    }
+    if (fare_ == Fare::None) { goal_ = shown; }
+}
+
+void Game::settle(Person& one)
+{
+    // From the place on the pavement that is nearest: nobody vanishes round a corner.
+    const Vector3 here = one.transform().worldPosition();
+    const int column = std::clamp(static_cast<int>(std::floor(here.x / City::kStepX)), 0, City::kColumns - 1), row = std::clamp(static_cast<int>(std::floor(here.z / City::kStepZ)), 0, City::kRows - 1);
+    int side = 0;
+    float along = 3.0f, best = 1.0e9f;
+    for (int k = 0; k < 4 && Roads::hasPavement(column, row); ++k)
+    {
+        const Vector3 from = Roads::corner(column, row, k), to = Roads::corner(column, row, k + 1);
+        const float far = length(to - from), at = std::clamp(dot(here - from, (to - from) * (1.0f / far)), 0.0f, far);
+        if (const float away = flatDistance(here, from + (to - from) * (at / far)); away < best) { best = away; side = k; along = at; }
+    }
+    one.stroll(column, row, side, along, 1);
+}
+
+void Game::taxi(float elapsed)
+{
+    // Whoever drives a cab of the Merrow Cab Company is hailed: somebody on the pavement wants to be somewhere else, and
+    // pays for it by the distance.
+    struct Place { const char* mark; const char* name; };
+    constexpr Place kPlaces[] = {{"church", "St. Brendan's church"}, {"orpheum", "the Orpheum"}, {"precinct", "the 9th Precinct"}, {"depot", "the car depot"}, {"heron", "the Blue Heron"}, {"hospital", "St. Bride's Hospital"},
+                                 {"gunsmith", "Harlow's, the gunsmith"}, {"garageVoss", "Voss's garage"}, {"park", "Merrow Park"}, {"pumpsEast", "Market Street, east of the channel"}, {"StationUnionN", "Union Street station"},
+                                 {"StationOrpheumS", "Orpheum Square station"}, {"TunnelEast", "the island end of the tunnel"}, {"Bridge4", "the Quay Street bridge"}, {"Bridge1East", "the Chapel Street bridge"}};
+    Player* one = player();
+    Car* car = one != nullptr ? one->car() : nullptr;
+    const bool cab = car != nullptr && car->model == "Cab" && !car->isWreck();
+    Entity* found = world().find(rider_);
+    Person* rider = found != nullptr ? found->get<Person>() : nullptr;
+    const auto over = [&](const char* why) {
+        if (rider != nullptr && !rider->isDead())
+        {
+            const Entity* was = world().find(cab_);
+            if (Car* theirs = was != nullptr ? was->get<Car>() : nullptr; theirs != nullptr && rider->isSeated()) { theirs->unseat(*rider); }
+            settle(*rider);
+        }
+        fare_ = Fare::None;
+        marked_ = false;
+        goal_ = rideGoal_;
+        fareWait_ = 8.0f;
+        hurried_ = false;
+        clock_ = 0.0f;
+        if (why != nullptr) { note(why, 5.0f); }
+    };
+    if (fare_ != Fare::None && (!cab || rider == nullptr || rider->isDead() || wanted_ >= 2)) { over(rider != nullptr && !rider->isDead() ? "Your fare has had enough of you." : nullptr); return; }
+    if (!cab) { return; }
+    const Vector3 here = car->transform().worldPosition();
+    if (fare_ == Fare::None)
+    {
+        fareWait_ -= elapsed;
+        if (fareWait_ > 0.0f) { return; }
+        fareWait_ = 4.0f;
+        Person* waits = nullptr;
+        float best = 90.0f;
+        world().each<Person>([&](Person& other) {
+            if (other.faction != Faction::Civilian || other.isDead() || other.isSeated() || other.mind != Mind::Stroll || other.keep) { return; }
+            const float away = flatDistance(other.transform().worldPosition(), here);
+            if (away > 18.0f && away < best) { best = away; waits = &other; }
+        });
+        if (waits == nullptr) { return; }
+        rider_ = waits->entity().handle();
+        cab_ = car->entity().handle();
+        fare_ = Fare::Hailed;
+        hailed_ = 0.0f;
+        waits->stop(50.0f, headingOf(flat(here - waits->transform().worldPosition())));
+        rideGoal_ = goal_;
+        goal_ = "A fare: somebody on the pavement wants a cab. Stop beside them.";
+        marked_ = true;
+        markName_.clear();
+        mark_ = waits->transform().worldPosition();
+        playSound(entity(), "GoalSound");
+    }
+    else if (fare_ == Fare::Hailed)
+    {
+        mark_ = rider->transform().worldPosition();
+        hailed_ += elapsed;
+        if (flatDistance(here, mark_) < 7.5f && std::fabs(car->speed()) < 1.5f)
+        {
+            car->seat(*rider, 2);
+            // Where to: one of the places with a name, and not round the corner.
+            for (int tries = 0; tries < 24; ++tries)
+            {
+                const Place& place = kPlaces[dice().below(static_cast<int>(std::size(kPlaces)))];
+                const Vector3 there = Roads::placeOf(place.mark);
+                if (length(there) < 1.0f || flatDistance(there, here) < 240.0f) { continue; }
+                fareTo_ = there;
+                fareName_ = place.name;
+                break;
+            }
+            if (fareName_.empty()) { over(nullptr); return; }
+            fareFar_ = flatDistance(fareTo_, here);
+            fare_ = Fare::Aboard;
+            mark_ = fareTo_;
+            goal_ = "Your fare wants " + fareName_ + ".";
+            // One in three has a train to catch: the watch runs, and in time it is paid double.
+            hurried_ = dice().chance(0.34f);
+            if (hurried_) { clock_ = 30.0f + fareFar_ / 8.0f; late_.clear(); note("\"" + fareName_ + ", and quickly: double if you make it.\"", 5.0f); }
+            else { note("\"" + fareName_ + ", driver. And I am in no hurry to die.\"", 5.0f); }
+        }
+        else if (hailed_ > 45.0f) { over("The fare has taken the streetcar instead."); }
+    }
+    else if (flatDistance(here, fareTo_) < 20.0f && std::fabs(car->speed()) < 1.5f)
+    {
+        car->unseat(*rider);
+        settle(*rider);
+        const double paid = (2.0 + std::round(fareFar_ / 70.0)) * (hurried_ && clock_ > 0.0f ? 2.0 : 1.0);
+        hurried_ = false;
+        clock_ = 0.0f;
+        count("fares", 1.0);
+        fare_ = Fare::None;
+        marked_ = false;
+        goal_ = rideGoal_;
+        fareWait_ = 8.0f;
+        earn(paid, "the fare to " + fareName_);
+        fareName_.clear();
+    }
+}
+
+void Game::standDown()
+{
+    world().each<Person>([&](Person& cop) {
+        if (cop.faction != Faction::Police || cop.isDead() || cop.isSeated() || cop.keep) { return; }
+        if (cop.mind != Mind::Follow && cop.mind != Mind::Guard && cop.mind != Mind::Attack) { return; }
+        cop.take(Arm::Fists);
+        settle(cop);  // Back to the beat.
+    });
+}
+
+void Game::arrested()
+{
+    arresting_ = 0.0f;
+    // In a chapter of the story that is the end of it. In a free ride it costs money and whatever one carried.
+    if (!freeRide) { fail("You were arrested: " + reason_ + "."); return; }
+    Player* one = player();
+    if (one == nullptr) { return; }
+    if (one->car() != nullptr) { one->getOut(); }
+    Progress& progress = world().progress();
+    const double bail = std::min(progress.number("money"), 50.0);
+    progress.set("money", Studio::JsonValue{progress.number("money") - bail});
+    one->disarm();
+    one->entity().transform().setWorldPosition(Roads::placeOf("precinct") + Vector3{0.0f, 0.3f, 4.0f});
+    wanted_ = 0;
+    note("Arrested: " + reason_ + ". It cost you $" + std::to_string(static_cast<int>(bail)) + " and what you carried, and the 9th Precinct let you go.", 9.0f);
+    playSound(entity(), "WhistleSound");
+}
+
 void Game::crime(int level, const Vector3& where, const char* what)
 {
     if (lawless_) { return; }
@@ -230,6 +609,8 @@ void Game::crime(int level, const Vector3& where, const char* what)
     bool near = false;
     world().each<Person>([&](const Person& one) { near = near || (one.faction == Faction::Police && !one.isDead() && length(one.transform().worldPosition() - where) < (level >= 2 ? 70.0f : 45.0f)); });
     if (!near) { return; }
+    // What costs a fine three times costs more the fourth.
+    if (level == 1 && ++offences_ >= 4) { level = 2; what = "one offence too many"; offences_ = 0; }
     wanted_ = level;
     reason_ = what;
     lost_ = 0.0f;
@@ -247,12 +628,13 @@ void Game::crashed(float lost)
 void Game::shotFired(const Vector3& from, Entity& by)
 {
     world().each<Person>([&](Person& one) { one.hear(from, &by); });
-    if (const Person* who = by.get<Person>(); who != nullptr && who->faction == Faction::Player) { crime(2, from, "gunfire"); }
+    if (const Person* who = by.get<Person>(); who != nullptr && who->faction == Faction::Player) { crime(wanted_ >= 2 ? 3 : 2, from, "gunfire"); }
 }
 
 void Game::died(Person& who)
 {
     if (who.faction == Faction::Player) { fail("You did not live to tell it."); return; }
+    if (who.bounty && freeRide) { earn(40.0, "for one of the mob"); }
     Sequence::signal(world(), "dead " + who.entity().name());
 }
 
@@ -304,7 +686,8 @@ void Game::law(float elapsed)
             if (away < best && !cop.isSeated()) { best = away; nearest = &cop; }
             // On foot they come when there is a reason to.
             if (cop.isSeated() || cop.mind == Mind::None) { return; }
-            if (wanted_ >= 2 && cop.mind != Mind::Attack) { cop.take(wanted_ >= 3 || one->entity().get<Person>()->arm >= Arm::Pistol ? Arm::Pistol : Arm::Bat); cop.mind = Mind::Guard; }
+            if (wanted_ >= 3) { if (cop.mind != Mind::Attack) { cop.take(Arm::Pistol); cop.mind = Mind::Guard; } }
+            else if (wanted_ == 2 && cop.mind != Mind::Follow) { cop.take(Arm::Bat); cop.follows = EntityRef{one->entity()}; cop.mind = Mind::Follow; }
         });
         // The cars of the police come after whoever is wanted, and their men get out when they have him.
         world().each<Car>([&](Car& patrol) {
@@ -317,12 +700,18 @@ void Game::law(float elapsed)
             const float slow = car != nullptr ? std::fabs(car->speed()) : one->entity().get<Person>()->speed();
             if (wanted_ > 0 && away < 11.0f && slow < 2.5f && std::fabs(patrol.speed()) < 2.0f)
             {
-                patrol.unseat(*cop);
-                cop->mind = Mind::Guard;
-                cop->follows = EntityRef{one->entity()};
-                cop->take(wanted_ >= 3 ? Arm::Pistol : Arm::Bat);
+                // Both of them get out: one car, two officers.
+                for (Person* officer : patrol.riders())
+                {
+                    patrol.unseat(*officer);
+                    officer->follows = EntityRef{one->entity()};
+                    officer->take(wanted_ >= 3 ? Arm::Pistol : wanted_ == 2 ? Arm::Bat : Arm::Fists);
+                    officer->mind = wanted_ >= 3 ? Mind::Guard : Mind::Follow;
+                }
             }
         });
+        // A gun in the hand, in the street, where an officer sees it.
+        if (const Person* armed = one->entity().get<Person>(); seen_ && one->isOnFoot() && armed->arm >= Arm::Pistol) { crime(2, here, "going armed"); }
         // A fine is paid to the one who comes to collect it.
         if (wanted_ == 1 && nearest != nullptr)
         {
@@ -335,9 +724,6 @@ void Game::law(float elapsed)
                 note("Ten dollars for " + reason_ + ". The officer wishes you a good day.", 5.0f);
                 playSound(entity(), "CoinSound");
                 wanted_ = 0;
-                nearest->mind = Mind::Stroll;
-                const Roads::Crossing near = Roads::nearest(nearest->transform().worldPosition());
-                nearest->stroll(std::min(near.i, City::kColumns - 1), std::min(near.j, City::kRows - 1), 0, 3.0f, 1);
             }
         }
     }
@@ -350,9 +736,21 @@ void Game::law(float elapsed)
         if (wanted_ == 1) { resisting_ += seen_ ? elapsed : 0.0f; if (resisting_ > 22.0f) { wanted_ = 2; reason_ = "not stopping"; note("The police are after you: not stopping."); } }
     }
     if (wanted_ > 0) { Sequence::withdraw(world(), "lost"); }
+    // An arrest: who is wanted for one and lets an officer come up to him is taken in. Who runs is not; who shoots is shot at.
+    if (wanted_ == 2 && one->ride() == nullptr)
+    {
+        bool close = false;
+        world().each<Person>([&](const Person& cop) { close = close || (cop.faction == Faction::Police && !cop.isDead() && !cop.isSeated() && length(cop.transform().worldPosition() - here) < 3.6f); });
+        const float slow = car != nullptr ? std::fabs(car->speed()) : one->entity().get<Person>()->speed();
+        arresting_ = close && slow < 1.6f ? arresting_ + elapsed : 0.0f;
+        if (arresting_ > 1.2f) { arrested(); }
+    }
+    else { arresting_ = 0.0f; }
+    if (wanted_ == 0 && wasWanted_ > 0) { standDown(); }
+    wasWanted_ = wanted_;
     // Faster than forty miles an hour in town, where they can see it.
     speeding_ = car != nullptr && std::fabs(car->speed()) > 18.0f && seen_ ? speeding_ + elapsed : 0.0f;
-    if (speeding_ > 2.0f) { speeding_ = 0.0f; crime(1, here, "speeding"); }
+    if (speeding_ > 2.0f) { speeding_ = 0.0f; crime(std::fabs(car->speed()) > 35.8f ? 2 : 1, here, std::fabs(car->speed()) > 35.8f ? "driving at twice the limit" : "speeding"); }
 }
 
 void Game::show(float elapsed)
@@ -389,6 +787,18 @@ void Game::show(float elapsed)
         }
         enable(out ? "RegionMark" : "MapMark", marked_);
         if (marked_) { put(out ? "RegionMark" : "MapMark", mark_, nullptr); }
+        // The cars of the police and those of the mob, as far as the town is alive round one: blue and red.
+        int cops = 0, mob = 0;
+        world().each<Car>([&](const Car& other) {
+            if (out || other.isWreck() || other.atWheel() == nullptr) { return; }
+            const bool police = other.driver == Driver::Police, gang = other.bounty > 0.0f && other.driver != Driver::Player;
+            if ((police && cops >= kMapCops) || (gang && mob >= kMapMob) || (!police && !gang)) { return; }
+            const std::string name = police ? "MapCop" + std::to_string(cops++) : "MapMob" + std::to_string(mob++);
+            enable(name.c_str(), true);
+            put(name.c_str(), other.transform().worldPosition(), nullptr);
+        });
+        for (int k = cops; k < kMapCops; ++k) { enable(("MapCop" + std::to_string(k)).c_str(), false); }
+        for (int k = mob; k < kMapMob; ++k) { enable(("MapMob" + std::to_string(k)).c_str(), false); }
     }
     // At the wheel: a dial with a needle, as the car has one, from nought at the lower left round to a hundred.
     enable("HudDial", car != nullptr);
@@ -401,6 +811,45 @@ void Game::show(float elapsed)
         write("HudLimiter", car->isLimited() ? (metric ? "LIMIT 60" : "LIMIT 40") : "");
         const float share = std::clamp(std::fabs(car->speed()) * 2.237f / 100.0f, 0.0f, 1.0f);
         needle->transform().rotation = axisAngle({0.0f, 0.0f, 1.0f}, (120.0f - 240.0f * share) * kPi / 180.0f);
+        // The gear, in the middle of the dial: N for none, R for backwards; and a dot after it when it is changed by hand.
+        const int gear = car->gear();
+        write("HudGear", std::string{gear == 0 ? "N" : gear < 0 ? "R" : std::to_string(gear)} + (car->isManual() ? "." : ""));
+        // And how much petrol there is: the bar under the needle turns red when little is left.
+        if (const Entity* tank = world().find("HudFuel"))
+        {
+            if (UiProgress* shown = tank->get<UiProgress>()) { shown->value = car->fuel; shown->maximum = Car::kTank; shown->fill = car->fuel < 8.0f ? Color{200, 60, 44, 255} : Color{214, 172, 92, 255}; }
+        }
+    }
+    // And the radar: one's own car in the middle looking up the window, and whatever else drives within ninety metres.
+    enable("HudRadar", car != nullptr);
+    if (car != nullptr)
+    {
+        const Vector3 here = car->transform().worldPosition(), ahead = normalize(flat(car->ahead())), right{-ahead.z, 0.0f, ahead.x};
+        constexpr float kReach = 90.0f, kRim = 66.0f;
+        int used = 0;
+        const auto blip = [&](const Vector3& there, const Color& colour) {
+            const Vector3 to = flat(there - here);
+            if (used >= 20 || length(to) > kReach) { return; }
+            Entity* spot = world().find("Radar" + std::to_string(used));
+            UiImage* shown = spot != nullptr ? spot->get<UiImage>() : nullptr;
+            if (shown == nullptr) { return; }
+            ++used;
+            spot->setEnabled(true);
+            spot->transform().position = {dot(to, right) / kReach * kRim, dot(to, ahead) / kReach * kRim, 0.0f};
+            shown->color = colour;
+        };
+        world().each<Car>([&](const Car& other) {
+            if (&other == car || other.isWreck() || other.atWheel() == nullptr) { return; }
+            const bool after = (other.driver == Driver::Police && wanted_ > 0) || other.driver == Driver::Chase;
+            blip(other.transform().worldPosition(), after ? Color{214, 50, 40, 255} : other.driver == Driver::Police ? Color{60, 110, 230, 255} : Color{90, 190, 90, 255});
+        });
+        world().each<RailCar>([&](const RailCar& other) { if (other.line == "tram") { blip(other.transform().worldPosition(), Color{230, 200, 60, 255}); } });
+        for (int k = used; k < 20; ++k) { enable(("Radar" + std::to_string(k)).c_str(), false); }
+        // Where one is to go, once one is near it.
+        const Vector3 to = flat(mark_ - here);
+        const bool near = marked_ && length(to) < kReach;
+        enable("RadarMark", near);
+        if (Entity* cross = near ? world().find("RadarMark") : nullptr) { cross->transform().position = {dot(to, right) / kReach * kRim, dot(to, ahead) / kReach * kRim, 0.0f}; }
     }
     write("HudSpeed", "");
     // How many pictures a second, for whoever asked in the options, and where the time of one goes.
@@ -421,23 +870,62 @@ void Game::show(float elapsed)
         }
     }
     else if (frames_ != -1) { write("HudFps", ""); world().setProfiling(false); frames_ = -1; }
+    // What one said is answered when one has done.
+    if (answerIn_ > 0.0f)
+    {
+        answerIn_ -= elapsed;
+        if (answerIn_ <= 0.0f)
+        {
+            chat_ = answer_;
+            chatLeft_ = 4.4f;
+            spoke_ = true;
+            sound(answerSound_);
+            if (const Entity* found = world().find(answerer_)) { if (Person* who = found->get<Person>()) { who->speak(2.8f); } }
+        }
+    }
+    // What somebody in the street said stands where the story's lines stand, for a few seconds.
+    if (chatLeft_ > 0.0f)
+    {
+        chatLeft_ -= elapsed;
+        if (!held_) { write("Subtitle", chatLeft_ > 0.0f ? chat_ : ""); }
+    }
     // Who does not want to read what is said does not have to.
     if (world().settings().flag("subtitlesOff")) { write("Subtitle", ""); }
+    // What takes a moment of holding a button, as a bar that fills.
+    const float held = one != nullptr && playerActs() ? one->bar() : -1.0f;
+    enable("HudBar", held >= 0.0f);
+    if (const Entity* bar = held >= 0.0f ? world().find("HudBar") : nullptr) { if (UiProgress* shown = bar->get<UiProgress>()) { shown->value = held; shown->maximum = 1.0f; } }
+    // Those who are with one, and how they are.
+    std::string friends;
+    if (person != nullptr)
+    {
+        world().each<Person>([&](const Person& other) {
+            if (other.faction != Faction::Friends || other.isDead() || !other.keep || length(other.transform().worldPosition() - person->transform().worldPosition()) > 80.0f) { return; }
+            friends += (friends.empty() ? "" : "     ") + other.entity().name() + "  " + std::to_string(static_cast<int>(std::ceil(other.health)));
+        });
+    }
+    write("HudFriends", friends);
+    {
+        const int left = static_cast<int>(std::ceil(clock_));
+        char face[24];
+        std::snprintf(face, sizeof face, "TIME  %d:%02d", left / 60, left % 60);
+        write("HudWatch", clock_ > 0.0f ? face : "");
+    }
     write("HudGoal", goal_);
     write("HudMoney", "$ " + std::to_string(static_cast<int>(progress.number("money"))));
-    write("HudWanted", rounds_ > 0 ? race_ : wanted_ == 0 ? "" : wanted_ == 1 ? "POLICE  I" : wanted_ == 2 ? "POLICE  II" : "POLICE  III");
+    write("HudWanted", rounds_ > 0 ? race_ : wanted_ == 0 ? "" : wanted_ == 1 ? "POLICE:  A FINE" : wanted_ == 2 ? "POLICE:  ARREST" : "POLICE:  THEY SHOOT");
     std::string keys = input().keysOf("Use").empty() ? std::string{"U"} : input().keysOf("Use").front();
     if (keys == "MouseRight") { keys = "Right mouse button"; }
     write("HudPrompt", one != nullptr && !one->prompt().empty() && playerActs() ? "[" + keys + "]  " + one->prompt() : "");
     std::string ammo;
-    if (person != nullptr && car == nullptr && person->arm >= Arm::Bat)
+    if (person != nullptr && person->arm >= (car == nullptr ? Arm::Bat : Arm::Pistol))
     {
         const char* names[] = {"", "", "Bat", "Pistol", "Shotgun", "Tommy gun"};
         ammo = names[static_cast<int>(person->arm)];
         if (person->arm >= Arm::Pistol) { ammo += "  " + std::to_string(person->loaded()) + " / " + std::to_string(person->spare); }
     }
     write("HudAmmo", ammo);
-    enable("HudCross", person != nullptr && person->isAiming() && playerActs());
+    enable("HudCross", person != nullptr && playerActs() && (person->isAiming() || (person->isSeated() && person->arm >= Arm::Pistol)));
     noteLeft_ = std::max(noteLeft_ - elapsed, 0.0f);
     write("HudNote", noteLeft_ > 0.0f ? note_ : "");
     if (titleLeft_ > 0.0f) { titleLeft_ -= elapsed; if (titleLeft_ <= 0.0f) { write("HudTitle", ""); } }
@@ -501,6 +989,31 @@ void Game::onUpdate(float elapsed)
             Sequence::signal(world(), "raced");
         }
     }
+    // A free ride pays for nerve: a dollar for every second above sixty miles an hour, two above eighty, paid when one
+    // lets up.
+    if (freeRide && !paused_ && !over_)
+    {
+        const Player* one = player();
+        const Car* car = one != nullptr ? one->car() : nullptr;
+        const float mph = car != nullptr ? std::fabs(car->speed()) * 2.237f : 0.0f;
+        if (mph > 60.0f) { fast_ += elapsed * (mph > 80.0f ? 2.0f : 1.0f); }
+        else if (fast_ >= 1.0f) { earn(std::floor(fast_), "for fast driving"); fast_ = 0.0f; }
+        else { fast_ = 0.0f; }
+    }
+    if (freeRide && !paused_ && !over_) { taxi(elapsed); }
+    if (extreme && !paused_ && !over_) { tasks(elapsed); }
+    // The watch: what is left of a time one was given. When it runs out the story is told, and may end there.
+    if (clock_ > 0.0f && !paused_ && !over_ && !held_)
+    {
+        clock_ -= elapsed;
+        if (clock_ <= 0.0f)
+        {
+            clock_ = 0.0f;
+            Sequence::signal(world(), "late");
+            if (!late_.empty()) { fail(late_); }
+            else if (hurried_) { note("Too late for double: the fare pays what the meter says.", 5.0f); }
+        }
+    }
     if (!paused_ && !over_ && !held_) { cheat(); }
     if (input().wasPressed("Pause") && !over_) { if (mapOpen_) { mapOpen_ = false; enable("MapScreen", false); world().setTimeScale(1.0f); } else { pause(!paused_); } }
     if (input().wasPressed("Map") && !over_ && !paused_ && !held_)
@@ -514,6 +1027,19 @@ void Game::onUpdate(float elapsed)
         }
     }
     if (!paused_ && !over_) { law(elapsed); }
+    // Whoever falls into the river is not seen again in a chapter of the story; from a free ride he is fished out.
+    if (Player* one = player(); one != nullptr && !over_ && one->isOnFoot() && one->entity().transform().worldPosition().y < -9.0f)
+    {
+        Person* person = one->entity().get<Person>();
+        if (!freeRide || person == nullptr) { fail("The Merrow took you, and kept you."); }
+        else
+        {
+            const Vector3 here = one->entity().transform().worldPosition();
+            one->entity().transform().setWorldPosition(Roads::nearest(here).at() + Vector3{0.0f, 0.4f, 0.0f});
+            person->health = std::max(person->health - 25.0f, 5.0f);
+            note("Fished out of the Merrow, wet through.", 5.0f);
+        }
+    }
     show(world().realElapsed());
     if (held_ && input().wasPressed("Skip")) { world().each<Sequence>([](Sequence& lines) { lines.skip(); }); }
 }
@@ -613,10 +1139,50 @@ void Game::addLines()
         return true;
     });
     until("lose", [this](const Words&) { return wanted_ == 0; });
+    now("clock", [this](const Words& words) {
+        // clock Seconds ["What is said when they run out"]: a watch on the window. Without the words the story only
+        // hears "late"; with them it ends there. clock 0 puts the watch away.
+        clock_ = words.empty() ? 0.0f : numberOf(words[0]);
+        late_ = words.size() > 1 ? words[1] : std::string{};
+        Sequence::withdraw(world(), "late");
+    });
+    now("cabto", [this](const Words&) {
+        // For a scene that tries the cab by itself: it is put into the street beside the fare that waits, or beside where
+        // the fare aboard wants to go, as somebody who drives would have brought it there.
+        Player* one = player();
+        Car* car = one != nullptr ? one->car() : nullptr;
+        const Entity* waits = world().find(rider_);
+        if (car == nullptr || fare_ == Fare::None || waits == nullptr) { return; }
+        Vector3 to = fare_ == Fare::Hailed ? waits->transform().worldPosition() : fareTo_;
+        // Out of the block it lies in, towards the street that is nearest.
+        const float middleX = (std::floor(to.x / City::kStepX) + 0.5f) * City::kStepX, middleZ = (std::floor(to.z / City::kStepZ) + 0.5f) * City::kStepZ;
+        const float aside = (to.x - middleX) / City::kStepX, along = (to.z - middleZ) / City::kStepZ;
+        if (std::fabs(aside) > std::fabs(along)) { to.x = middleX + (aside > 0.0f ? 1.0f : -1.0f) * (City::kStepX * 0.5f - 3.0f); }
+        else { to.z = middleZ + (along > 0.0f ? 1.0f : -1.0f) * (City::kStepZ * 0.5f - 3.0f); }
+        to.y = 0.3f;
+        car->entity().transform().setWorldPosition(to);
+        if (RigidBody* body = car->entity().get<RigidBody>()) { body->velocity = {}; body->angularVelocity = {}; }
+    });
+    // For the tutorial: somebody was spoken to, a tank was filled, a dead man's gun was taken.
+    now("listen", [this](const Words&) { spoke_ = false; });
+    now("heard", [this](const Words&) { spoke_ = true; });
+    until("spoken", [this](const Words&) { return spoke_; });
+    now("fuel", [carOf](const Words& words) { if (Car* car = words.size() > 1 ? carOf(words[0]) : nullptr) { car->fuel = numberOf(words[1], Car::kTank); } });
+    until("fuelled", [carOf](const Words& words) { const Car* car = words.empty() ? nullptr : carOf(words[0]); return car == nullptr || car->fuel > Car::kTank - 5.0f; });
+    now("strip", [personOf](const Words& words) { if (Person* one = words.empty() ? nullptr : personOf(words[0])) { one->strip(); } });
+    until("taken", [personOf](const Words& words) { const Person* one = words.empty() ? nullptr : personOf(words[0]); return one == nullptr || (one->isDead() && one->leaves() == Arm::None); });
     until("arrived", [carOf](const Words& words) { const Car* car = words.empty() ? nullptr : carOf(words[0]); return car == nullptr || car->hasArrived(); });
     // What is done to those in the scene.
     now("give", [this](const Words& words) { if (Player* one = player(); one != nullptr && !words.empty()) { one->give(armOf(words[0]), words.size() > 1 ? static_cast<int>(numberOf(words[1])) : 0); } });
     now("kill", [personOf](const Words& words) { for (const std::string& name : words) { if (Person* one = personOf(name)) { one->hurt(100000.0f, nullptr, one->transform().worldPosition() + Vector3{0.0f, 0.0f, 1.0f}); } } });
+    now("hurt", [this, personOf, carOf](const Words& words) {
+        // hurt Name Amount: as if whoever plays had done it, to somebody or to a car.
+        const Player* one = player();
+        if (words.size() < 2 || one == nullptr) { return; }
+        Entity& by = const_cast<Entity&>(one->entity());
+        if (Car* car = carOf(words[0])) { car->hurt(numberOf(words[1]), &by); }
+        else if (Person* hit = personOf(words[0])) { hit->hurt(numberOf(words[1]), hit == by.get<Person>() ? nullptr : &by, by.transform().worldPosition()); }
+    });
     now("heal", [personOf](const Words& words) { if (Person* one = personOf(words.empty() ? std::string{"Player"} : words[0])) { one->health = 100.0f; } });
     now("pay", [this](const Words& words) {
         Progress& progress = world().progress();

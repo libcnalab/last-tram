@@ -1,6 +1,6 @@
 # What there is of Last Tram
 
-Written 2026-12-23. Everything here was tried on one machine, drawn by Mesa's software renderer (llvmpipe) on a
+Written 2026-12-23, brought up to date 2026-12-24. Everything here was tried on one machine, drawn by Mesa's software renderer (llvmpipe) on a
 virtual screen, never by a graphics card, and never heard through a loudspeaker.
 
 Pictures of it as it was on that day, drawn by the software renderer, are in [`pictures`](pictures): the menu, a
@@ -9,11 +9,24 @@ people walk.
 
 ## There is
 
-- **Port Merrow**: fourteen blocks by six, about 1,280 by 430 metres, in five wards. West of the river the old town,
+- **Port Merrow**: nineteen blocks by six, about 1,740 by 430 metres, in six wards. West of the river the old town,
   downtown and the harbour: homes, tenements, shops, two parks, a church, the Orpheum theatre, the 9th Precinct, the
   streetcar depot, the Blue Heron with its yard and garage, warehouses on the quay. Then the River Merrow between
-  walls of stone, with a walk along each bank and three bridges, the middle one of iron. East of it Ashgrove with
-  its homes and the Works with their sheds and tenements. Streets with kerbs, lamps, hydrants, letter boxes,
+  walls of stone, with a walk along each bank. Then the Island, three blocks wide, with the tall houses of the
+  Exchange, St. Bride's Hospital at its north end and Voss's garage by the water. Then the East Channel, and east of
+  it Ashgrove with its homes and parks and the Works with their sheds and tenements.
+- **Six bridges and a tunnel**: three bridges over each arm of the river, each rising to its middle so that the boats go
+  under it, the middle one of the Merrow of iron; and Market Street goes down between walls a block before the
+  embankment, under the embankment and the river in a tube with lamps, and comes up on the Island. The town's cars use
+  it as they use any street.
+- **Boats**: a tug with a coal barge in tow on each arm of the river, up one side and down the other, and a steamer
+  far out on the lake.
+- **What money buys**, each with its sign on the map: a doctor at St. Bride's, who puts one right; Voss, who mends the
+  car one sits in; Harlow the gunsmith round the back of Voss's, with a window each for pistols, shotguns and tommy
+  guns; and petrol at the kerb on Chapel Street, on Market Street east of the channel, at Voss's, at the filling
+  station on Shore Road and at the store of Loon Corners.
+- **Petrol**: a car has fifty litres at most and a bar under the speedometer that shows them. Whoever plays uses them up,
+  the faster the more, and with a dry tank the engine gives nothing. Streets with kerbs, lamps, hydrants, letter boxes,
   news-stands and trees; the rails and wires of the streetcar; the elevated railway on its posts with two stations
   and their stairs; the lake to the south. By day, under clouds, at dusk and at night, when windows and lamps are lit.
 - **One world**: north of the town its streets become four roads that lead through fields and woods to the road round
@@ -21,15 +34,31 @@ people walk.
 - **Two maps** on Tab, in the manner of printed plans of the time: the town with every block, the names of its streets
   and wards, the river and its bridges, the lines and their stops; and, for whoever is out of town, the lake country
   with its roads, woods, fields and waters.
-- **Eighteen cars** in several colours each, with a simpler model for the distance. Of every day: the Marlow Six, the
+- **Twenty cars** in several colours each, with a simpler model for the distance. Of every day: the Marlow Six, the
   old tall Delmar, the Calder Eight, the Lark coupe, the Wren runabout, the Harrow tourer, the Comet speedster, the
-  Baron sport coupe, the Regent Eight, the long Sovereign, a cab, a patrol car, a lorry, a pick-up and a delivery van.
+  Baron sport coupe, the Regent Eight, the long Sovereign, a cab, the patrol car and the pursuit car of the police and the highway patrol's of the county, a lorry, a pick-up and a delivery van.
   And three of which there are one or two in all the town, built to be fast and nothing else: the Ardent Streamline,
   the Vandal, and the Brannock Special that does a hundred and forty miles an hour. They stand where somebody who
   looks will find them. All are driven with CNA Studio's `Vehicle`; the town drives them in their lanes, round corners
   and up to red lights, behind each other and behind the streetcar. Every crossing has its signals, red over green.
+- **An engine has two voices**, the one of an engine that only turns and the one of an engine that is given petrol; the
+  foot goes from one to the other and the turns make both higher. A four, a six, an eight and a lorry sound differently,
+  and a starter turns one's own over. Made from numbers and measured, not heard: no sound clips or leans to one side,
+  every loop goes over into its beginning, and an engine has most of what it gives between two hundred and a thousand
+  Hertz, where a small loudspeaker still speaks. A first version had it at a hundred, and would have been lost on one.
 - **A car is no armour**: a shot at it finds one of those inside as often as not, a hard knock shakes them, and when
   it is done for nobody gets out unhurt. Nor is a streetcar: it is glass all round.
+- **A car that is shot to pieces goes up**: it burns for two seconds, then it is thrown into the air with fire, smoke
+  and a bang, whoever stands within nine metres is hurt, and what is left is black. Those who sat in it and were not
+  the player have got out before. A car that was only driven into a wall is a wreck and no more.
+- **One shoots out of a car**, and out of the streetcar and the elevated: where the picture looks, through one's own
+  glass.
+- **A dead man's gun** is taken from him, with what was in it: an officer's, a gangster's.
+- **People in the street answer** when one stands before them and presses the key: one says a word first, and they
+  say what they know of the town, where the doctor and the gunsmith are, or to be let alone. An officer and a man of
+  the mob answer in their own way. Spoken and written; a man's voice and a woman's.
+- **A cab is hailed**: whoever drives one of the Merrow Cab Company in a free ride is waved at from the pavement, takes
+  the fare aboard by stopping beside them, is told where to, and is paid by the distance when he stops there.
 - **On the road round the lake** a few cars are about, each keeping to the right, one way or the other.
 - **Cheats**, typed while one plays: see the README.
 - **Frames a second** and where the time of one goes, on the window, for whoever asks in the options.
@@ -46,8 +75,41 @@ people walk.
 - **Streets that are not empty**: some twenty cars and forty people round one by day, there from the first moment.
 - **Those who live there**: people who walk round the blocks and over the streets, who run or put their hands up when
   shots are fired; men who fight back; friends who fight beside one.
-- **The law**, in three degrees: a fine that an officer comes to collect, an arrest, and shooting on sight; patrol
-  cars that come after one; getting away by staying out of their sight.
+- **The law**, in three degrees: a fine that an officer comes to collect; an arrest, which is the end of a chapter and in
+  a free ride costs fifty dollars and what one carried, after which one stands before the precinct; and shooting on
+  sight. A gun in the hand where an officer sees it is an arrest; a shot fired while one is to be arrested is answered.
+  Patrol cars come after one, **two officers in each**, and both get out. The 9th Precinct has two cars: the patrol
+  car, and since 1931 a pursuit car with eight cylinders. One gets away by staying out of their sight.
+- **The town's gangsters**: men in dark coats on the pavements and in long cars, who mind their own business until one
+  of them is shot at; then those on foot draw and those in cars come after one, shoot from the window, and get out
+  when they have one standing. In a free ride there are forty dollars for each of them and a hundred for their car.
+- **A radar at the wheel**, top left, as the manual of the game it takes after describes its own: one's car in the
+  middle, the town's cars in green, the police in blue, whoever is after one in red, the streetcars in yellow, and a
+  cross for where one is to go once it is near.
+- **On the map**, while it is unfolded: the cars of the police in blue, those of the mob in red.
+- **The law as that manual has it**, beyond the three degrees: forty miles over the limit is an arrest and not a fine;
+  so is the fourth thing that would have been a fine; nobody sells petrol or mends a car that the police are after.
+- **A tank that leaks**: a shot at a car finds its tank now and then, and the petrol runs out until a garage mends it.
+  Or a tyre, which then holds a third of what it held, until the garage puts a new one on.
+- **Gears by hand**, for whoever wants them: G takes them over and gives them back, B and V go up and down, X is the
+  clutch; then forwards is the gas, backwards the brake, and reverse and no gear are gears. The gear one is in stands
+  in the middle of the speedometer, with or without them.
+- **A blow that is wound up**: with the fists or a bat one holds the button, a bar fills, and letting go strikes, up to
+  two and a half times as hard.
+- **A car at the kerb is shut**: its door is forced by holding the key, the longer the better the car, and that is a
+  car taken if an officer sees it. Cars of the story and those one finds standing in a free ride are open.
+- **Those who are with one** are named over one's health, with theirs.
+- **A watch**: a time one was given stands on the window and runs down. One fare in three is in a hurry and pays double
+  in time; the story can set one with `clock`, and end when it runs out.
+- **A make one does not know** takes two and a half times as long to force, once: having sat in one, one knows it.
+- **Free Ride Extreme**, for whoever has come to the end of the story: no police, more of the mob, and three things to
+  do that are each paid with a car: three fares for the Ardent, two cars of the mob for the Vandal, a hundred miles an
+  hour for the Brannock. What was done stays done.
+- **The intro** can be played again from the menu: the town at dusk from over the lake, up the river, along Orpheum
+  Street under the elevated.
+- **Three players** on one machine: each has their own saved game and their own chapters; the menu says who plays and
+  goes on to the next.
+- **The highway patrol** on Shore Road: one car in five out there, two officers in it, larger and faster than the town's.
 - **Seven chapters**, told to a reporter seven years later, with voices and subtitles, each saved at several places.
   *The Last Tram*: a scene in the depot yard at night, a drive across town with a car behind, a fight on the avenue,
   the police, and a scene at the end. *A Cup of Rye*: three calls on the first of the month with Nico beside one, under
@@ -69,15 +131,21 @@ people walk.
   brushes and a horn, in four moods: the menu, the bar, the wheel, and trouble.
 - **The country** north of the town: two kilometres square of hills, meadows, fields of wheat with fences and hay,
   woods of some nine thousand firs, and a lake; a dirt road of four kilometres that goes round it over rises of fifty
-  metres with poles and a wire beside it, a farm, a filling station with a diner and cabins. One comes there from the
+  metres with poles and a wire beside it. Along it: Ashdown Farm; a filling station with a diner and cabins; the
+  village of Loon Corners with its chapel and its store; Harte's sawmill; the meadow of the Merrow Flying Club with
+  its hangar and a biplane; on the lake a boat house with a landing stage, and the light on its point. People stand
+  about at each of them. The river leaves the lake in two arms, as it comes into the town. One comes there from the
   menu, from the northern end of the avenue, and in chapters three and four.
-- **The menu**, in the order one knows: new game, load game by chapter, a tutorial, free ride (the city by day, by
-  night, the countryside, and the car to begin with, of those one has driven), the car encyclopedia, options (sound,
-  music, voices, the mouse, the whole screen, speed in miles or kilometres, subtitles, and a page where every key can be changed
-  and all of them put back),
-  credits, quit.
-- **A tutorial** by the filling station in the country: walking, running, getting into a car and driving it, a pistol
-  and a man to use it on, and what the other keys do.
+- **The menu**, in the order one knows: new game, load game by chapter, a tutorial, free ride, the car encyclopedia,
+  options, credits, quit. **Options** have a page each for the controls (every key can be changed and all of them put
+  back; the speed of the mouse; up for down), for what one hears (all sound, music, cars, speech), for what one sees
+  (the whole screen, the draw distance, frames a second) and for the rest (miles or kilometres, subtitles).
+- **A free ride** is set up before it begins: the city by day or by night or the countryside, the car, and how many
+  cars, people, police and gangsters are about: none, few, the usual or many. It pays for fast driving, a dollar for
+  every second above sixty miles an hour and two above eighty, and for what one does to the mob.
+- **A tutorial** of seven lessons by the filling station in the country: on foot; speaking to somebody; the car, and
+  filling its tank; the road; a pistol, a man to use it on, and taking his; shooting out of the car; and the law, with
+  a fine to pay.
 - **On the window**: health as a number and a bar, money, at the wheel a speedometer with a needle, what is held and
   how many rounds, the goal, the degree of the police, an arrow that turns to where the story goes on and the metres
   to it; a **map** of the town on Tab
@@ -85,9 +153,12 @@ people walk.
 
 ## There is not
 
-- Rooms other than the Blue Heron: the warehouse, the depot hall and the car of the elevated are places out of doors
-  or are not entered.
-- Gears one changes oneself, and a clutch.
+- Rooms other than the Blue Heron: the hospital, the garage and the gunsmith's are doors and windows one stands
+  before; the warehouse and the depot hall are places out of doors.
+- A conversation: people in the street say one thing to one word, and then it is over.
+- Traffic on the roads between the town and Shore Road, and anybody who walks out there.
+- Boats one can board; and whoever falls into the river is fished out, he does not swim.
+- Names for the three who can play: they are One, Two and Three. And nothing in the story itself is timed.
 - Whatever else the options of the other game hold: only miles or kilometres and the subtitles could be found out.
 - Cars that pass one another: in the race, one that comes up behind a slower car stays behind it.
 - People in cars other than at the wheel shooting from them; a body that falls as a body does.
@@ -100,13 +171,21 @@ Judged from the pictures in `pictures`, which the software renderer drew exactly
 - **Where it is at least as good as a game of 2002**: light and shadow (every thing casts a shadow and is lit for each
   point of it, the sky is reflected in paint and glass), pictures of surfaces four times as fine, figures of some
   seventeen thousand faces, rain, lamps by night.
-- **Where it is poorer**: it was all made by programs, and it shows. Twelve cars, not sixty, and all of one family. A town of a third of a
-  square kilometre. Fronts of houses that repeat. Faces that move a jaw when they speak and nothing else: no eyes that
+- **Where it is poorer**: it was all made by programs, and it shows. Twenty cars, not sixty, and all of one family. A town of three quarters of a
+  square kilometre, long and narrow along its lake. Fronts of houses that repeat. Faces that move a jaw when they speak and nothing else: no eyes that
   turn, no brows, no lips that shape a word. Cars that do not dent.
   Scenes of the story that are a few cameras and a few gestures, not played by actors frame by frame.
 - **What cannot be told from a picture**: how evenly it runs, how it feels at the wheel, how it sounds.
 
 ## Not tried
+
+- Everything of 2026-12-24 was tried by `Tools/verify.sh` without a window and looked at on single pictures: the
+  explosion seen and heard, an arrest lived through, the gangsters met in the street, the engine listened to, the
+  tutorial followed, gears changed by hand through all five, a tyre shot flat and driven on. The tunnel and the iron bridge are driven in such scenes, by the town's own driving and by a car
+  with the foot held down, and a cab fare is taken to its end by putting the cab where a driver would have brought
+  it; none of that is somebody at the wheel. Each has a scene in `Scenes/Dev` that tries its
+  rule; none has been played.
+- How fast the larger town is drawn. It has half as much again to draw as before.
 
 - The roads out of town at night; the fast cars anywhere but on one straight street, where the Brannock reached 60
   metres a second.

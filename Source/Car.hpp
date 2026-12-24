@@ -13,7 +13,8 @@ enum class Driver { None, Player, Traffic, Police, Script, Chase };
  * @brief A motor car: the `Vehicle` beside it, with somebody or nobody at the wheel.
  *
  * It keeps to its lane and stops at red lights when the town drives it, makes the noises of an engine, is dented
- * and smokes, and knocks down who does not get out of its way.
+ * and smokes, and knocks down who does not get out of its way. It burns petrol when whoever plays drives it, and
+ * when it is shot to pieces it burns for a moment and then goes up.
  */
 class Car final : public Behaviour
 {
@@ -23,6 +24,9 @@ public:
     float health = 100.0f;
     Driver driver = Driver::None;
     float cruise = 10.5f;  ///< Metres a second, when the town drives.
+    float fuel = 38.0f;    ///< Litres in the tank. Only whoever plays uses them up.
+    float bounty = 0.0f;   ///< Dollars for whoever destroys it in a free ride: a car of the town's gangsters.
+    static constexpr float kTank = 50.0f;  ///< Litres a full tank holds.
 
     void hurt(float amount, Entity* by);
     [[nodiscard]] bool isWreck() const { return health <= 0.0f; }
@@ -35,6 +39,17 @@ public:
     /** @brief Puts them beside the car, on the side that is free. */
     void unseat(Person& who);
     [[nodiscard]] Person* atWheel() const;
+    /** @brief Everybody who sits in it and is alive. */
+    [[nodiscard]] std::vector<Person*> riders() const;
+    /** @brief Whether it has gone up in flames: nothing can be done with it any more. */
+    [[nodiscard]] bool hasBlown() const { return blown_; }
+    /** @brief As it left the works: whole, its tank tight, its tyres round. */
+    void mend();
+    /** @brief Whether whoever plays changes its gears himself, and which he is in: -1 backwards, 0 none, 1 to 5. */
+    [[nodiscard]] bool isManual() const { return manual_; }
+    [[nodiscard]] int gear() const;
+    bool locked = false;  ///< It stands at a kerb with its doors shut: who wants it has to force one, which takes a moment.
+    [[nodiscard]] bool isLeaking() const { return leaking_; }
     /** @brief Where one stands to get in, in the scene. */
     [[nodiscard]] Vector3 door(bool left = true) const;
 
@@ -79,4 +94,12 @@ private:
     int passed_ = 0;
     bool round_ = false, limited_ = false;
     float lane_ = 0.0f;
+    void explode();
+    float fuse_ = 0.0f, burning_ = 0.0f, near_ = 0.0f;  // Seconds until it goes up, seconds it burns on, and seconds those who chase have stood beside their prey.
+    bool blown_ = false, dry_ = false, leaking_ = false;  // Gone up; out of petrol; and a hole in the tank, through which the rest runs out.
+    bool manual_ = false;        // Gears by hand, for whoever plays.
+    int gear_ = 1;
+    std::vector<float> grips_;   // What each tyre held before one of them was shot flat.
+    float foot_ = 0.0f;  // How much petrol the engine is given, as the ear follows it: not at once.
+    EntityHandle wrecker_;
 };

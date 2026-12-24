@@ -30,6 +30,17 @@ def sprites():
     for name, face, rim in (('panel.png', (18, 15, 13, 226), (150, 118, 62, 255)), ('button.png', (255, 255, 255, 255), None)):
         image = Image.new('RGBA', (24, 24)); ImageDraw.Draw(image).rounded_rectangle((0, 0, 23, 23), 5, fill=face, outline=rim); sprite(name, image)
     sprite('white.png', Image.new('RGBA', (8, 8), (255, 255, 255, 255)))
+    # The radar one has at the wheel: a dark disc with rings, a mark for each car about, oneself in the middle, and a cross for where one is to go.
+    image = Image.new('RGBA', (300, 300)); d = ImageDraw.Draw(image); d.ellipse((4, 4, 295, 295), fill=(14, 16, 14, 190), outline=(190, 150, 80, 255), width=6)
+    for r in (48, 96): d.ellipse((150 - r, 150 - r, 150 + r, 150 + r), outline=(90, 100, 84, 150), width=2)
+    d.line((150, 10, 150, 290), fill=(90, 100, 84, 120), width=2); d.line((10, 150, 290, 150), fill=(90, 100, 84, 120), width=2); sprite('radar.png', image.resize((150, 150), Image.LANCZOS))
+    image = Image.new('RGBA', (48, 48)); ImageDraw.Draw(image).ellipse((6, 6, 41, 41), fill=(255, 255, 255, 255), outline=(10, 10, 10, 255), width=5); sprite('blip.png', image.resize((24, 24), Image.LANCZOS))
+    image = Image.new('RGBA', (48, 48)); d = ImageDraw.Draw(image); d.polygon([(24, 4), (40, 42), (24, 33), (8, 42)], fill=(240, 236, 220, 255), outline=(10, 10, 10, 255)); sprite('radarself.png', image.resize((24, 24), Image.LANCZOS))
+    image = Image.new('RGBA', (48, 48)); d = ImageDraw.Draw(image)
+    for a, b in (((8, 8), (40, 40)), ((40, 8), (8, 40))): d.line((a, b), (10, 10, 10, 255), 12); d.line((a, b), (214, 50, 40, 255), 7)
+    sprite('radarcross.png', image.resize((24, 24), Image.LANCZOS))
+    for name, colour in (('cop.png', (40, 80, 190, 255)), ('mob.png', (190, 40, 30, 255))):
+        image = Image.new('RGBA', (56, 56)); ImageDraw.Draw(image).ellipse((14, 14, 42, 42), fill=colour, outline=(240, 236, 220, 255), width=4); sprite(name, image)
     image = Image.new('RGBA', (64, 64)); d = ImageDraw.Draw(image)
     for a, b in (((32, 6), (32, 24)), ((32, 40), (32, 58)), ((6, 32), (24, 32)), ((40, 32), (58, 32))): d.line((a, b), (0, 0, 0, 200), 5); d.line((a, b), (240, 236, 220, 255), 2)
     d.ellipse((30, 30, 34, 34), fill=(240, 236, 220, 255)); sprite('cross.png', image)
@@ -62,7 +73,7 @@ def sprites():
     y, x = np.mgrid[0:256, 0:256]; r = np.hypot((x - 127.5) / 127.5, (y - 127.5) / 127.5); a = np.clip((r - 0.45) * 1.5, 0, 1) ** 1.5 * 235
     sprite('shade.png', Image.fromarray(np.dstack([np.zeros((256, 256, 3)), a]).astype(np.uint8), 'RGBA'))
 
-BINDS = [('MoveY+', 'Forward'), ('MoveY-', 'Back'), ('MoveX-', 'Left'), ('MoveX+', 'Right'), ('Walk', 'Walk'), ('WalkToggle', 'Walk for good'), ('Jump', 'Jump'), ('Crouch', 'Crouch'), ('Use', 'Action'), ('Fire', 'Fire'), ('Reload', 'Reload'), ('Holster', 'Hide weapon'), ('Drop', 'Drop weapon'), ('NextArm', 'Next weapon'), ('PrevArm', 'Weapon before'), ('Inventory', 'Inventory'), ('Objectives', 'Objectives'), ('Map', 'City map'), ('HandBrake', 'Hand brake'), ('Limiter', 'Speed limiter'), ('Horn', 'Horn'), ('Camera', 'Change view'), ('LookLeft', 'Look left'), ('LookRight', 'Look right'), ('Skip', 'Skip a scene'), ('Pause', 'Pause')]
+BINDS = [('MoveY+', 'Forward'), ('MoveY-', 'Back'), ('MoveX-', 'Left'), ('MoveX+', 'Right'), ('Walk', 'Walk'), ('WalkToggle', 'Walk for good'), ('Jump', 'Jump'), ('Crouch', 'Crouch'), ('Use', 'Action'), ('Fire', 'Fire'), ('Reload', 'Reload'), ('Holster', 'Hide weapon'), ('Drop', 'Drop weapon'), ('NextArm', 'Next weapon'), ('PrevArm', 'Weapon before'), ('Inventory', 'Inventory'), ('Objectives', 'Objectives'), ('Map', 'City map'), ('HandBrake', 'Hand brake'), ('Limiter', 'Speed limiter'), ('Horn', 'Horn'), ('Gears', 'Gears by hand'), ('GearUp', 'Gear up'), ('GearDown', 'Gear down'), ('Clutch', 'Clutch'), ('Camera', 'Change view'), ('LookLeft', 'Look left'), ('LookRight', 'Look right'), ('Skip', 'Skip a scene'), ('Pause', 'Pause')]
 ON_FOOT = '''ON FOOT
 W A S D or the arrows   go
 Shift   walk, not run;  Caps Lock   for good
@@ -116,6 +127,7 @@ def hud(s, **game):
     label(s, root, 'HudNote', (24, 52), 900, 26, 'TopLeft', '', 19, 'Left', color=GOLD)
     label(s, root, 'HudFps', (-24, 54), 620, 22, 'TopRight', '', 15, 'Right', font=TALL, color=DIM)
     label(s, root, 'HudWanted', (-24, 18), 460, 30, 'TopRight', '', 24, 'Right', font=TALL, color=RED)
+    label(s, root, 'HudWatch', (-24, 84), 300, 34, 'TopRight', '', 30, 'Right', font=TALL, color=GOLD)      # The watch: what is left of the time one was given.
     arrow = s.add('HudArrow', up((0, 16)), parent=root, enabled=False, UiElement=element(56, 56, 'Top'))
     s.add('HudArrowTurn', parent=arrow, UiElement=element(44, 44), UiImage={'texture': Asset('Sprites/arrow.png')})
     label(s, root, 'HudDistance', (0, 74), 200, 24, 'Top', '', 18, font=TALL)
@@ -131,19 +143,39 @@ def hud(s, **game):
     from . import maps
     paper = s.add('MapPaper', up((0, -8)), parent=sheet, UiElement=element(maps.WIDE, maps.HIGH), UiImage={'texture': Asset('Sprites/map.png')})
     s.add('MapMark', parent=paper, UiElement=element(28, 28, 'TopLeft'), UiImage={'texture': Asset('Sprites/dot.png')})
+    # Who else is about in a car: the police in blue, the mob in red. As many marks as the game ever shows.
+    for k in range(8): s.add(f'MapCop{k}', parent=paper, enabled=False, UiElement=element(28, 28, 'TopLeft'), UiImage={'texture': Asset('Sprites/cop.png')})
+    for k in range(6): s.add(f'MapMob{k}', parent=paper, enabled=False, UiElement=element(28, 28, 'TopLeft'), UiImage={'texture': Asset('Sprites/mob.png')})
     s.add('MapPlayer', parent=paper, UiElement=element(28, 28, 'TopLeft'), UiImage={'texture': Asset('Sprites/here.png')})
     region = s.add('MapRegion', up((0, -8)), parent=sheet, enabled=False, UiElement=element(maps.RWIDE, maps.RHIGH), UiImage={'texture': Asset('Sprites/region.png')})
     s.add('RegionMark', parent=region, UiElement=element(28, 28, 'TopLeft'), UiImage={'texture': Asset('Sprites/dot.png')}); s.add('RegionPlayer', parent=region, UiElement=element(28, 28, 'TopLeft'), UiImage={'texture': Asset('Sprites/here.png')})
-    label(s, sheet, 'MapNote', (0, -14), 600, 24, 'Bottom', 'You are the blue arrow.   [Tab] folds the map.', 18, font=TALL, color=CREAM)
+    label(s, sheet, 'MapNote', (0, -14), 900, 24, 'Bottom', 'You are the red arrow.   Blue cross: where to go.   Blue dot: police.   Red dot: the mob.   [Tab] folds the map.', 18, font=TALL, color=CREAM)
     label(s, root, 'HudAmmo', (-24, -24), 320, 28, 'BottomRight', '', 22, 'Right', font=TALL)
     dial = s.add('HudDial', up((-26, -58)), parent=root, enabled=False, UiElement=element(156, 156, 'BottomRight'))
     s.add('HudDialMiles', parent=dial, UiElement=element(156, 156), UiImage={'texture': Asset('Sprites/dial.png')}); s.add('HudDialKm', parent=dial, enabled=False, UiElement=element(156, 156), UiImage={'texture': Asset('Sprites/dialkm.png')})
     s.add('HudNeedle', parent=dial, UiElement=element(156, 156), UiImage={'texture': Asset('Sprites/needle.png')})
+    # Petrol: a bar across the foot of the dial, full when the tank is.
+    label(s, dial, 'HudGear', (0, -36), 40, 22, 'Center', '', 20, font=TALL, color=GOLD)      # The gear one is in, in the middle of the dial.
+    label(s, dial, 'HudFuelWord', (0, 43), 60, 12, 'Center', 'PETROL', 10, font=TALL, color=DIM)
+    s.add('HudFuel', up((0, 55)), parent=dial, UiElement=element(62, 6), UiProgress={'value': 50.0, 'maximum': 50.0, 'background': [30, 24, 20, 230], 'fill': [214, 172, 92, 255]})
+    # At the wheel, top left under what is asked: where one's car is among the others. Green the town's, blue the police's, red
+    # whoever is after one, yellow the streetcars.
+    radar = s.add('HudRadar', up((24, 92)), parent=root, enabled=False, UiElement=element(150, 150, 'TopLeft'), UiImage={'texture': Asset('Sprites/radar.png')})
+    for k in range(20): s.add(f'Radar{k}', parent=radar, enabled=False, UiElement=element(11, 11), UiImage={'texture': Asset('Sprites/blip.png')})
+    s.add('RadarMark', parent=radar, enabled=False, UiElement=element(16, 16), UiImage={'texture': Asset('Sprites/radarcross.png')}); s.add('RadarSelf', parent=radar, UiElement=element(15, 15), UiImage={'texture': Asset('Sprites/radarself.png')})
     label(s, root, 'HudLimiter', (-190, -70), 120, 24, 'BottomRight', '', 18, 'Right', font=TALL, color=GOLD)
     label(s, root, 'HudPrompt', (0, -150), 700, 30, 'Bottom', '', 21, font=BOLD)
+    # A bar for what takes a moment of holding a button: a blow that is wound up, a door that is forced.
+    s.add('HudBar', up((0, -190)), parent=root, enabled=False, UiElement=element(240, 10, 'Bottom'), UiProgress={'value': 0.0, 'maximum': 1.0, 'background': [30, 24, 20, 220], 'fill': [214, 172, 92, 255]})
+    # Those who are with one, and how they are: over one's own health.
+    label(s, root, 'HudFriends', (24, -128), 420, 22, 'BottomLeft', '', 18, 'Left', font=TALL, color=CREAM)
     label(s, root, 'Subtitle', (0, -92), 1100, 56, 'Bottom', '', 24, font=BODY, width=1080.0)
     s.add('HudCross', parent=root, enabled=False, UiElement=element(40, 40), UiImage={'texture': Asset('Sprites/cross.png')})
     for name, clip in (('GoalSound', 'goal'), ('FailedSound', 'failed'), ('CoinSound', 'coin'), ('WhistleSound', 'whistle')): sound(s, root, name, clip, volume=0.7)
+    # What people in the street say, and what one says to them first: a sound for each line.
+    from . import voices
+    talk = s.add('Chatter', parent=root)
+    for name, clip in voices.chatter(): s.add(name, parent=talk, AudioSource={'clip': Asset(f'Voices/{clip}.wav'), 'volume': 1.0, 'group': 'Voices'})
     for name, head, buttons in (('PauseMenu', 'A MOMENT', (('Resume', 'Go on'), ('Restart', 'From the last save'), ('Leave', 'Leave the game'))),
                                 ('FailedMenu', 'IT WENT WRONG', (('Retry', 'Once more'), ('LeaveFailed', 'Leave the game'))), ('DoneMenu', 'DONE', (('Onward', 'Go on'),))):
         box = s.add(name, parent=root, enabled=False, UiElement=element(420, 150 + 56 * len(buttons) + (40 if name == 'FailedMenu' else 0)), UiImage=PANEL, UiLayout={'gather': 'Middle', 'spacing': 12})
@@ -178,38 +210,50 @@ def menu(s):
     s.add('Shade', parent=root, UiElement=element(100, 100, stretch='Both'), UiImage={'texture': Asset('Sprites/shade.png')})
     label(s, root, 'Name', (70, 54), 760, 110, 'TopLeft', 'LAST TRAM', 92, 'Left', font=TITLE, color=GOLD)
     label(s, root, 'Where', (76, 158), 760, 34, 'TopLeft', 'Port Merrow  ·  1931', 26, 'Left', font=BODY)
-    main = s.add('MainPage', up((70, 70)), parent=root, UiElement=element(380, 440, 'Left'), UiLayout={'gather': 'Middle', 'spacing': 4, 'padding': [0, 0]})
-    for k, (name, words) in enumerate((('Continue', 'CONTINUE'), ('New', 'NEW GAME'), ('Load', 'LOAD GAME'), ('Tutor', 'TUTORIAL'), ('Rides', 'FREE RIDE'), ('Cars', 'CAR ENCYCLOPEDIA'), ('Settings', 'OPTIONS'), ('Makers', 'CREDITS'), ('Quit', 'QUIT'))):
+    main = s.add('MainPage', up((70, 95)), parent=root, UiElement=element(380, 520, 'Left'), UiLayout={'gather': 'Middle', 'spacing': 2, 'padding': [0, 0]})
+    for k, (name, words) in enumerate((('Continue', 'CONTINUE'), ('New', 'NEW GAME'), ('Load', 'LOAD GAME'), ('Tutor', 'TUTORIAL'), ('Rides', 'FREE RIDE'), ('Cars', 'CAR ENCYCLOPEDIA'), ('Settings', 'OPTIONS'), ('Intro', 'INTRO'), ('Makers', 'CREDITS'),
+                                       ('Who', 'PLAYER:  ONE'), ('Quit', 'QUIT'))):
         item(s, main, name, words, name == 'New')
     chapters = s.add('ChaptersPage', up((70, 70)), parent=root, enabled=False, UiElement=element(460, 400, 'Left'), UiLayout={'gather': 'Middle', 'spacing': 4, 'padding': [0, 0]})
     for k, title in enumerate(CHAPTERS): item(s, chapters, f'Chapter{k + 1}', f'{k + 1}.  {title.upper()}', k == 0, 440)
     item(s, chapters, 'BackChapters', 'BACK', False, 440)
-    rides = s.add('RidesPage', up((70, 70)), parent=root, enabled=False, UiElement=element(460, 300, 'Left'), UiLayout={'gather': 'Middle', 'spacing': 4, 'padding': [0, 0]})
-    for k, (name, words) in enumerate((('Ride', 'THE CITY BY DAY'), ('RideNight', 'THE CITY BY NIGHT'), ('RideCountry', 'THE COUNTRYSIDE'), ('RideCar', 'CAR:  MARLOW SIX'), ('BackRides', 'BACK'))): item(s, rides, name, words, k == 0, 440)
+    rides = s.add('RidesPage', up((70, 100)), parent=root, enabled=False, UiElement=element(520, 500, 'Left'), UiLayout={'gather': 'Middle', 'spacing': 3, 'padding': [0, 0]})
+    for k, (name, words) in enumerate((('Ride', 'THE CITY BY DAY'), ('RideNight', 'THE CITY BY NIGHT'), ('RideCountry', 'THE COUNTRYSIDE'), ('RideCar', 'CAR:  MARLOW SIX'), ('RideCars', 'TRAFFIC:  USUAL'), ('RideWalkers', 'PEOPLE:  USUAL'),
+                                       ('RidePolice', 'POLICE:  USUAL'), ('RideMob', 'GANGSTERS:  FEW'), ('RideExtreme', 'FREE RIDE EXTREME'), ('BackRides', 'BACK'))): item(s, rides, name, words, k == 0, 500)
     album = s.add('AlbumPage', up((70, 40)), parent=root, enabled=False, UiElement=element(520, 420, 'Left'), UiImage=PANEL, UiLayout={'gather': 'Middle', 'spacing': 10})
     s.add('CarName', parent=album, UiElement=element(480, 60), Text=text('', 44, font=TITLE, color=GOLD))
     s.add('CarSays', parent=album, UiElement=element(480, 120), Text={**text('', 20), 'width': 470.0})
     row = s.add('Album Row', parent=album, UiElement=element(480, 48), UiLayout={'direction': 'Row', 'padding': [0, 0], 'spacing': 12, 'gather': 'Middle'})
     button(s, row, 'PreviousCar', 'Before', False, 150); button(s, row, 'NextCar', 'Next', True, 150); button(s, row, 'BackAlbum', 'Back', False, 150)
-    options = s.add('OptionsPage', up((70, 10)), parent=root, enabled=False, UiElement=element(480, 610, 'Left'), UiImage=PANEL, UiLayout={'gather': 'Middle', 'spacing': 12})
-    s.add('Options Head', parent=options, UiElement=element(420, 50), Text=text('OPTIONS', 34, font=TITLE, color=GOLD))
-    for k, (name, words) in enumerate((('Sound', 'All sound'), ('Music', 'Music'), ('Voices', 'Voices'), ('Look', 'Mouse'))): slider(s, options, name, words, k == 0)
-    row = s.add('Fullscreen Row', parent=options, UiElement=element(420, 36), UiLayout={'direction': 'Row', 'padding': [0, 0], 'spacing': 14})
-    s.add('Fullscreen Label', parent=row, UiElement=element(170, 34), Text=text('Whole screen', 20, 'Left')); s.add('Fullscreen', parent=row, UiElement=element(34, 34), UiToggle={'on': False})
-    s.add('Keys', parent=options, UiElement=element(420, 22), Text=text('F11 does the same at any time', 15, color=DIM))
-    for name, words, on in (('Metric', 'Speed in km/h', False), ('Subtitles', 'Subtitles', True), ('Fps', 'Frames a second', False)):
-        row = s.add(name + ' Row', parent=options, UiElement=element(420, 36), UiLayout={'direction': 'Row', 'padding': [0, 0], 'spacing': 14})
-        s.add(name + ' Label', parent=row, UiElement=element(170, 34), Text=text(words, 20, 'Left')); s.add(name, parent=row, UiElement=element(34, 34), UiToggle={'on': on})
-    row = s.add('Options Row', parent=options, UiElement=element(420, 48), UiLayout={'direction': 'Row', 'padding': [0, 0], 'spacing': 12, 'gather': 'Middle'})
-    button(s, row, 'KeysPage', 'Controls', False, 200); button(s, row, 'BackOptions', 'Back', False, 200)
-    controls = s.add('ControlsPage', up((70, 0)), parent=root, enabled=False, UiElement=element(900, 660, 'Left'), UiImage=PANEL, UiLayout={'gather': 'Middle', 'spacing': 6})
+    # Options, as the game it takes after has them: a short list, and a page each for the controls, for what one hears,
+    # for what one sees, and for the rest.
+    options = s.add('OptionsPage', up((70, 70)), parent=root, enabled=False, UiElement=element(460, 300, 'Left'), UiLayout={'gather': 'Middle', 'spacing': 4, 'padding': [0, 0]})
+    for k, (name, words) in enumerate((('OptControls', 'CONTROLS'), ('OptAudio', 'AUDIO'), ('OptVideo', 'VIDEO'), ('OptGame', 'GAME'), ('BackOptions', 'BACK'))): item(s, options, name, words, k == 0, 440)
+    def toggle(parent, name, words, on):
+        row = s.add(name + ' Row', parent=parent, UiElement=element(420, 36), UiLayout={'direction': 'Row', 'padding': [0, 0], 'spacing': 14})
+        s.add(name + ' Label', parent=row, UiElement=element(230, 34), Text=text(words, 20, 'Left')); s.add(name, parent=row, UiElement=element(34, 34), UiToggle={'on': on})
+    def page(name, head, high):
+        box = s.add(name + 'Page', up((70, 10)), parent=root, enabled=False, UiElement=element(480, high, 'Left'), UiImage=PANEL, UiLayout={'gather': 'Middle', 'spacing': 12})
+        s.add(name + ' Head', parent=box, UiElement=element(420, 50), Text=text(head, 34, font=TITLE, color=GOLD)); return box
+    audio = page('Audio', 'AUDIO', 380)
+    for k, (name, words) in enumerate((('Sound', 'All sound'), ('Music', 'Music'), ('Cars', 'Cars'), ('Voices', 'Speech'))): slider(s, audio, name, words, k == 0)
+    button(s, audio, 'BackAudio', 'Back', False, 200)
+    video = page('Video', 'VIDEO', 380)
+    toggle(video, 'Fullscreen', 'Whole screen', False); s.add('Keys', parent=video, UiElement=element(420, 22), Text=text('F11 does the same at any time', 15, color=DIM))
+    slider(s, video, 'View', 'Draw distance'); toggle(video, 'Fps', 'Frames a second', False); button(s, video, 'BackVideo', 'Back', False, 200)
+    game = page('Game', 'GAME', 300)
+    toggle(game, 'Metric', 'Speed in km/h', False); toggle(game, 'Subtitles', 'Subtitles', True); button(s, game, 'BackGame', 'Back', False, 200)
+    controls = s.add('ControlsPage', up((70, 0)), parent=root, enabled=False, UiElement=element(900, 700, 'Left'), UiImage=PANEL, UiLayout={'gather': 'Middle', 'spacing': 6})
     s.add('Controls Head', parent=controls, UiElement=element(800, 44), Text=text('CONTROLS', 32, font=TITLE, color=GOLD))
     s.add('Controls Hint', parent=controls, UiElement=element(800, 22), Text=text('Choose a line and press the key that is to do it. Esc leaves it as it is.', 15, color=DIM))
+    mouse = s.add('Mouse Row', parent=controls, UiElement=element(860, 36), UiLayout={'direction': 'Row', 'padding': [0, 0], 'spacing': 14, 'gather': 'Middle'})
+    s.add('Look Label', parent=mouse, UiElement=element(150, 34), Text=text('Mouse speed', 19, 'Left')); s.add('Look', parent=mouse, UiElement=element(230, 22), UiSlider={'value': 0.4, 'step': 0.1, 'fill': PAINT['highlighted'], 'track': [40, 32, 26, 255]})
+    s.add('Invert Label', parent=mouse, UiElement=element(170, 34), Text=text('Up is down', 19, 'Right')); s.add('Invert', parent=mouse, UiElement=element(34, 34), UiToggle={'on': False})
     columns = s.add('Controls Columns', parent=controls, UiElement=element(860, 480), UiLayout={'direction': 'Row', 'padding': [0, 0], 'spacing': 20})
     for half in range(2):
         column = s.add(f'Controls Column {half}', parent=columns, UiElement=element(420, 480), UiLayout={'gather': 'Begin', 'spacing': 2, 'padding': [0, 0]})
-        for name, words in BINDS[half * 13:(half + 1) * 13]:
-            s.add('Bind ' + name, parent=column, UiElement=element(416, 34), UiImage={'texture': Asset('Sprites/white.png'), 'color': [0, 0, 0, 0]}, UiButton={'highlighted': [170, 120, 50, 150], 'pressed': [200, 150, 70, 200], 'disabled': [0, 0, 0, 0]}, Text=text('  ' + words, 19, 'Left'))
+        for name, words in BINDS[half * 15:(half + 1) * 15]:
+            s.add('Bind ' + name, parent=column, UiElement=element(416, 30), UiImage={'texture': Asset('Sprites/white.png'), 'color': [0, 0, 0, 0]}, UiButton={'highlighted': [170, 120, 50, 150], 'pressed': [200, 150, 70, 200], 'disabled': [0, 0, 0, 0]}, Text=text('  ' + words, 17, 'Left'))
     row = s.add('Controls Row', parent=controls, UiElement=element(520, 48), UiLayout={'direction': 'Row', 'padding': [0, 0], 'spacing': 12, 'gather': 'Middle'})
     button(s, row, 'DefaultKeys', 'As they were', False, 240); button(s, row, 'BackControls', 'Back', True, 240)
     credits = s.add('CreditsPage', up((70, 20)), parent=root, enabled=False, UiElement=element(760, 500, 'Left'), UiImage=PANEL, UiLayout={'gather': 'Middle', 'spacing': 10})

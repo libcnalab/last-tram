@@ -5,6 +5,7 @@
 #include "FollowCamera.hpp"
 #include "Game.hpp"
 #include "Rail.hpp"
+#include "Service.hpp"
 
 CNA_GAMEPLAY_COMPONENT(Player, "LastTram.Player")
 
@@ -42,6 +43,13 @@ void Player::give(Arm arm, int rounds)
     }
 }
 
+void Player::disarm()
+{
+    for (const Arm arm : {Arm::Bat, Arm::Pistol, Arm::Shotgun, Arm::Tommy}) { owned_[static_cast<int>(arm)] = false; }
+    hidden_ = Arm::Fists;
+    if (Person* person = entity().get<Person>()) { person->aim(std::nullopt); person->take(Arm::Fists); person->spare = 0; }
+}
+
 void Player::getIn(Car& car)
 {
     Person& person = *entity().get<Person>();
@@ -68,7 +76,6 @@ void Player::board(RailCar& car)
     const Studio::WorldTransform at = car.transform().world();
     const Vector3 to = rotate(Quaternion{-at.rotation.x, -at.rotation.y, -at.rotation.z, at.rotation.w}, transform().worldPosition() - at.position);
     person.aim(std::nullopt);
-    person.take(Arm::Fists);
     person.walkIn(car.entity(), {to.x, car.floor + 0.03f, to.z}, car.aisle, car.halfLength - 0.7f);
     ride_ = car.entity().handle();
 }
@@ -91,11 +98,30 @@ void Player::use(Person& person)
     });
     Car* near = nullptr;
     RailCar* stopped = nullptr;
-    if (thing == nullptr)
+    // Then a counter where something is sold, if one needs what it sells.
+    Game* game = theOnly<Game>(world());
+    Service* shop = thing == nullptr && game != nullptr ? game->serviceAt(here, false) : nullptr;
+    const std::string sold = shop != nullptr ? game->offer(*shop) : std::string{};
+    if (sold.empty()) { shop = nullptr; }
+    // Somebody who lies there with a gun; somebody who stands there and can be spoken to.
+    Person* fallen = nullptr;
+    Person* met = nullptr;
+    if (thing == nullptr && shop == nullptr)
+    {
+        float nearest = 1.9f, close = 2.2f;
+        world().each<Person>([&](Person& one) {
+            if (&one == &person || one.isSeated() || std::fabs(one.transform().worldPosition().y - here.y) > 1.5f) { return; }
+            const float away = flatDistance(one.transform().worldPosition(), here);
+            if (one.leaves() != Arm::None && away < nearest) { nearest = away; fallen = &one; }
+            if (!one.isDead() && away < close && (one.faction == Faction::Civilian || one.faction == Faction::Police || one.faction == Faction::Mob) && (one.mind == Mind::Stroll || one.mind == Mind::Stand) && !one.keep) { close = away; met = &one; }
+        });
+    }
+    if (fallen != nullptr) { met = nullptr; }
+    if (thing == nullptr && shop == nullptr && fallen == nullptr && met == nullptr)
     {
         world().each<RailCar>([&](RailCar& one) { if (one.isStanding() && flatDistance(one.door(), here) < 3.2f && std::fabs(one.door().y - here.y) < 1.6f) { stopped = &one; } });
     }
-    if (thing == nullptr && stopped == nullptr)
+    if (thing == nullptr && shop == nullptr && fallen == nullptr && met == nullptr && stopped == nullptr)
     {
         best = 2.3f;
         world().each<Car>([&](Car& one) {
@@ -104,13 +130,53 @@ void Player::use(Person& person)
             if (away < best && std::fabs(one.transform().worldPosition().y - here.y) < 1.5f) { best = away; near = &one; }
         });
     }
-    prompt_ = thing != nullptr ? thing->prompt : stopped != nullptr ? "Board" : near != nullptr ? "Get in" : std::string{};
+    constexpr const char* kTake[] = {"", "", "Take the bat", "Take the pistol", "Take the shotgun", "Take the tommy gun"};
+    // A car that stands beside somebody is got into; to talk, one stands before them with no car at hand.
+    if (met != nullptr)
+    {
+        world().each<Car>([&](Car& one) { if (!one.isWreck() && std::fabs(one.speed()) < 4.0f && std::min(flatDistance(one.door(true), here), flatDistance(one.door(false), here)) < 1.2f) { near = &one; } });
+        if (near != nullptr) { met = nullptr; }
+    }
+    // A car that stands at the kerb with nobody in it is shut: its door is forced by holding the button, the longer the
+    // better the car. Letting go begins again.
+    const bool shut = near != nullptr && near->locked && near->atWheel() == nullptr && thing == nullptr && shop == nullptr && fallen == nullptr && stopped == nullptr;
+    if (shut)
+    {
+        float need = 1.6f;
+        for (const Stock::CarModel& model : Stock::kCars) { if (near->model == model.name) { need = 1.0f + model.topSpeed / 25.0f; } }
+        // A make one has sat in opens in that time; one that is new to one takes two and a half times as long, once.
+        const bool known = world().settings().flag("driven." + near->model) || near->model == "Marlow";
+        if (!known) { need *= 2.5f; }
+        pick_ = input().isDown("Use") ? pick_ + world().realElapsed() : 0.0f;
+        prompt_ = known ? "Hold, to force the door" : "Hold, to force the door: a make you do not know yet";
+        if (pick_ > 0.0f) { bar_ = std::min(pick_ / need, 1.0f); }
+        if (pick_ >= need)
+        {
+            pick_ = 0.0f;
+            near->locked = false;
+            if (game != nullptr) { game->crime(2, here, "took a car"); }
+            getIn(*near);
+        }
+        return;
+    }
+    pick_ = 0.0f;
+    prompt_ = thing != nullptr ? thing->prompt : shop != nullptr ? sold : fallen != nullptr ? kTake[static_cast<int>(fallen->leaves())] : met != nullptr ? "Talk" : stopped != nullptr ? "Board" : near != nullptr ? "Get in" : std::string{};
     if (!input().wasPressed("Use")) { return; }
     if (thing != nullptr)
     {
         Sequence::signal(world(), thing->signal);
         if (thing->once) { thing->setEnabled(false); }
     }
+    else if (shop != nullptr) { game->buy(*shop); }
+    else if (fallen != nullptr)
+    {
+        // What he had, and what was in it.
+        const Arm found = fallen->leaves();
+        give(found, found == Arm::Tommy ? 50 : found == Arm::Shotgun ? 6 : 14);
+        fallen->strip();
+        playSound(entity(), "Reload");
+    }
+    else if (met != nullptr && game != nullptr) { game->chat(*met, person); }
     else if (stopped != nullptr)
     {
         board(*stopped);
@@ -119,51 +185,12 @@ void Player::use(Person& person)
     (void)person;
 }
 
-void Player::onUpdate(float elapsed)
+void Player::arms(Person& personRef, Game* game, const FollowCamera* camera, float elapsed, bool seated)
 {
-    Person* person = entity().get<Person>();
-    Game* game = theOnly<Game>(world());
-    if (person == nullptr || person->isDead()) { prompt_.clear(); return; }
-    if (game != nullptr && !game->playerActs()) { person->go({}); person->aim(std::nullopt); prompt_.clear(); return; }
-    // Put on a seat by the story, beside somebody who drives: one sits until the story says otherwise.
-    if (person->isSeated() && car() == nullptr && ride() == nullptr) { prompt_.clear(); return; }
-    if (Car* in = car())
-    {
-        prompt_ = std::fabs(in->speed()) < 3.0f ? "Get out" : "";
-        if (input().wasPressed("Use") && std::fabs(in->speed()) < 3.0f) { getOut(); }
-        return;
-    }
-    if (RailCar* on = ride())
-    {
-        // One walks about in it as on a pavement, only slower, and steps off where it stands.
-        if (person->isInside())
-        {
-            const FollowCamera* eye = theOnly<FollowCamera>(world());
-            const Vector3 front = aheadOf(eye != nullptr ? eye->heading() : person->heading()), side{-front.z, 0.0f, front.x};
-            const Vector3 wish = front * input().axis("MoveY") + side * input().axis("MoveX");
-            person->go(length(wish) > 0.1f ? normalize(wish) * walkSpeed : Vector3{});
-        }
-        prompt_ = on->isStanding() ? "Get off" : "";
-        if (input().wasPressed("Use") && on->isStanding()) { person->go({}); person->standUp(on->door(), headingOf(on->ahead())); ride_ = {}; }
-        return;
-    }
-    const FollowCamera* camera = theOnly<FollowCamera>(world());
+    Person* person = &personRef;
     const float look = camera != nullptr ? camera->heading() : person->heading();
-    const Vector3 ahead = aheadOf(look), right{-ahead.z, 0.0f, ahead.x};
-    const Vector3 way = ahead * input().axis("MoveY") + right * input().axis("MoveX");
-    const float size = std::min(length(way), 1.0f);
-    // One runs unless one holds the key that walks, or has said with Caps Lock that one walks. A gun that is drawn is
-    // held out; there is no key for taking aim.
-    const bool aims = person->arm >= Arm::Pistol;
-    if (input().wasPressed("WalkToggle")) { walks_ = !walks_; }
-    if (input().wasPressed("Crouch")) { person->crouch(!person->isCrouched()); }
-    const float pace = person->isCrouched() ? crouchSpeed : input().isDown("Walk") != walks_ ? walkSpeed : runSpeed;
-    person->go(size > 0.1f ? normalize(way) * (size * pace) : Vector3{});
-    if (Character* body = entity().get<Character>(); body != nullptr && input().wasPressed("Jump") && body->onGround())
-    {
-        if (person->isCrouched()) { person->crouch(false); } else { body->jump(3.4f); }
-    }
-
+    const Vector3 ahead = aheadOf(look);
+    const bool aims = person->arm >= Arm::Pistol && !seated;
     // What it holds.
     const Arm arms[] = {Arm::Fists, Arm::Pistol, Arm::Shotgun, Arm::Tommy};
     for (int i = 0; i < 4; ++i)
@@ -200,15 +227,80 @@ void Player::onUpdate(float elapsed)
         game->note("You carry: " + all + ".", 5.0f);
     }
     if (input().wasPressed("Objectives") && game != nullptr) { game->note(game->goal().empty() ? "Nothing is asked of you." : game->goal(), 6.0f); }
-    const Vector3 point = camera != nullptr ? camera->aimPoint() : person->chest() + ahead * 30.0f;
-    const bool pulls = person->arm == Arm::Tommy ? input().isDown("Fire") : input().wasPressed("Fire");
+    // From a car or a train one shoots where the picture looks, through whatever one sits in; and only with a gun.
+    const Vector3 point = camera == nullptr ? person->chest() + ahead * 30.0f : seated ? camera->aimFar() : camera->aimPoint();
+    // A blow with the fists or a bat is wound up by holding the button, and struck when it is let go: the longer, up to
+    // a second, the harder. A gun fires when the button goes down; a tommy gun as long as it is down.
+    bool pulls = person->arm == Arm::Tommy ? input().isDown("Fire") : input().wasPressed("Fire");
+    if (person->arm <= Arm::Bat && !seated)
+    {
+        pulls = false;
+        if (input().isDown("Fire")) { winding_ = true; wind_ = std::min(wind_ + elapsed, 1.0f); bar_ = wind_; }
+        else if (winding_) { winding_ = false; person->windUp(1.0f + 1.5f * wind_); wind_ = 0.0f; pulls = true; }
+    }
+    else { winding_ = false; wind_ = 0.0f; }
     hold_ = std::max(hold_ - elapsed, 0.0f);
-    if (pulls)
+    if (pulls && !(seated && person->arm < Arm::Pistol))
     {
         if (person->arm >= Arm::Pistol) { hold_ = 0.6f; }
         else { person->face(look); }
         (void)person->fire(point);
     }
     person->aim(aims || hold_ > 0.0f ? std::optional<Vector3>{point} : std::nullopt);
+}
+
+void Player::onUpdate(float elapsed)
+{
+    Person* person = entity().get<Person>();
+    Game* game = theOnly<Game>(world());
+    bar_ = -1.0f;
+    if (person == nullptr || person->isDead()) { prompt_.clear(); return; }
+    if (game != nullptr && !game->playerActs()) { person->go({}); person->aim(std::nullopt); prompt_.clear(); return; }
+    // Put on a seat by the story, beside somebody who drives: one sits until the story says otherwise.
+    if (person->isSeated() && car() == nullptr && ride() == nullptr) { prompt_.clear(); return; }
+    if (Car* in = car())
+    {
+        // At a pump or before a garage, standing, the key buys what is sold there; anywhere else it gets one out.
+        const bool slow = std::fabs(in->speed()) < 3.0f;
+        Service* shop = slow && game != nullptr ? game->serviceAt(in->transform().worldPosition(), true) : nullptr;
+        const std::string sold = shop != nullptr ? game->offer(*shop) : std::string{};
+        prompt_ = !sold.empty() ? sold : slow ? "Get out" : "";
+        if (input().wasPressed("Use") && slow) { if (!sold.empty()) { game->buy(*shop); } else { getOut(); } }
+        if (car() != nullptr) { arms(*person, game, theOnly<FollowCamera>(world()), elapsed, true); }
+        return;
+    }
+    if (RailCar* on = ride())
+    {
+        // One walks about in it as on a pavement, only slower, and steps off where it stands.
+        if (person->isInside())
+        {
+            const FollowCamera* eye = theOnly<FollowCamera>(world());
+            const Vector3 front = aheadOf(eye != nullptr ? eye->heading() : person->heading()), side{-front.z, 0.0f, front.x};
+            const Vector3 wish = front * input().axis("MoveY") + side * input().axis("MoveX");
+            person->go(length(wish) > 0.1f ? normalize(wish) * walkSpeed : Vector3{});
+        }
+        prompt_ = on->isStanding() ? "Get off" : "";
+        if (input().wasPressed("Use") && on->isStanding()) { person->go({}); person->standUp(on->door(), headingOf(on->ahead())); ride_ = {}; return; }
+        arms(*person, game, theOnly<FollowCamera>(world()), elapsed, true);
+        return;
+    }
+    const FollowCamera* camera = theOnly<FollowCamera>(world());
+    const float look = camera != nullptr ? camera->heading() : person->heading();
+    const Vector3 ahead = aheadOf(look), right{-ahead.z, 0.0f, ahead.x};
+    const Vector3 way = ahead * input().axis("MoveY") + right * input().axis("MoveX");
+    const float size = std::min(length(way), 1.0f);
+    // One runs unless one holds the key that walks, or has said with Caps Lock that one walks. A gun that is drawn is
+    // held out; there is no key for taking aim.
+    const bool aims = person->arm >= Arm::Pistol;
+    if (input().wasPressed("WalkToggle")) { walks_ = !walks_; }
+    if (input().wasPressed("Crouch")) { person->crouch(!person->isCrouched()); }
+    const float pace = person->isCrouched() ? crouchSpeed : input().isDown("Walk") != walks_ ? walkSpeed : runSpeed;
+    person->go(size > 0.1f ? normalize(way) * (size * pace) : Vector3{});
+    if (Character* body = entity().get<Character>(); body != nullptr && input().wasPressed("Jump") && body->onGround())
+    {
+        if (person->isCrouched()) { person->crouch(false); } else { body->jump(3.4f); }
+    }
+
+    arms(*person, game, camera, elapsed, false);
     use(*person);
 }

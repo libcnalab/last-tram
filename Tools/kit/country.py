@@ -16,16 +16,25 @@ PIECE = 16                      # Squares a side of a piece of ground.
 WATER = -0.5
 ROAD = 7.0
 FARM, STATION = (150, 46.0), (430, 24.0)       # Which point of the road each is at, and how far to its right.
-PADS = (FARM, STATION)
+VILLAGE, SAWMILL, AIRFIELD = (600, 62.0), (540, 52.0), (690, 74.0)
+PADS = ((*FARM, 70.0), (*STATION, 70.0), (*VILLAGE, 108.0), (*SAWMILL, 72.0), (*AIRFIELD, 120.0))      # And how far round it the ground is level.
 # Where the land lies in the world: its southern edge is the northern edge of the town, and the town in the middle of it.
 OX, OZ = city.SIZE_X / 2 - SIZE / 2, city.NORTH - SIZE
 RIVER_X = (city.RIVER_W + city.RIVER_E) / 2 - OX          # Where the river leaves the land for the town, in the land's own measure,
+RIVER2_X = sum(city.walls(city.RIVERS[1])) / 2 - OX         # where its other arm, the East Channel, does,
 EXITS = [city.street_x(i) - OX for i in city.EXITS]        # and where the streets of the town become roads.
 LAKE = (SIZE * 0.47, SIZE * 0.52)
 
 def river_path():
     """The Merrow: out of the lake at its southern shore, southwards in two easy bends, into the town."""
     knots = np.array([(LAKE[0] + 60, LAKE[1] + 170), (LAKE[0] + 80, LAKE[1] + 330), (RIVER_X - 70, 1540), (RIVER_X - 20, 1760), (RIVER_X, 1930), (RIVER_X, SIZE + 90)], float); out = []
+    for k in range(len(knots) - 1):
+        a, b, c, d = knots[max(k - 1, 0)], knots[k], knots[k + 1], knots[min(k + 2, len(knots) - 1)]
+        for t in np.linspace(0, 1, 30, endpoint=False): out.append(0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t ** 3))
+    return np.array(out + [knots[-1]])
+def arm_path():
+    """The East Channel: it leaves the Merrow a furlong above the town and comes into it on the other side of the island."""
+    knots = np.array([(RIVER_X - 34, 1700), (RIVER_X + 110, 1790), (RIVER2_X - 60, 1870), (RIVER2_X, 1950), (RIVER2_X, SIZE + 90)], float); out = []
     for k in range(len(knots) - 1):
         a, b, c, d = knots[max(k - 1, 0)], knots[k], knots[k + 1], knots[min(k + 2, len(knots) - 1)]
         for t in np.linspace(0, 1, 30, endpoint=False): out.append(0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t ** 3))
@@ -59,11 +68,12 @@ def road_path():
 class Country:
     def __init__(self):
         self.h = heights(); self.path = road_path(); self.models, self.things, self.solids, self.marks, self.pads = [], [], [], {}, []
+        self.sites, self.services, self.folk, self.lights = {}, [], [], []      # What is built where; where money buys something; who stands about; what burns by night.
         n = SIDE + 1; gz, gx = np.mgrid[0:n, 0:n] * CELL
         # Towards the town the land comes down to the level of its streets; and the river cuts its bed through all of it.
         from scipy.spatial import cKDTree
         south = np.clip((gz - (SIZE - 200.0)) / 160.0, 0, 1); south = south * south * (3 - 2 * south); self.h = self.h * (1 - south) + (-0.02) * south
-        self.river = river_path(); away, _ = cKDTree(self.river).query(np.stack([gx.ravel(), gz.ravel()], 1)); self.wet = away.reshape(n, n) - river_half(gz)
+        self.river = np.vstack([river_path(), arm_path()]); away, _ = cKDTree(self.river).query(np.stack([gx.ravel(), gz.ravel()], 1)); self.wet = away.reshape(n, n) - river_half(gz)
         bank = np.clip(self.wet / 34.0, 0, 1); bank = bank * bank * (3 - 2 * bank); bed = -3.2; self.h = np.where(self.h > bed, bed + (self.h - bed) * bank, self.h); carved = self.h.copy()
         # How far each corner of the ground is from the road, and how high the road is there.
         at = np.clip((self.path / CELL).astype(int), 0, SIDE); raw = self.h[at[:, 1], at[:, 0]]
@@ -81,9 +91,9 @@ class Country:
             cell = np.clip((line / CELL).astype(int), 0, SIDE); high_ = ndimage.uniform_filter1d(np.maximum(self.h[cell[:, 1], cell[:, 0]], 0.3), 15, mode='nearest')
             town = np.clip((far - 20.0) / 90.0, 0, 1); join = np.clip((far[-1] - far) / 50.0, 0, 1); high_ = (high_ * town) * join + level[to] * (1 - join)
             self.ways.append((line, high_, to))
-        for i, aside in PADS:          # Level ground, as high as the road beside it, where something is built.
+        for i, aside, radius in PADS:  # Level ground, as high as the road beside it, where something is built.
             a, b = self.path[i - 1], self.path[i + 1]; way = (b - a) / np.linalg.norm(b - a); x, z = self.path[i] + np.array((-way[1], way[0])) * aside
-            w = np.clip((70.0 - np.hypot(gx - x, gz - z)) / 26.0, 0, 1); w = w * w * (3 - 2 * w); self.h = level[i] * w + self.h * (1 - w); self.pads.append((float(x), float(z)))
+            w = np.clip((radius - np.hypot(gx - x, gz - z)) / 26.0, 0, 1); w = w * w * (3 - 2 * w); self.h = level[i] * w + self.h * (1 - w); self.pads.append((float(x), float(z), radius))
         every = np.vstack([self.path] + [line for line, _, _ in self.ways]); levels = np.concatenate([level] + [high_ for _, high_, _ in self.ways])
         self.roads = cKDTree(every); near, which = self.roads.query(np.stack([gx.ravel(), gz.ravel()], 1)); near = near.reshape(n, n); high = levels[which].reshape(n, n)
         share = np.clip((near - 9.0) / 26.0, 0, 1); share = share * share * (3 - 2 * share)
@@ -115,7 +125,7 @@ class Country:
                         uv = [(q[0] / 5.0, q[2] / 5.0) for q in p]
                         s.soup(ground(kind), [p[k] for k in (0, 3, 2, 0, 2, 1)], [nrm[k] for k in (0, 3, 2, 0, 2, 1)], [uv[k] for k in (0, 3, 2, 0, 2, 1)]); used = True
                 if used: self.save(s, f'Ground{pi:02d}{pj:02d}')
-        s = Shape(); s.flat(Material('lake', colour=(0.03, 0.07, 0.08), rough=0.07), -600, -600, SIZE + 600, SIZE + 600, WATER, 8.0); self.save(s, 'Lake')
+        s = Shape(); s.flat(Material('lake', colour=(0.03, 0.07, 0.08), rough=0.07), -600, -600, SIZE + 600, SIZE + 1.0, WATER, 8.0); self.save(s, 'Lake')      # As far as the town and no farther: under it Market Street goes down into the tunnel, and that is dry.
         s = Shape(); mid = SIZE / 2; rows = []          # Hills that close the view all round: one sheet, higher the farther it is.
         for r, base, more in ((SIZE * 0.7, -3.0, 0.0), (SIZE * 0.9, 22.0, 30.0), (SIZE * 1.15, 70.0, 70.0), (SIZE * 1.5, 150.0, 110.0)):
             rows.append([(mid + r * math.cos(a), base + more * (0.5 + 0.5 * math.sin(a * 5 + r * 0.01) * math.cos(a * 3)) * min(1.0, (abs(a - 1.5 * math.pi) < 1.9) + 0.0 + max(0.0, 1 - (abs(a - 1.5 * math.pi) - 1.9) * 3)), mid + r * math.sin(a)) for a in np.linspace(0.5 * math.pi + 0.55, 2.5 * math.pi - 0.55, 60)])
@@ -181,7 +191,7 @@ class Country:
             x, z = rng.uniform(30, SIZE - 30), rng.uniform(30, SIZE - 30); i, j = int(x / CELL), int(z / CELL); y = self.height(x, z); near = self.near[j, i]
             if near < 30: near = float(self.roads.query((x, z))[0])      # Near a road the distance is asked of the road itself, not of a corner of the ground eight metres off.
             if near < 11 or y < 0.8 or z > SIZE - 26: continue
-            if any(math.hypot(x - px, z - pz) < 46 for px, pz in self.pads): continue
+            if any(math.hypot(x - px, z - pz) < reach - 24 for px, pz, reach in self.pads): continue
             dense = self.woods[j, i]; field = (i // 11 * 7 + j // 8 * 13) % 10 < 3
             if rng.random() > (0.5 if dense > 0.35 else 0.0 if field else 0.05 if dense > -0.4 else 0.008): continue
             if near < 70 and count < 2600:
@@ -208,7 +218,7 @@ class Country:
             last = None
             for i in range(0, n, 1):
                 a, b = self.path[i - 1], self.path[(i + 1) % n]; way = (b - a) / np.linalg.norm(b - a); x, z = self.path[i] + np.array((-way[1], way[0])) * side * (ROAD / 2 + 5.5); gi, gj = int(x / CELL), int(z / CELL)
-                fenced = (gi // 11 * 7 + gj // 8 * 13) % 10 < 3 and self.woods[gj, gi] <= 0.35 and all(math.hypot(x - px, z - pz) > 60 for px, pz in self.pads) and (side > 0 or i % 9)
+                fenced = (gi // 11 * 7 + gj // 8 * 13) % 10 < 3 and self.woods[gj, gi] <= 0.35 and all(math.hypot(x - px, z - pz) > reach - 10 for px, pz, reach in self.pads) and (side > 0 or i % 9)
                 if not fenced: last = None; continue
                 y = self.height(x, z); post = np.array((x, y, z)); s.box(wood, (x - 0.06, y - 0.2, z - 0.06), (x + 0.06, y + 1.15, z + 0.06), 1.0, 'b')
                 if last is not None:
@@ -225,6 +235,7 @@ class Country:
     def farm(self):
         """Ashdown Farm: a house, a barn and sheds on level ground beside the road, a fence, a sign."""
         x, y, z, heading = self.spot(*FARM); self.marks['farm'] = (x + OX, y, z + OZ); s = Shape(); c = city.City(); rng = random.Random(3)
+        self.folk += [(self.within((x, y, z, heading), 4.0, 9.0, 150), 'Man4', 'Wait'), (self.within((x, y, z, heading), 20.0, 7.0, -90), 'Man6', 'Smoke')]
         white, red = 'white', Material('barn', 'Facades/white', colour=(0.62, 0.16, 0.12))
         h = c.house(s, 'H', -9, -6, 1.24, 4.24, 'nsew', rng, 2, 'white', back='nsew'); c.gable(s, h)
         barn = city.House(s, 8, -10, 22.08, 4.08, 'nsew', 'white', 'homes3', 2, 'plaster', rng)
@@ -246,6 +257,7 @@ class Country:
     def station(self):
         """A filling station with a canopy and two pumps, a diner beside it, and cabins behind."""
         x, y, z, heading = self.spot(*STATION); self.marks['station'] = (x + OX, y, z + OZ); s = Shape(); c = city.City(); rng = random.Random(5)
+        self.services.append(('fuel', *self.within((x, y, z, heading), 7.0, 4.6)[:3], 9.0)); self.folk.append((self.within((x, y, z, heading), 1.0, 3.4, 90), 'Man2', 'Wait'))
         s.flat(M['yard'], -16, -13, 22, 12, 0.03, 3.0)
         h = c.house(s, 'H', -13, -9, -2.76, 1.24, 'nsew', rng, 1, 'cream', 'shops2'); c.gable(s, h); board(s, 'diner', (-7.9, 1.26), 4.3, (0, 1), 7.0, 0.1)
         for px in (3.0, 11.0):
@@ -259,6 +271,111 @@ class Country:
         s.rod(M['planks'], (-13.5, 0, -18.0), (-13.5, 3.0, -18.0), 0.08, 6); board(s, 'motel', (-13.5, -18.0), 2.3, (0, 1), 3.0, 0.06)
         self.save(s, 'Station'); self.things.append(('#Station', x, y, z, heading, 1.0, False)); self.station_solids = list(c.colliders) + [((px, 0.8, 2.0), (0.7, 1.6, 0.6)) for px in (5.2, 8.8)]; self.station_at = (x, y, z, heading)
 
+    def within(self, at, lx, lz, turn=0.0):
+        """A place given as something built has it: so far along the road from its middle, so far towards the road. @return x, y, z as the world has them, and a heading."""
+        x, y, z, heading = at; a = math.radians(heading); c, s_ = math.cos(a), math.sin(a)
+        return x + lx * c + lz * s_ + OX, y, z - lx * s_ + lz * c + OZ, heading + turn
+    def site(self, name, where, build):
+        """Something built on level ground beside the road: its model, where it stands, and what of it stops things."""
+        x, y, z, heading = self.spot(*where); at = (x, y, z, heading - 90.0); heading = at[3]      # Turned so that what is built looks at the road: its own +z goes towards it.
+        self.marks[name] = (x + OX, y, z + OZ); s = Shape(); c = city.City(); rng = random.Random(sum(map(ord, name)))
+        more = build(s, c, rng, at) or []; title = name.capitalize(); self.save(s, title); self.things.append(('#' + title, x, y, z, heading, 1.0, False)); self.sites[name] = (at, list(c.colliders) + more)
+    def village(self):
+        """Loon Corners: a row of houses that look at the road over a green, a chapel, and the store that sells everything, petrol too."""
+        def build(s, c, rng, at):
+            s.flat(M['yard'], -92, -14, 86, 46, 0.03, 3.0); s.flat(M['grass'], -60, 30, 44, 44, 0.05, 5.0)
+            for k in range(5):
+                x0 = -46 + k * 18.5; h = c.house(s, 'H', x0, 16, x0 + 10.24, 26.24, 'nsew', rng, rng.choice([1, 2, 2]), rng.choice(['white', 'green', 'cream']), back='nsew'); c.gable(s, h)
+            for k in range(3):
+                x0 = -30 + k * 24.0; h = c.house(s, 'H', x0, -10, x0 + 10.24, 0.24, 'nsew', rng, 1, rng.choice(['white', 'cream']), back='nsew'); c.gable(s, h)
+            store = c.house(s, 'H', 54, 14, 69.36, 26.8, 'nsew', rng, 2, 'cream', 'shops2', back='nsew'); c.gable(s, store); board(s, 'store', (61.7, 26.82), 4.3, (0, 1), 9.0, 0.1)
+            red = Material('pump', colour=(0.5, 0.06, 0.04), rough=0.4, metal=0.3)
+            for px in (58.5, 64.5):
+                s.box(red, (px - 0.3, 0.03, 31.75), (px + 0.3, 1.5, 32.25), 1.0, 'b'); s.lathe(Material('pumpglass', colour=(0.9, 0.85, 0.7), rough=0.2, glow=(1.0, 0.85, 0.5)), [(1.5, 0.2), (1.9, 0.28), (2.2, 0.2), (2.3, 0.0)], 10, (px, 0, 32.0))
+            self.services.append(('fuel', *self.within(at, 61.5, 35.5)[:3], 9.0))
+            # The chapel: one room, and a steeple over its door.
+            chapel = c.house(s, 'H', -84, 10, -73.76, 25.36, 'nsew', rng, 1, 'white', 'homes3', back='nsew'); c.gable(s, chapel)
+            s.box(M['plaster'], (-80.6, 0, 25.36), (-77.2, 9.0, 28.4), 2.0, 'b'); s.lathe(M['slate'], [(9.0, 2.5), (14.5, 0.05)], 4, (-78.9, 0, 26.88), 2.0); s.rod(BLACK, (-78.9, 14.4, 26.88), (-78.9, 15.6, 26.88), 0.04, 4); s.rod(BLACK, (-79.3, 15.2, 26.88), (-78.5, 15.2, 26.88), 0.04, 4)
+            for k in range(9): s.box(M['planks'], (-60 + k * 13.0 - 0.06, 0, 44.9), (-60 + k * 13.0 + 0.06, 1.1, 45.1), 1.0, 'b')
+            for yy in (0.45, 0.95): s.rod(M['planks'], (-60, yy, 45.0), (44, yy, 45.0), 0.04, 4)
+            self.folk += [(self.within(at, -8.0, 33.0, 60), 'Man1', 'Talk'), (self.within(at, -6.6, 33.8, -120), 'Lady2', 'Talk'), (self.within(at, 60.0, 29.0, 0), 'Man5', 'Wait'), (self.within(at, -76.0, 30.5, 20), 'Lady4', 'Idle'), (self.within(at, 22.0, 30.0, 180), 'Man3', 'Smoke')]
+            return [((px, 0.8, 32.0), (0.7, 1.6, 0.6)) for px in (58.5, 64.5)] + [((-78.9, 4.5, 26.9), (3.4, 9.0, 3.1))]
+        self.site('village', VILLAGE, build)
+    def sawmill(self):
+        """Harte & Sons: a long shed open to the road with the saw in it, the logs that wait, and the boards that are done."""
+        def build(s, c, rng, at):
+            s.flat(M['mud'], -34, -22, 34, 30, 0.03, 4.0); wood = M['planks']; bark = Material('bark', 'Ground/bark')
+            for px in np.arange(-18, 18.1, 6.0):
+                for pz in (-12.0, 2.0): s.box(wood, (px - 0.14, 0, pz - 0.14), (px + 0.14, 4.6, pz + 0.14), 1.0, 'b')
+            s.quad(M['iron'], (-19.5, 4.5, 3.6), (19.5, 4.5, 3.6), (19.5, 6.6, -5.0), (-19.5, 6.6, -5.0), 3.0); s.quad(M['iron'], (19.5, 4.5, -13.6), (-19.5, 4.5, -13.6), (-19.5, 6.6, -5.0), (19.5, 6.6, -5.0), 3.0)
+            s.box(wood, (-18.14, 0, -12.14), (18.14, 4.4, -12.0), 2.0, 'b'); board(s, 'mill', (0.0, 3.62), 5.4, (0, 1), 9.0, 0.08)
+            s.box(M['steel'], (-6.0, 0, -6.5), (6.0, 0.9, -4.5), 2.0, 'b'); s.lathe(M['steel'], [(-0.06, 0.0), (-0.05, 0.9), (0.05, 0.9), (0.06, 0.0)], 20, (0, 1.4, -5.5), axis='x')      # The bench, and the blade.
+            for row, (cx, cz) in enumerate(((-24.0, 16.0), (-12.0, 18.0), (22.0, 14.0))):      # Logs, laid up three high.
+                for k, (dy, dz) in enumerate(((0.35, -0.75), (0.35, 0.0), (0.35, 0.75), (0.95, -0.38), (0.95, 0.38), (1.55, 0.0))): s.lathe(bark, [(-4.5, 0.0), (-4.5, 0.33), (4.5, 0.31), (4.5, 0.0)], 8, (cx, dy, cz + dz), axis='x', metres=2.0)
+            for k in range(4): s.box(wood, (8.0, 0.05 + k * 0.32, 10.0), (13.0, 0.3 + k * 0.32, 12.2), 2.0)      # And boards.
+            self.folk += [(self.within(at, 3.0, 6.5, 30), 'Man4', 'Wait'), (self.within(at, -15.0, 12.5, 140), 'Man6', 'Smoke')]
+            return [((cx, 1.0, cz), (9.0, 2.0, 2.4)) for cx, cz in ((-24.0, 16.0), (-12.0, 18.0), (22.0, 14.0))] + [((0.0, 2.2, -12.07), (36.3, 4.4, 0.3)), ((0.0, 0.45, -5.5), (12.0, 0.9, 2.0)), ((10.5, 0.7, 11.1), (5.0, 1.4, 2.2))] \
+                + [((float(px), 2.3, pz), (0.3, 4.6, 0.3)) for px in np.arange(-18, 18.1, 6.0) for pz in (-12.0, 2.0)]
+        self.site('sawmill', SAWMILL, build)
+    def airfield(self):
+        """The Merrow Flying Club: a meadow that was mown, a hangar of tin, a wind sock, and a biplane that somebody means to fly on Sunday."""
+        def build(s, c, rng, at):
+            white = Material('whitewash', colour=(0.8, 0.8, 0.76), rough=0.7); tin = M['iron']; wood = M['planks']
+            s.flat(M['grass'], -108, -22, 108, 20, 0.04, 5.0)
+            for x in np.arange(-100, 100.1, 20.0):      # The strip is marked with boards painted white.
+                for z in (-20.0, 18.0): s.box(white, (x - 1.2, 0.04, z - 0.2), (x + 1.2, 0.12, z + 0.2), 1.0, 'b')
+            # The hangar: a round roof of tin on walls of board, open towards the strip.
+            x0, x1, z0, z1 = 44.0, 68.0, 30.0, 50.0; ring = [(x0 + (x1 - x0) * (0.5 - 0.5 * math.cos(a)), 4.0 + 4.2 * math.sin(a)) for a in np.linspace(0, math.pi, 11)]
+            for (ax, ay), (bx, by) in zip(ring, ring[1:]): s.quad(tin, (ax, ay, z1), (bx, by, z1), (bx, by, z0), (ax, ay, z0), 3.0); s.quad(tin, (bx, by, z1), (ax, ay, z1), (ax, ay, z0), (bx, by, z0), 3.0)
+            for x in (x0, x1): s.box(wood, (x - 0.1, 0, z0), (x + 0.1, 4.0, z1), 2.0, 'b')
+            back = [(x, y, z1) for x, y in ring]
+            for (a, b) in zip(back, back[1:]): t = [a, b, ((x0 + x1) / 2, 4.0, z1)]; s.soup(wood, t[::-1], [(0, 0, 1)] * 3, [(p[0] / 3, p[1] / 3) for p in t[::-1]])
+            s.box(wood, (x0, 0, z1 - 0.1), (x1, 4.0, z1 + 0.1), 2.0, 'b'); board(s, 'airfield', ((x0 + x1) / 2, z0 - 0.02), 6.6, (0, -1), 9.0, 0.08)
+            # The wind sock on its pole.
+            s.rod(white, (-30, 0, 26), (-30, 7.0, 26), 0.06, 6); sock = Material('sock', colour=(0.7, 0.25, 0.06), rough=0.8, two_sided=True); s.lathe(sock, [(0.0, 0.45), (2.6, 0.16)], 8, (-30, 7.0, 26), axis='x')
+            # The biplane: a body of cloth on a frame, two wings and the struts between, a tail, two wheels and an airscrew.
+            def plane(px, pz, turn):
+                s.place((px, 0, pz), turn); body = Material('doped', colour=(0.62, 0.52, 0.2), rough=0.5); silver = Material('cowl', colour=(0.6, 0.6, 0.62), rough=0.3, metal=0.8)
+                s.lathe(body, [(-2.2, 0.0), (-2.1, 0.42), (-0.4, 0.5), (1.2, 0.42), (4.2, 0.12), (4.3, 0.0)], 10, (0, 1.45, 0), axis='z'); s.lathe(silver, [(-2.75, 0.0), (-2.7, 0.3), (-2.2, 0.44), (-2.15, 0.0)], 10, (0, 1.45, 0), axis='z')
+                for y in (1.15, 2.6): s.box(body, (-4.6, y, -1.6 + (0.5 if y < 2 else 0)), (4.6, y + 0.12, -0.2 + (0.5 if y < 2 else 0)), 2.0)
+                for sx in (-3.2, -1.2, 1.2, 3.2): s.rod(wood, (sx, 1.27, -0.4), (sx, 2.6, -0.9), 0.03, 4); s.rod(wood, (sx, 1.27, 0.1), (sx, 2.6, -0.4), 0.03, 4)
+                s.box(body, (-1.5, 1.5, 3.4), (1.5, 1.58, 4.3), 1.0); s.box(body, (-0.04, 1.5, 3.3), (0.04, 2.5, 4.3), 1.0)
+                for sx in (-0.9, 0.9): s.lathe(BLACK, [(-0.07, 0.0), (-0.07, 0.34), (0.07, 0.34), (0.07, 0.0)], 10, (sx, 0.36, -1.1), axis='x'); s.rod(wood, (sx, 0.4, -1.1), (sx * 0.4, 1.15, -0.9), 0.035, 4)
+                s.box(wood, (-1.1, 1.38, -2.86), (1.1, 1.52, -2.78), 1.0); s.rod(wood, (0, 0.2, 4.1), (0, 1.3, 3.9), 0.03, 4); s.place()
+            plane(20.0, 24.0, 35.0)
+            self.folk += [(self.within(at, 24.0, 28.5, -100), 'Man2', 'Wait')]
+            return [((x0, 2.0, (z0 + z1) / 2), (0.3, 4.0, z1 - z0)), ((x1, 2.0, (z0 + z1) / 2), (0.3, 4.0, z1 - z0)), (((x0 + x1) / 2, 2.0, z1), (x1 - x0, 4.0, 0.3)), ((20.0, 1.4, 24.5), (7.0, 2.8, 6.5)), ((-30.0, 3.5, 26.0), (0.3, 7.0, 0.3))]
+        self.site('airfield', AIRFIELD, build)
+    def shore(self, i, back=7.0):
+        """Where the land ends towards the lake, seen from a point of the road: a little way up the bank from the water. @return The place in the land's own measure, and the way one looks from it over the lake, in degrees."""
+        start = self.path[i]; to = np.array(LAKE) - start; far = np.linalg.norm(to); to /= far
+        for d in np.arange(10.0, far, 2.0):
+            x, z = start + to * d
+            if self.height(x, z) < WATER + 0.3: x, z = start + to * (d - back); return float(x), self.height(x, z), float(z), math.degrees(math.atan2(-to[0], -to[1]))
+        return float(start[0]), float(self.level[i]), float(start[1]), 0.0
+    def lake_side(self):
+        """What stands at the water: the light on its point, that the steamer of Loon Lake steers by, and a boat house with a landing stage."""
+        x, y, z, heading = self.shore(20, 9.0); s = Shape(); white = Material('whitewash', colour=(0.8, 0.8, 0.76), rough=0.7); red = Material('lightred', colour=(0.55, 0.08, 0.06), rough=0.6)
+        s.lathe(M['stone'], [(-2.0, 4.4), (0.4, 3.6), (0.6, 3.0)], 12, metres=3.0)
+        for k in range(5): s.lathe(white if k % 2 == 0 else red, [(0.6 + k * 3.2, 2.6 - k * 0.22), (0.6 + (k + 1) * 3.2, 2.6 - (k + 1) * 0.22)], 14, metres=2.0)
+        s.lathe(BLACK, [(16.6, 1.5), (16.6, 2.1), (16.75, 2.1), (16.75, 1.5)], 14); s.lathe(Material('lightglass', colour=(0.95, 0.9, 0.7), rough=0.1, glow=(1.0, 0.9, 0.6)), [(16.75, 1.15), (18.6, 1.15)], 10); s.lathe(red, [(18.6, 1.4), (19.6, 0.1), (20.2, 0.05)], 10)
+        self.save(s, 'Lighthouse'); self.things.append(('#Lighthouse', x, y, z, 0.0, 1.0, False)); self.solids.append(((x, y + 8.0, z), (5.0, 20.0, 5.0))); self.marks['lighthouse'] = (x + OX, y, z + OZ); self.lights.append((x + OX, y + 17.7, z + OZ))
+        # The boat house: on piles over the water's edge, with a stage of planks out into the lake and two boats made fast to it.
+        x, y, z, heading = self.shore(455, 4.0); s = Shape(); wood = M['planks']; green = Material('boatgreen', colour=(0.1, 0.22, 0.14), rough=0.6)
+        s.box(wood, (-4.0, 0.25, -6.0), (4.0, 0.45, 4.0), 2.0); s.box(Material('barn', 'Facades/white', colour=(0.62, 0.16, 0.12)), (-3.6, 0.45, 0.0), (3.6, 3.0, 3.8), 2.0, 'b'); s.quad(M['iron'], (-4.0, 2.9, 4.2), (4.0, 2.9, 4.2), (4.0, 4.2, 1.9), (-4.0, 4.2, 1.9), 3.0); s.quad(M['iron'], (4.0, 2.9, -0.4), (-4.0, 2.9, -0.4), (-4.0, 4.2, 1.9), (4.0, 4.2, 1.9), 3.0)
+        s.box(wood, (-1.2, 0.25, -26.0), (1.2, 0.4, -6.0), 2.0)
+        for pz in np.arange(-25.0, 4.1, 3.5):
+            for px in (-1.1, 1.1) if pz < -6 else (-3.8, 3.8): s.lathe(wood, [(-4.0, 0.14), (0.3, 0.13)], 6, (px, 0, float(pz)))
+        for px, pz, turn in ((2.4, -16.0, 8.0), (-2.5, -21.0, 172.0)):      # A rowing boat: a pointed shell, three thwarts.
+            s.place((px, y * 0 - 0.02, pz), turn)
+            for sgn in (-1, 1):
+                rows = [(-2.0, 0.02), (-1.2, 0.48), (0.3, 0.62), (1.6, 0.5), (2.0, 0.34)]
+                for (z0, w0), (z1, w1) in zip(rows, rows[1:]): p = [(sgn * w0, WATER - y - 0.1, z0), (sgn * w1, WATER - y - 0.1, z1), (sgn * w1 * 1.15, WATER - y + 0.42, z1), (sgn * w0 * 1.15, WATER - y + 0.42, z0)]; s.quad(green, *(p if sgn < 0 else [p[1], p[0], p[3], p[2]]), 1.0); s.quad(wood, *([p[1], p[0], p[3], p[2]] if sgn < 0 else p), 1.0)
+            for tz in (-0.8, 0.3, 1.3): s.box(wood, (-0.55, WATER - y + 0.22, tz - 0.1), (0.55, WATER - y + 0.26, tz + 0.1), 1.0)
+            s.place()
+        self.save(s, 'Boathouse'); self.things.append(('#Boathouse', x, y, z, heading, 1.0, False)); self.marks['boathouse'] = (x + OX, y, z + OZ)
+        self.sites['boathouse'] = ((x, y, z, heading), [((0.0, 0.35, -1.0), (8.0, 0.2, 10.0)), ((0.0, 0.33, -16.0), (2.4, 0.15, 20.0)), ((0.0, 1.7, 3.8), (7.2, 2.6, 0.3)), ((-3.6, 1.7, 1.9), (0.3, 2.6, 3.8)), ((3.6, 1.7, 1.9), (0.3, 2.6, 3.8))])
+        self.folk.append((self.within((x, y, z, heading), 1.5, -3.0, 180), 'Man3', 'Smoke'))
     def solid(self):
         """What stops things in all the country, as one model: the ground, the road on it, houses, poles, the trees by the road."""
         s = Shape(); plain = Material('solid', colour=(1.0, 0.2, 0.8)); n = SIDE + 1; gz, gx = np.mgrid[0:n, 0:n] * CELL
@@ -278,12 +395,12 @@ class Country:
         for (x, y, z), (w, h, dd) in self.solids: s.place().box(plain, (x - w / 2, y - h / 2, z - dd / 2), (x + w / 2, y + h / 2, z + dd / 2), 50.0)
         for kind, x, y, z, turn, size, near in self.things:
             if near and not kind.startswith('#') and kind != 'bush': s.place().box(plain, (x - 0.25, y, z - 0.25), (x + 0.25, y + 4.0, z + 0.25), 50.0)
-        for (x, y, z, heading), boxes in ((self.farm_at, self.farm_solids), (self.station_at, self.station_solids)):
+        for (x, y, z, heading), boxes in [(self.farm_at, self.farm_solids), (self.station_at, self.station_solids)] + list(self.sites.values()):
             for centre, extent in boxes: s.place((x, y, z), heading).box(plain, tuple(cc - e / 2 for cc, e in zip(centre, extent)), tuple(cc + e / 2 for cc, e in zip(centre, extent)), 50.0)
         s.place().save('Country/Solid')
 
     def build(self):
-        self.ground(); self.road(); self.woods_and_fields(); self.farm(); self.station(); self.solid()
+        self.ground(); self.road(); self.woods_and_fields(); self.farm(); self.station(); self.village(); self.sawmill(); self.airfield(); self.lake_side(); self.solid()
         self.marks['start'] = self.place(9, -0.2); self.marks['sign'] = self.place(0, ROAD / 2 + 2.6); self.marks['car'] = self.place(9, 1.7)      # One stands at the door of the car.
         return self
 
@@ -307,7 +424,7 @@ def pines():
 
 def beside(land, which, lx, lz, turn=0.0):
     """A place given as the farm or the station has it, in the land. @return x, y, z and a heading turned as much as it."""
-    x, y, z, heading = land.farm_at if which == 'farm' else land.station_at; a = math.radians(heading); c, s_ = math.cos(a), math.sin(a)
+    x, y, z, heading = land.farm_at if which == 'farm' else land.station_at if which == 'station' else land.sites[which][0]; a = math.radians(heading); c, s_ = math.cos(a), math.sin(a)
     wx, wz = x + lx * c + lz * s_, z - lx * s_ + lz * c
     return wx + OX, y, wz + OZ, heading + turn
 

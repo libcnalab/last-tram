@@ -17,6 +17,8 @@ public:
     void lookAlong(float heading) { heading_ = heading; }
     /** @brief What is in the middle of the picture: where a shot goes. */
     [[nodiscard]] Vector3 aimPoint() const;
+    /** @brief A point far along the middle of the picture, whatever is between: for one who shoots out of a car. */
+    [[nodiscard]] Vector3 aimFar() const { const Studio::WorldTransform at = transform().world(); return at.position + rotate(at.rotation, {0.0f, 0.0f, -1.0f}) * 70.0f; }
     void shake(float much) { shake_ = std::max(shake_, much); }
 
 protected:

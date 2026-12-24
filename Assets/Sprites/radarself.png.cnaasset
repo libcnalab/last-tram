@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1,
+  "id": "f2219746-63a1-5f8e-bf48-d7a7825b21bc",
+  "type": "Texture2D",
+  "importer": "CNA.TextureImporter",
+  "settings": {
+    "wrapMode": "Clamp",
+    "filterMode": "Linear"
+  }
+}

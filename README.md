@@ -10,6 +10,28 @@ is not listed in [`docs/SOURCES.md`](docs/SOURCES.md).
 
 **This is work in progress.** What is there and what is not: [`docs/STATUS.md`](docs/STATUS.md).
 
+## How it looks
+
+Every picture here was drawn by Mesa's software renderer on a virtual screen, exactly as a graphics card would draw
+it, only slower. More of them are in [`docs/pictures`](docs/pictures).
+
+| | |
+|---|---|
+| ![The menu](docs/pictures/menu.jpg) | ![A crossing in the old town](docs/pictures/crossing.jpg) |
+| The menu | A crossing in the old town |
+| ![At the wheel](docs/pictures/at-the-wheel.jpg) | ![The plan of Port Merrow](docs/pictures/map-of-the-town.jpg) |
+| At the wheel: the radar, speed, petrol, health, money | The plan one unfolds with Tab: police in blue, the mob in red |
+| ![Market Street goes under the river](docs/pictures/tunnel.jpg) | ![The iron bridge](docs/pictures/iron-bridge.jpg) |
+| Market Street goes under the Merrow | The iron bridge, and a tug below it |
+| ![St. Bride's Hospital](docs/pictures/hospital.jpg) | ![Voss's garage](docs/pictures/garage.jpg) |
+| St. Bride's Hospital on the Island | Voss mends cars, and sells petrol |
+| ![A car goes up](docs/pictures/explosion.jpg) | ![The Blue Heron](docs/pictures/blue-heron.jpg) |
+| A car that is shot to pieces goes up | The Blue Heron, where five chapters begin |
+| ![Loon Corners](docs/pictures/village.jpg) | ![The flying club](docs/pictures/airfield.jpg) |
+| Loon Corners, on Shore Road | The Merrow Flying Club |
+| ![A free ride is set up](docs/pictures/free-ride.jpg) | ![The lake country](docs/pictures/map-of-the-country.jpg) |
+| A free ride: where, in what, and how full the streets are | The sheet of the lake country |
+
 ## Building and running
 
 It needs the game SDK of CNA Studio (`cmake --build build --target cna-game-sdk` there, which writes `build/sdk`):
@@ -28,8 +50,8 @@ The keys are those of the game it takes after, as far as they could be found out
 | Shift; Caps Lock | walk while it is held; walk until it is pressed again |
 | E or Numpad 0 | jump |
 | Q or Ctrl | down on one's heels, and up again |
-| Right mouse button or U | get in, board, use, talk |
-| Left mouse button or F | fire, strike; a gun that is drawn is aimed where the cross is |
+| Right mouse button or U | get in, board, use, buy; speak to somebody in the street; take a dead man's gun; held, it forces the door of a car that is shut |
+| Left mouse button or F | fire; a gun that is drawn is aimed where the cross is. In a streetcar and on the elevated too. With the fists or a bat: hold to wind up, let go to strike |
 | Mouse wheel, Page Up, Page Down; 1 2 3 4 | another weapon |
 | L or R | reload |
 | H; Backspace | put the weapon away or draw it; drop it |
@@ -41,9 +63,11 @@ The keys are those of the game it takes after, as far as they could be found out
 | Space | hand brake |
 | F5 | the limiter: under forty miles an hour, which the police let pass |
 | K | horn |
+| G; B and V; X | gears by hand, and back; up and down; the clutch |
 | C | another view of the car |
 | Q; E; both | look to the left; to the right; behind |
-| Right mouse button or U | get out |
+| Left mouse button or F | fire out of the car, where the picture looks |
+| Right mouse button or U | get out; beside a pump, fill the tank; before a garage, have the car mended |
 
 | Always | |
 |------|---|
@@ -52,7 +76,19 @@ The keys are those of the game it takes after, as far as they could be found out
 | F11 | the whole screen |
 
 Every one of them can be changed in the game, under Options and Controls; what the game comes with is in
-`Settings/Input.json`. Gears change by themselves; there is no clutch.
+`Settings/Input.json`. Gears change by themselves unless one takes them over.
+
+## The town's money
+
+Money comes from the chapters of the story and, in a free ride, from fast driving (a dollar for every second above
+sixty miles an hour, two above eighty), from fares (sit in a cab, stop beside whoever waves, take them where they
+say) and from the town's gangsters (forty dollars a man, a hundred a car). It goes
+to the doctor at St. Bride's Hospital, to Voss's garage, to Harlow the gunsmith, and into the tank: a car has fifty
+litres, a bar under the speedometer shows them, and pumps stand at the kerb in town and at two places on Shore Road.
+The map shows all of them. A fine is ten dollars; an arrest in a free ride is fifty and what one carried.
+
+The menu also plays the intro again, keeps three players' games apart (PLAYER: ONE, TWO, THREE), and, once the
+story is told, opens Free Ride Extreme: no police, and three things to do that are each paid with one of the fast cars.
 
 ## Cheats
 

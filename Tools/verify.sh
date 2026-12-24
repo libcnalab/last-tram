@@ -64,10 +64,34 @@ play seventh Scenes/Dev/M7whole.cnascene 4000 "$keys"
 # The race as it is played, but for the player, who gets into the car and then sits: the others must go round the lake.
 play carshot Scenes/Dev/CarShot.cnascene 600 ''
 play tramshot Scenes/Dev/TramShot.cnascene 600 ''
-play tutorial Scenes/Dev/Tutorialwhole.cnascene 4200 "$keys"
+play tutorial Scenes/Dev/Tutorialwhole.cnascene 7200 "$keys"
 play tale Scenes/Dev/Tale3whole.cnascene 1500 "$keys"
 play race Scenes/Mission4.cnascene 3600 "$(for f in $(seq 10 12 400); do echo "$f +Enter"; echo "$((f + 2)) -Enter"; echo "$((f + 4)) +U"; echo "$((f + 6)) -U"; done)"
 played fifth sixth seventh carshot tramshot tutorial tale race
+play deck Scenes/Dev/Deck.cnascene 240 '30 +W'
+play blast Scenes/Dev/Blast.cnascene 420 ''
+play arrest Scenes/Dev/Arrest.cnascene 420 ''
+play doctor Scenes/Dev/Doctor.cnascene 120 $'60 +U\n64 -U'
+play pump Scenes/Dev/Pump.cnascene 120 $'60 +U\n64 -U'
+play mob Scenes/Dev/Mob.cnascene 600 ''
+play patrols Scenes/Dev/Patrols.cnascene 300 ''
+played deck blast arrest doctor pump mob patrols
+play loot Scenes/Dev/Loot.cnascene 120 $'60 +U\n64 -U'
+play talk Scenes/Dev/Talk.cnascene 220 $'60 +U\n64 -U'
+play taxi Scenes/Dev/Taxi.cnascene 900 ''
+play driveby Scenes/Dev/DriveBy.cnascene 300 $'60 +F\n240 -F'
+played loot talk driveby taxi
+play taxiwhole Scenes/Dev/TaxiWhole.cnascene 1200 ''
+play tunneltown Scenes/Dev/TunnelTown.cnascene 3000 ''
+play bridgetown Scenes/Dev/BridgeTown.cnascene 2400 ''
+play tunnelplayer Scenes/Dev/TunnelPlayer.cnascene 1100 '40 +W'
+played taxiwhole tunneltown bridgetown tunnelplayer
+play lock Scenes/Dev/Lock.cnascene 420 '30 +U'
+play clock Scenes/Dev/Clock.cnascene 300 ''
+play intro Scenes/Intro.cnascene 420 ''
+play extreme Scenes/FreeRideExtreme.cnascene 300 ''
+play gears Scenes/Dev/Gears.cnascene 420 $'30 +G\n34 -G\n60 +W'
+played lock gears clock intro extreme
 
 # A free ride: one walks, the town fills with cars and people, and nobody is hurt by standing about.
 expect ride "sum('LastTram.Car' in e['components'] for e in world['entities']) >= 12"
@@ -139,4 +163,40 @@ saved tale "saved.get('told') is True"
 expect race "part('R1', 'Car')['driver'] == 'Script' and part('R1', 'Car')['health'] == 100"
 expect race "sum((a - b) ** 2 for a, b in zip(by['R1']['position'], by['Start']['position'])) ** 0.5 > 700"
 expect race "text('HudWanted').startswith('PLACE  4 / 4')"
+# The track of the elevated carries whoever walks along it: one does not fall through to the street.
+expect deck "by['Emil']['position'][1] > 6.0"
+# A car that is shot to pieces burns and goes up, and it is thrown by it; who stands twenty metres off is not hurt.
+expect blast "part('Target', 'Car')['health'] <= -100 and part('Emil', 'Person')['health'] == 100"
+# An arrest in a free ride: fifty dollars, what one carried, and one stands before the precinct.
+expect arrest "text('HudMoney') == '\$ 30' and text('HudWanted') == '' and part('Emil', 'Person')['arm'] == 'Fists' and by['Emil']['position'][0] > 250"
+# Money buys a doctor on foot and petrol at the wheel.
+expect doctor "part('Emil', 'Person')['health'] == 100 and text('HudMoney') != '\$ 100'"
+expect pump "part('Start', 'Car')['fuel'] > 49 and text('HudMoney') == '\$ 95'"
+# The town's gangsters: one is hit, both are after whoever did it, and they have drawn.
+expect mob "part('Mobster', 'Person')['faction'] == 'Rivals' and part('Mobster 2', 'Person')['faction'] == 'Rivals' and part('Mobster 2', 'Person')['arm'] in ('Pistol', 'Tommy')"
+# A dead man's gun is taken, with what was in it; somebody in the street answers when spoken to; and out of a car one shoots.
+expect loot "part('Emil', 'Person')['arm'] == 'Pistol' and part('Emil', 'Person')['spare'] >= 14 and part('Mobster', 'Person')['arm'] == 'None'"
+expect talk "text('Subtitle').startswith('Passer-by:')"
+# A cab in a free ride is hailed.
+expect taxi "text('HudGoal').startswith('A fare:') and part('Start', 'Car')['driver'] == 'Player'"
+expect driveby "part('Mark', 'Person')['health'] < 100 and part('Start', 'Car')['driver'] == 'Player'"
+# The fare was taken aboard, brought where they wanted to go, and paid.
+expect taxiwhole "text('HudMoney') != '\$ 0' and not text('HudGoal').startswith('A fare') and not text('HudGoal').startswith('Your fare')"
+# The town's own driving goes under the river and comes up on the island; and it goes up on to the iron bridge, which rises.
+saved tunneltown "saved.get('through') is True"
+expect tunneltown "by['Start']['position'][0] > $(python3 -c "import sys; sys.path.insert(0, '$root/Tools'); from kit import city; print(city.walls(city.TUNNEL[0])[1])") and abs(by['Start']['position'][1]) < 0.6 and part('Start', 'Car')['health'] > 80"
+saved bridgetown "saved.get('over') is True"
+expect bridgetown "by['Start']['position'][1] > 1.5 and part('Start', 'Car')['health'] > 80"
+# Whoever plays drives in at one end of the tunnel with the foot down and is out at the other, on the island, whole.
+expect tunnelplayer "by['Start']['position'][0] > $(python3 -c "import sys; sys.path.insert(0, '$root/Tools'); from kit import city; print(city.street_x(city.TUNNEL[0] + 2))") and by['Start']['position'][1] > -1.0 and part('Start', 'Car')['health'] > 50 and part('Emil', 'Person')['health'] == 100"
+# A car that is shut is forced open by holding the key, and then one sits in it; gears changed by hand stay in the first.
+expect lock "part('Start', 'Car')['driver'] == 'Player' and part('Start', 'Car')['locked'] is False"
+expect gears "text('HudGear') == '1.' and by['Start']['position'][0] > 128"
+# A watch that runs out ends what it was set for; the intro plays; and the other free ride says what there is to do.
+expect clock "by['FailedMenu']['active'] and text('FailedWhy') == 'Too late.'"
+expect intro "text('HudTitle') == 'Port Merrow, 1931'"
+expect extreme "text('HudGoal').startswith('Free Ride Extreme.') and 'Fares' in text('HudGoal')"
+# Two officers to a car of the police.
+expect patrols "sum(1 for e in world['entities'] if e['components'].get('LastTram.Car', {}).get('driver') == 'Police') >= 1"
+expect patrols "sum(1 for e in world['entities'] if e['components'].get('LastTram.Person', {}).get('faction') == 'Police') == 2 * sum(1 for e in world['entities'] if e['components'].get('LastTram.Car', {}).get('driver') == 'Police')"
 echo "Last Tram: a free ride, the tutorial, all seven chapters by themselves, what is told between them, the Blue Heron, the race and the country are right"

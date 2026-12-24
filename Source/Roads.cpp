@@ -6,6 +6,7 @@ namespace Roads
     bool isGreen(const Crossing& crossing, bool eastWest, double time)
     {
         // Thirteen seconds for each street, and two for those who are still in the crossing.
+        if (isOverTunnel(crossing)) { return true; }
         const double phase = std::fmod(time + static_cast<double>((crossing.i * 7 + crossing.j * 13) % 30), 30.0);
         return eastWest ? phase < 13.0 : phase >= 15.0 && phase < 28.0;
     }
@@ -34,6 +35,7 @@ namespace Roads
 
     int towards(const Crossing& at, int way, const Vector3& place)
     {
+        if (isOverTunnel(at) && leads(at, way)) { return way; }  // Above the tunnel or in it, there is only straight on.
         int best = (way + 2) % 4;
         float nearest = 1.0e9f;
         for (const int turn : {0, 1, 3, 2})
@@ -49,6 +51,7 @@ namespace Roads
 
     int choose(const Crossing& at, int way, Dice& dice)
     {
+        if (isOverTunnel(at) && leads(at, way)) { return way; }
         int options[3], count = 0;
         for (const int turn : {0, 0, 0, 1, 3})  // Straight on three times of five.
         {

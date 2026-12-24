@@ -63,6 +63,7 @@ void Traffic::describe(ComponentType<Traffic>& type)
     type.field("walkers", &Traffic::walkers).tooltip("How many walk about the player at most.");
     type.field("parked", &Traffic::parked).tooltip("Whether cars stand at the kerbs.");
     type.field("police", &Traffic::police).range(0.0f, 1.0f).tooltip("Of the cars and of those on foot, how many are of the police.");
+    type.field("gang", &Traffic::gang).range(0.0f, 1.0f).tooltip("Of the cars and of those on foot, how many are gangsters of the town.");
     type.field("reach", &Traffic::reach).tooltip("Metres round the player in which the town is alive.");
 }
 
@@ -73,7 +74,8 @@ void Traffic::drive(const Vector3& centre, const Vector3& look)
         const Car* car = entity != nullptr ? entity->get<Car>() : nullptr;
         if (car == nullptr) { return true; }
         // Taken by the player, it is no longer the town's.
-        if (car->driver != Driver::Traffic && car->driver != Driver::Police) { return true; }
+        // The mob's stay the town's whatever they do, until somebody else sits in them.
+        if (car->driver == Driver::Player || (car->bounty <= 0.0f && car->driver != Driver::Traffic && car->driver != Driver::Police)) { return true; }
         const float away = flatDistance(entity->transform().worldPosition(), centre);
         const bool behind = dot(normalize(flat(entity->transform().worldPosition() - centre)), look) < 0.2f;
         if (away > reach + 30.0f || ((car->isWreck() || car->stuckFor() > 20.0f || car->atWheel() == nullptr) && away > 70.0f && behind)) { world().destroy(*entity); return true; }
@@ -86,7 +88,8 @@ void Traffic::drive(const Vector3& centre, const Vector3& look)
     {
         const Roads::Crossing from{near.i + dice_.below(5) - 2, near.j + dice_.below(5) - 2};
         const int way = dice_.below(4);
-        if (!Roads::leads(from, way)) { continue; }
+        // On the level only: who is put on a bridge would be put inside it, and who is put over the tunnel falls into it.
+        if (!Roads::leads(from, way) || !Roads::isLevel(from, way)) { continue; }
         const float span = (way % 2 == 0 ? City::kStepX : City::kStepZ) - 28.0f, along = 14.0f + dice_.share() * span;
         const Vector3 place = from.at() + Roads::wayOf(way) * along + Roads::rightOf(way) * City::kLane;
         const float away = flatDistance(place, centre);
@@ -96,9 +99,12 @@ void Traffic::drive(const Vector3& centre, const Vector3& look)
         bool taken = false;
         world().each<Car>([&](const Car& other) { taken = taken || flatDistance(other.transform().worldPosition(), place) < 16.0f; });
         if (taken) { continue; }
-        const bool patrol = dice_.chance(police);
-        const char* name = "Patrol";
-        if (!patrol)
+        const bool patrol = dice_.chance(police), mob = !patrol && dice_.chance(gang);
+        // Of the police's cars one in three is the faster kind the 9th Precinct got in 1930.
+        const char* name = dice_.chance(0.35f) ? "Pursuit" : "Patrol";
+        constexpr const char* kMobCars[] = {"Regent", "Sovereign", "Baron", "Calder"};
+        if (mob) { name = kMobCars[dice_.below(4)]; }
+        else if (!patrol)
         {
             int all = 0;
             for (const auto& [model, share] : kMix) { all += share; }
@@ -113,15 +119,21 @@ void Traffic::drive(const Vector3& centre, const Vector3& look)
         made->transform().rotation = pointed(Roads::wayOf(way));
         car->driver = patrol ? Driver::Police : Driver::Traffic;
         car->cruise = patrol ? 9.0f : dice_.between(8.5f, 12.0f);
+        car->fuel = dice_.between(14.0f, Car::kTank);
+        car->bounty = mob ? 100.0f : 0.0f;
         car->route(from, way, along + 8.0f);
-        const char* figure = prefabOf(patrol ? (dice_.chance(0.5f) ? "Cop1" : "Cop2") : kDrivers[dice_.below(5)]);
-        if (Entity* driver = figure != nullptr ? world().instantiate(AssetRef{Uuid::parse(figure)}) : nullptr)
+        // Who sits in it: one at the wheel; in a car of the police always two; in one of the mob two or three.
+        constexpr const char* kMobsters[] = {"Gunman1", "Gunman2", "Gunman3"};
+        const int riders = patrol ? 2 : mob ? 2 + dice_.below(2) : 1;
+        for (int place = 0; place < riders; ++place)
         {
-            if (Person* person = driver->get<Person>())
-            {
-                if (patrol) { person->faction = Faction::Police; person->arm = Arm::Fists; person->accuracy = 0.5f; }
-                car->seat(*person, 0);
-            }
+            const char* figure = prefabOf(patrol ? (place == 0 ? "Cop1" : "Cop2") : mob ? kMobsters[(dice_.below(3) + place) % 3] : kDrivers[dice_.below(5)]);
+            Entity* rider = figure != nullptr ? world().instantiate(AssetRef{Uuid::parse(figure)}) : nullptr;
+            Person* person = rider != nullptr ? rider->get<Person>() : nullptr;
+            if (person == nullptr) { continue; }
+            if (patrol) { person->faction = Faction::Police; person->arm = Arm::Fists; person->accuracy = 0.5f; }
+            if (mob) { person->faction = Faction::Mob; person->arm = Arm::None; person->accuracy = 0.5f; person->bounty = true; person->mind = Mind::Stand; }
+            car->seat(*person, place);
         }
         driving_.push_back(made->handle());
         return;
@@ -139,7 +151,7 @@ void Traffic::park(const Vector3& centre)
             for (int way = 0; way < 2; ++way)
             {
                 const Roads::Crossing from{i, j};
-                if (!Roads::leads(from, way)) { continue; }
+                if (!Roads::leads(from, way) || !Roads::isLevel(from, way)) { continue; }
                 const float span = way == 0 ? City::kStepX : City::kStepZ;
                 for (int side = 0; side < 2; ++side)
                 {
@@ -168,6 +180,7 @@ void Traffic::park(const Vector3& centre)
                         if (made == nullptr) { continue; }
                         made->transform().position = place + Vector3{0.0f, 0.06f, 0.0f};
                         made->transform().rotation = pointed(Roads::wayOf(heading));
+                        if (Car* parked_ = made->get<Car>()) { parked_->fuel = 10.0f + static_cast<float>((lot >> 4) % 40); parked_->locked = true; }
                         standing_[spot] = made->handle();
                         return;  // One in a moment: a model that is read for the first time takes its time.
                     }
@@ -199,12 +212,14 @@ void Traffic::walk(const Vector3& centre, const Vector3& look)
         const float away = flatDistance(place, centre);
         const bool fresh = age_ < 3.0f;
         if (away < (fresh ? 7.0f : 30.0f) || away > reach * 0.7f || (!fresh && away < 85.0f && dot(normalize(flat(place - centre)), look) > 0.3f)) { continue; }
-        const bool cop = dice_.chance(police);
-        const char* figure = prefabOf(cop ? (dice_.chance(0.5f) ? "Cop1" : "Cop2") : kPassers[dice_.below(14)]);
+        const bool cop = dice_.chance(police), mobster = !cop && dice_.chance(gang);
+        constexpr const char* kMobsters[] = {"Gunman1", "Gunman2", "Gunman3"};
+        const char* figure = prefabOf(cop ? (dice_.chance(0.5f) ? "Cop1" : "Cop2") : mobster ? kMobsters[dice_.below(3)] : kPassers[dice_.below(14)]);
         Entity* made = figure != nullptr ? world().instantiate(AssetRef{Uuid::parse(figure)}) : nullptr;
         Person* person = made != nullptr ? made->get<Person>() : nullptr;
         if (person == nullptr) { return; }
         if (cop) { person->faction = Faction::Police; person->arm = Arm::Fists; person->accuracy = 0.5f; person->walk = "WalkStern"; }
+        if (mobster) { person->faction = Faction::Mob; person->arm = Arm::None; person->accuracy = 0.5f; person->bounty = true; person->walk = "WalkStern"; }
         const int direction = dice_.chance(0.5f) ? 1 : -1;
         person->stroll(c, r, side, direction > 0 ? along : length(to - from) - along, direction);
         walking_.push_back(made->handle());
@@ -258,8 +273,10 @@ void Traffic::roam(const Vector3& centre)
         bool taken = false;
         world().each<Car>([&](const Car& other) { taken = taken || flatDistance(other.transform().worldPosition(), road_[at]) < 40.0f; });
         if (taken) { continue; }
+        // One in five out there is the highway patrol of the county, in a car that is larger and faster than the town's.
+        const bool trooper = dice_.chance(std::min(police * 2.0f, 0.5f));
         const char* names[] = {"Tolland", "Tolland", "Delmar", "Marlow", "Hauler", "Calder", "Harrow"};
-        const Stock::CarModel* model = modelOf(names[dice_.below(7)]);
+        const Stock::CarModel* model = modelOf(trooper ? "Trooper" : names[dice_.below(7)]);
         Entity* made = model != nullptr ? world().instantiate(colourOf(*model, dice_.next())) : nullptr;
         Car* car = made != nullptr ? made->get<Car>() : nullptr;
         if (car == nullptr) { return; }
@@ -271,9 +288,14 @@ void Traffic::roam(const Vector3& centre)
         made->transform().position = trail[here] + Vector3{-way.z, 0.0f, way.x} * 1.7f + Vector3{0.0f, 0.35f, 0.0f};
         made->transform().rotation = pointed(way);
         car->cruise = dice_.between(11.0f, 16.0f);
-        if (Entity* driver = world().instantiate(AssetRef{Uuid::parse(prefabOf(kDrivers[dice_.below(5)]))}))
+        if (trooper) { car->driver = Driver::Police; }
+        for (int place = 0; place < (trooper ? 2 : 1); ++place)
         {
-            if (Person* person = driver->get<Person>()) { car->seat(*person, 0); }
+            Entity* rider = world().instantiate(AssetRef{Uuid::parse(prefabOf(trooper ? (place == 0 ? "Cop2" : "Cop1") : kDrivers[dice_.below(5)]))});
+            Person* person = rider != nullptr ? rider->get<Person>() : nullptr;
+            if (person == nullptr) { continue; }
+            if (trooper) { person->faction = Faction::Police; person->arm = Arm::Fists; person->accuracy = 0.55f; }
+            car->seat(*person, place);
         }
         car->follow(std::move(trail), true, 1.7f);
         roaming_.push_back(made->handle());

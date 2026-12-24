@@ -35,6 +35,7 @@ public:
     int walkers = 14;
     bool parked = true;
     float police = 0.1f;   ///< Of the cars and of those on foot, how many are of the police.
+    float gang = 0.0f;     ///< And how many are of the town's gangsters, who leave one alone until they are shot at.
     float reach = 170.0f;  ///< Metres round the player.
 
 protected:

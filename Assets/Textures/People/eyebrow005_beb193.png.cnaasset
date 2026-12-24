@@ -6,6 +6,16 @@
   "settings": {
     "wrapMode": "Clamp",
     "filterMode": "Linear",
-    "generateMipmaps": true
+    "generateMipmaps": true,
+    "pixelSize": [
+      512,
+      512
+    ],
+    "sourceFormat": "PNG",
+    "sourceAlpha": true
+  },
+  "sourceStamp": {
+    "size": 65868,
+    "modifiedTime": -4639618228
   }
 }

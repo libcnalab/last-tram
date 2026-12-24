@@ -23,13 +23,16 @@ namespace Roads
     /** @brief To the right of somebody who goes that way. One keeps right in Port Merrow. */
     [[nodiscard]] inline Vector3 rightOf(int way) { const Vector3 d = wayOf(way); return {-d.z, 0.0f, d.x}; }
     [[nodiscard]] inline Crossing next(const Crossing& from, int way) { return {from.i + kWays[way][0], from.j + kWays[way][1]}; }
-    /** @brief Whether a street leads out of a crossing that way: there is a crossing there, and no river between without a bridge. */
-    [[nodiscard]] inline bool leads(const Crossing& from, int way)
-    {
-        const Crossing to = next(from, way);
-        if (!exists(from) || !exists(to)) { return false; }
-        return !(from.j == to.j && std::min(from.i, to.i) == City::kRiver && !City::kBridge[from.j]);
-    }
+    /** @brief What leads east from a crossing: - a street, B a bridge, T the way under the river, a blank nothing. */
+    [[nodiscard]] inline char eastOf(const Crossing& c) { return c.i >= 0 && c.i < City::kColumns && c.j >= 0 && c.j <= City::kRows ? City::kEast[c.j][c.i] : ' '; }
+    /** @brief What the way out of a crossing is made of: as `eastOf` says for streets that run east and west; the others are all streets. */
+    [[nodiscard]] inline char kindOf(const Crossing& from, int way) { return way % 2 == 0 ? eastOf({std::min(from.i, from.i + kWays[way][0]), from.j}) : '-'; }
+    /** @brief Whether a street leads out of a crossing that way: there is a crossing there, and no water between without a bridge or a tunnel. */
+    [[nodiscard]] inline bool leads(const Crossing& from, int way) { return exists(from) && exists(next(from, way)) && kindOf(from, way) != ' '; }
+    /** @brief Whether that way is a street on the level: not a bridge, which rises, nor the way under the river. */
+    [[nodiscard]] inline bool isLevel(const Crossing& from, int way) { return kindOf(from, way) == '-'; }
+    /** @brief Whether the tunnel passes under a crossing: who is in the street above and who is below never meet there. */
+    [[nodiscard]] inline bool isOverTunnel(const Crossing& c) { return eastOf(c) == 'T' && eastOf({c.i - 1, c.j}) == 'T'; }
 
     /** @brief Whether those who go along the street that runs east and west, or the other, may cross now. */
     [[nodiscard]] bool isGreen(const Crossing& crossing, bool eastWest, double time);

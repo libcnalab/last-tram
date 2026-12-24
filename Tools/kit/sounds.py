@@ -29,18 +29,51 @@ def save(name, x, volume=0.8, folder='Sounds'):
         file.setnchannels(1); file.setsampwidth(2); file.setframerate(RATE); file.writeframes((x * 32767).astype('<i2').tobytes())
     path = ASSETS / folder / (name + '.wav'); write_if_new(path, out.getvalue()); sidecar(path, 'SoundEffect', 'CNA.SoundEffectImporter')
 
-def engine(name, hertz, rough, seconds=1.2):
-    """Four cylinders that fire one after another, a little unevenly, with the rattle of the valves over them. What is
-    heard of an engine is not its lowest note, which a small loudspeaker cannot give, but the notes above it."""
-    x = t(seconds); firing = round(hertz * 2 * seconds) / seconds; phase = (x * firing) % 1.0; beat = (np.floor(x * firing) % 4)
-    tone = sum(np.sin(2 * np.pi * k * firing * x + k * 0.7) / k ** 0.85 for k in range(1, 15)) * (1 + 0.2 * np.sin(beat * 2.1))
-    pulse = np.exp(-phase * 6) * np.sin(2 * np.pi * phase * 3.1)
-    body = band(tone * 0.5 + pulse * 0.9 + rough * 0.35 * noise(seconds, 3) * (0.4 + np.exp(-phase * 5)), 70, 1800)
-    save(name, loop(body + band(noise(seconds, 4), 2500, 6000) * 0.04 * rough, 0.08), 0.8)
+def engine(name, cylinders, firing, rough, seconds=2.4, deep=1.0):
+    """An engine as one hears it beside the bonnet, at about fourteen hundred turns a minute: two loops, the one of an
+    engine that only turns, the other of one that is given petrol. The game plays both, lower and higher with the
+    turns, and goes over from one to the other with the foot.
+
+    What one hears is the exhaust: every cylinder that fires knocks once on the pipe, which rings for a moment at its
+    own note and at several above it, and spits; no two knocks are alike. Over that the valves tick and the air is
+    drawn in. Most of it lies between two hundred and a thousand Hertz, where a small loudspeaker still speaks: what
+    is below a hundred it does not give at all, and the game plays this an octave lower when the engine idles.
+
+    @param firing Knocks a second. @param rough How unevenly it runs: an old four more than a new eight.
+    @param deep Below one for a pipe that sounds lower: a lorry."""
+    rng = np.random.default_rng(len(name) * 7 + cylinders); n = int(seconds * RATE); count = round(firing * seconds); period = n / count
+    def strokes(ring, damp, partials, jitter, spit):
+        """The knocks themselves, and what each spits: both go round with the loop."""
+        out, env = np.zeros(n + int(0.25 * RATE)), np.zeros(n + int(0.25 * RATE)); m = int(0.22 * RATE); x = np.arange(m) / RATE
+        for k in range(count):
+            # Each cylinder has its own temper, the same at every turn; and each knock a little luck of its own.
+            temper = 1.0 + rough * 0.22 * np.sin(1.7 * (k % cylinders) + 0.6) + rng.normal(0, 0.07 * rough)
+            at = int(k * period + rng.normal(0, jitter * period)) % n; note = ring * (1.0 + 0.04 * np.sin(2.3 * (k % cylinders)))
+            knock = sum(weight * np.sin(2 * np.pi * note * times * x + 0.4 * i) * np.exp(-x * damp * (1.0 + 0.45 * i)) for i, (times, weight) in enumerate(partials))
+            out[at:at + m] += temper * knock; env[at:at + m] += temper * np.exp(-x * 55.0)
+        out[:len(out) - n] += out[n:]; env[:len(env) - n] += env[n:]      # What rang on past the end rings on at the beginning: it is a loop.
+        return out[:n] + spit * band(rng.standard_normal(n), 350, 2600) * env[:n]
+    x = np.arange(n) / RATE; phase = (x * firing) % 1.0
+    ring = (112.0 + 6.0 * cylinders) * deep
+    breath = band(rng.standard_normal(n), 300, 2400) * (0.35 + 0.65 * np.exp(-phase * 5.0))                    # The air drawn in, with every stroke.
+    ticks = band(rng.standard_normal(n), 2600, 6500) * (np.exp(-((phase - 0.5) ** 2) * 900) + 0.4 * np.exp(-phase * 40))   # Valves and tappets.
+    idle = strokes(ring, 30.0, ((1.0, 1.0), (2.02, 0.7), (3.1, 0.5), (4.3, 0.32), (5.7, 0.2)), 0.02 * rough, 0.5) + 0.12 * rough * breath + 0.06 * rough * ticks
+    load = strokes(ring * 1.06, 20.0, ((1.0, 1.0), (2.02, 0.9), (3.1, 0.75), (4.3, 0.55), (5.7, 0.4), (7.2, 0.25)), 0.012 * rough, 1.1) + 0.3 * breath + 0.06 * ticks
+    def finish(wave, drive):
+        wave = band(wave, 90, 5000); wave -= wave.mean(); wave /= np.sqrt((wave ** 2).mean()) + 1e-9      # No lean to one side, and of one loudness whatever went in.
+        wave = np.tanh(wave * drive); return loop(wave - wave.mean(), 0.12)                               # Held, not clipped; and its end goes over into its beginning.
+    save(name, finish(idle, 0.45), 0.7); save(name + '_load', finish(load, 0.6), 0.85)
 
 def make():
     # A car's engine, when it stands; the game plays it higher the faster it turns.
-    engine('engine', 34, 1.0); engine('engine_truck', 27, 1.6); engine('engine_fast', 44, 0.7)
+    engine('engine', 4, 46.0, 1.0); engine('engine_six', 6, 70.0, 0.6); engine('engine_truck', 4, 38.0, 1.5, deep=0.82); engine('engine_fast', 8, 92.0, 0.45)
+    # The starter that turns it over, and catches.
+    x = t(0.9); whirr = signal.sawtooth(2 * np.pi * np.cumsum(120 + 60 * np.minimum(x / 0.6, 1)) / RATE) * (0.6 + 0.4 * np.sin(2 * np.pi * 11 * x)); save('starter', fade(band(whirr, 200, 2400) * np.minimum(1.0, (0.9 - x) * 6), 0.01, 0.1), 0.35)
+    # A car that goes up: the thump one feels, the roar that follows it, and what comes down afterwards.
+    x = t(2.6); thump = np.sin(2 * np.pi * np.cumsum(30 + 60 * np.exp(-x * 9)) / RATE) * np.exp(-x * 4.5); roar = band(noise(2.6, 60), 40, 1400) * np.exp(-x * 2.6) + band(noise(2.6, 61), 1400, 7000) * np.exp(-x * 9) * 0.7
+    rng = np.random.default_rng(62); bits = np.zeros(len(x))
+    for _ in range(26): i = rng.integers(int(0.25 * RATE), len(x) - 900); m = 800; bits[i:i + m] += np.exp(-np.arange(m) / 90.0) * rng.uniform(0.1, 0.5) * np.sin(np.arange(m) * rng.uniform(0.3, 1.2))
+    save('boom', fade(np.tanh((thump * 1.6 + roar * 1.3 + bits * 0.5) * 2.2), 0.0005, 0.5), 0.98)
     x = t(0.9); horn = (signal.sawtooth(2 * np.pi * 349 * x) + signal.sawtooth(2 * np.pi * 440 * x) * 0.8); save('horn', fade(band(horn, 200, 2600), 0.02, 0.08), 0.6)
     x = t(1.1); f = np.where(x < 0.45, 260 + 500 * x, 480 - 300 * (x - 0.45)); save('klaxon', fade(band(signal.sawtooth(2 * np.pi * np.cumsum(f) / RATE) * (1 + 0.5 * signal.square(2 * np.pi * 60 * x)), 250, 3000), 0.02, 0.1), 0.6)
     x = t(1.4); save('skid', loop(band(noise(1.4, 5), 900, 2600) * (0.7 + 0.3 * np.sin(2 * np.pi * 9 * x)) + 0.25 * np.sin(2 * np.pi * (1300 + 80 * np.sin(2 * np.pi * 5 * x)) * x)), 0.5)
@@ -69,6 +102,8 @@ def make():
     for k in np.arange(0.1, 2.3, 0.6):
         for d in (0, 0.09): i = int((k + d) * RATE); n = int(0.08 * RATE); clack[i:i + n] += np.exp(-np.arange(n) / RATE * 60) * np.sin(2 * np.pi * 240 * np.arange(n) / RATE)
     save('train', loop(band(noise(2.4, 37), 30, 400) * 0.9 + clack * 1.2 + band(noise(2.4, 38), 1500, 5000) * 0.06, 0.2), 0.7)
+    # A tug: the slow beat of one big cylinder, and the steam it lets go with each.
+    x = t(2.4); beat = (x * 2.5) % 1.0; save('tug', loop(band(noise(2.4, 70), 50, 500) * np.exp(-beat * 5) * 1.2 + np.sin(2 * np.pi * 62 * x) * np.exp(-beat * 9) + band(noise(2.4, 71), 1500, 5000) * np.exp(-((beat - 0.1) ** 2) * 160) * 0.25, 0.2), 0.6)
     # What is always there: a town, and the rain on it.
     x = t(6.0); town = band(noise(6.0, 40), 60, 500) * 0.8 + band(noise(6.0, 41), 500, 2000) * 0.15 * (0.6 + 0.4 * np.sin(2 * np.pi * 0.21 * x)) + 0.08 * np.sin(2 * np.pi * 110 * x) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.13 * x))
     save('town', loop(town, 0.5), 0.35)

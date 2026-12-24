@@ -4,11 +4,11 @@ from .project import ROOT, asset, write_if_new
 
 def header(town, info):
     out = ['// Written by Tools/make.py from Tools/kit/city.py: the measures of Port Merrow. Do not change it here.', '#pragma once', '', 'namespace City', '{',
-           f'    inline constexpr int kColumns = {city.COLUMNS}, kRows = {city.ROWS}, kRiver = {city.RIVER};',
-           '    /** @brief Which of the streets that run east and west cross the river, counted from the north. */',
-           '    inline constexpr bool kBridge[] = {' + ', '.join('true' if j in city.BRIDGES else 'false' for j in range(city.ROWS + 1)) + '};',
+           f'    inline constexpr int kColumns = {city.COLUMNS}, kRows = {city.ROWS};',
+           '    /** @brief What leads east from each crossing, street by street from the north: - a street, B a bridge, T the way under the river, a blank open water. */',
+           '    inline constexpr const char* kEast[] = {' + ', '.join('"' + ''.join(city.link(i, j) for i in range(city.COLUMNS)) + '"' for j in range(city.ROWS + 1)) + '};',
            f'    inline constexpr float kStepX = {city.STEP_X:.3f}f, kStepZ = {city.STEP_Z:.3f}f, kRoad = {city.ROAD:.2f}f, kWalk = {city.WALK:.2f}f, kKerb = {city.KERB:.2f}f, kLane = {city.LANE:.2f}f, kElDeck = {city.City.EL_DECK + 0.95:.2f}f;',
-           '    /** @brief What stands in each block, row by row from the north: H homes, R tenements, S shops, D downtown, P park, C church, T theatre, L police, Y depot, B the Blue Heron, W warehouses. */',
+           '    /** @brief What stands in each block, row by row from the north: H homes, R tenements, S shops, D downtown, P park, C church, T theatre, L police, Y depot, B the Blue Heron, W warehouses, O the hospital, G the garage, V water. */',
            '    inline constexpr const char* kLayout[] = {' + ', '.join(f'"{row}"' for row in city.LAYOUT) + '};',
            '    struct Place { const char* name; float x, z; };', '    inline constexpr Place kPlaces[] = {']
     out += [f'        {{"{name}", {x:.2f}f, {z:.2f}f}},' for name, (x, z) in sorted(town.marks.items())] + ['    };']
@@ -19,12 +19,16 @@ def header(town, info):
     out += ['    /** @brief Where the streetcar stops. */', '    inline constexpr float kTramStops[][2] = {' + ', '.join(f'{{{x:.2f}f, {z:.2f}f}}' for x, z in stops) + '};']
     stations = [(city.street_x(3) - city.STEP_X / 2 + 2, city.street_z(2)), (city.street_x(2) - city.STEP_X / 2 + 2, city.street_z(4))]
     out += ['    /** @brief The middle of each station of the elevated. */', '    inline constexpr float kElStops[][2] = {' + ', '.join(f'{{{x:.2f}f, {z:.2f}f}}' for x, z in stations) + '};']
+    from . import boats
+    for name, loop in boats.rounds().items():
+        out += [f'    /** @brief The round of a boat: {name}. */', f'    inline constexpr float kBoat{name}[][2] = {{' + ', '.join(f'{{{x:.1f}f, {z:.1f}f}}' for x, z in loop) + '};']
+    out += ['    inline constexpr float kWater = -0.55f;  ///< How high the river and the lake stand.']
     from . import maps
     out += ['    /** @brief What the map of the game shows, in metres of the town; and how large it lies on the window. */',
             f'    inline constexpr float kMapWest = {maps.WEST:.1f}f, kMapNorth = {maps.NORTH:.1f}f, kMapEast = {maps.EAST:.1f}f, kMapSouth = {maps.SOUTH:.1f}f, kMapWide = {maps.WIDE:.1f}f, kMapHigh = {maps.HIGH:.1f}f;',
             '    /** @brief The same of the sheet of the country north of the town; and where the town ends. */',
             f'    inline constexpr float kRegionWest = {maps.RWEST:.1f}f, kRegionNorth = {maps.RNORTH:.1f}f, kRegionEast = {maps.REAST:.1f}f, kRegionSouth = {maps.RSOUTH:.1f}f, kRegionWide = {maps.RWIDE:.1f}f, kRegionHigh = {maps.RHIGH:.1f}f, kNorth = {city.NORTH:.1f}f;']
-    out += ['}', '', 'namespace Stock', '{', '    /** @brief A model of car: the prefabs it comes as, by colour, and how it goes. */',
+    out += ['}', '', 'namespace Stock', '{', '    /** @brief The material of a car that has burnt out. */', f'    inline constexpr const char* kBurnt = "{asset("Materials/Burnt.cnamaterial")}";', '    /** @brief A model of car: the prefabs it comes as, by colour, and how it goes. */',
             '    struct CarModel { const char* name; const char* prefabs[6]; float topSpeed, length; const char* says; };', '    inline constexpr CarModel kCars[] = {']
     says = {'Marlow': 'Marlow Six, 1929. Four doors, forty horses, and nothing to be ashamed of.', 'Lark': 'Lark Coupe, 1930. Light on its feet, and the rumble seat is a promise.',
             'Comet': 'Comet Speedster, 1931. Built for Shore Road on a Sunday.', 'Regent': 'Regent Eight, 1931. A drawing room that does seventy.',
@@ -35,6 +39,8 @@ def header(town, info):
             'Ardent': 'Ardent Streamline, 1931. Three were built. It does a hundred and fifteen, and it looks it standing still.', 'Vandal': 'The Vandal. A Wren with an engine out of something much larger, by a mechanic who should have known better.',
             'Brannock': 'Brannock Special. It won on Shore Road in 1930 and has not been allowed back. A hundred and forty miles an hour.',
             'Cab': 'A cab of the Merrow Cab Company. It knows every street and will not be hurried.', 'Patrol': 'Patrol car of the 9th Precinct. Faster than it looks.',
+            'Trooper': 'Highway patrol car of the county. Twelve cylinders, for Shore Road and whoever races on it.',
+            'Pursuit': 'Pursuit car of the 9th Precinct, 1931. Eight cylinders, bought after too many Regents got away.',
             'Hauler': 'Hauler one-and-a-half ton lorry. It carries anything, slowly.', 'Parcel': 'Parcel delivery van. Bread in the morning, something else at night.'}
     for name, one in info.items():
         ids = ', '.join(f'"{asset(f"Prefabs/Cars/{name}{tint}.cnaprefab")}"' for tint in one['colours'])
@@ -42,6 +48,12 @@ def header(town, info):
     out += ['    };', '    struct Figure { const char* name; const char* prefab; };', '    inline constexpr Figure kPeople[] = {']
     from .prefabs import PEOPLE
     out += [f'        {{"{name}", "{asset(f"Prefabs/People/{name}.cnaprefab")}"}},' for name in PEOPLE] + ['    };', '}', '']
+    from . import voices
+    quoted = lambda words: '"' + words.replace('\\', '\\\\').replace('"', '\\"') + '"'
+    out += ['namespace Talk', '{', '    /** @brief What people in the street say when one speaks to them, and what one says first. Each is a sound of the scene too: "Chat T3". */']
+    for name, lines in (('kHello', voices.HELLO), ('kTown', voices.TOWN), ('kLaw', voices.LAW), ('kMob', voices.MOB)):
+        out += [f'    inline constexpr const char* {name}[] = {{' + ', '.join(quoted(words) for words in lines) + '};']
+    out += ['}', '']
     write_if_new(ROOT / 'Source' / 'City.hpp', '\n'.join(out))
 
 def country(land):

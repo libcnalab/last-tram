@@ -11,25 +11,43 @@ from .shapes import Material, Shape
 ROAD, WALK, KERB = 12.0, 4.0, 0.15           # The road between kerbs, the pavement on each side, and how high it is.
 BLOCK_W, BLOCK_D = 28 * BAY, 20 * BAY        # Of the houses, from street to street.
 STEP_X, STEP_Z = BLOCK_W + 2 * WALK + ROAD, BLOCK_D + 2 * WALK + ROAD
-# The old town west of the river, the river itself (V), and what was built beyond it: homes on the rise to the north,
-# works and their tenements to the south.
-LAYOUT = ['HHPCHHR' 'V' 'HHPHHR',
-          'HSPPSRR' 'V' 'RSSRHH',
-          'RSDDSSR' 'V' 'SDSRRH',
-          'STDLDSY' 'V' 'SRWWRS',
-          'RBSSSRW' 'V' 'RWWWWR',
-          'WWWWWWW' 'V' 'WWWWWW']
-RIVER = LAYOUT[0].index('V')                 # The column of blocks that is water.
-BRIDGES = {0, 2, 4}                          # The streets, counted from the north, that cross it.
-EXITS = (1, 5, 9, 12)                        # The streets, counted from the west, that go on northwards out of the town.
+# The old town west of the Merrow; the river (V); the island between its two arms, with the tall houses of downtown, the
+# hospital (O) and the garage (G); the East Channel (V); and what was built beyond it: homes to the north, works and
+# their tenements to the south. The seven columns in the west are where the story is told: they stay as they are.
+LAYOUT = ['HHPCHHR' 'V' 'DOD' 'V' 'HHPHHRH',
+          'HSPPSRR' 'V' 'DDD' 'V' 'RSSRHHP',
+          'RSDDSSR' 'V' 'SDS' 'V' 'SDSRRHH',
+          'STDLDSY' 'V' 'DDD' 'V' 'SRWWRSR',
+          'RBSSSRW' 'V' 'SGS' 'V' 'RWWWWRR',
+          'WWWWWWW' 'V' 'WWW' 'V' 'WWWWWWW']
+RIVERS = [i for i, kind in enumerate(LAYOUT[0]) if kind == 'V']      # The columns of blocks that are water: the Merrow, and the East Channel.
+RIVER = RIVERS[0]
+BRIDGES = {RIVERS[0]: {0, 2, 4}, RIVERS[1]: {1, 3, 5}}                # The streets, counted from the north, that cross each of them,
+TUNNEL = (RIVERS[0], 3)                                               # and the one that goes under the Merrow: Market Street.
+EXITS = (1, 5, 13, 16)                       # The streets, counted from the west, that go on northwards out of the town.
+PUMPS = {(5, 1): -1, (14, 2): 1}             # Blocks with petrol pumps at the kerb, on their north side or their south.
 COLUMNS, ROWS = len(LAYOUT[0]), len(LAYOUT)
 def street_x(i): return i * STEP_X           # The middle of the street west of column i.
 def street_z(j): return j * STEP_Z           # And of the one north of row j.
 SIZE_X, SIZE_Z = COLUMNS * STEP_X, ROWS * STEP_Z
 LANE = 1.95                                  # From the middle of a street to that of a lane. One keeps right.
-MAIN_X, MAIN_Z = {2, 5, 9, 12}, {2, 3, 5}     # Streets of asphalt; the others have setts.
-RIVER_W, RIVER_E = street_x(RIVER) + ROAD / 2 + WALK, street_x(RIVER + 1) - ROAD / 2 - WALK      # The walls of the river.
+MAIN_X, MAIN_Z = {2, 5, 9, 13, 16}, {2, 3, 5}     # Streets of asphalt; the others have setts.
+def walls(r): return street_x(r) + ROAD / 2 + WALK, street_x(r + 1) - ROAD / 2 - WALK      # The walls of a river, west and east.
+RIVER_W, RIVER_E = walls(RIVER)
 NORTH = -ROAD / 2 - WALK - 2                 # Where the town ends and the country begins.
+def link(i, j):
+    """What leads east from the crossing of street i with street j: - a street, B a bridge, T the way under the river, nothing over open water."""
+    if i in RIVERS: return 'B' if j in BRIDGES[i] else 'T' if (i, j) == TUNNEL else ' '
+    return 'T' if j == TUNNEL[1] and i in (TUNNEL[0] - 1, TUNNEL[0] + 1) else '-'
+def above(i, j): return j == TUNNEL[1] and i in (TUNNEL[0], TUNNEL[0] + 1)      # A crossing that the tunnel passes under: nobody turns there into it or out of it.
+def lands(west, east):
+    """The stretches of land between the waters, from west to east."""
+    out, at = [], west
+    for r in RIVERS: w, e = walls(r); out.append((at, w)); at = e
+    return out + [(at, east)]
+def wet(x, margin=0.0): return any(w - margin < x < e + margin for w, e in map(walls, RIVERS))
+RISE = 2.8                                   # How high a bridge stands over the street at its middle: a boat goes under it.
+def hump(t): return RISE * 0.5 * (1 - math.cos(2 * math.pi * t))      # From bank to bank: level at both ends and at the top.
 
 def ground(name, **more): return Material(name, 'Ground/' + name, **more)
 _wall = {}
@@ -41,6 +59,7 @@ M = {n: ground(n) for n in ('asphalt', 'setts', 'tracks', 'paving', 'slabs', 'ya
 RAIL = Material('rail', colour=(0.32, 0.31, 0.3), rough=0.35, metal=0.9)
 BLACK = Material('blackened', colour=(0.035, 0.036, 0.04), rough=0.6, metal=0.4)
 GILT = Material('gilt', colour=(0.55, 0.38, 0.14), rough=0.35, metal=0.9)
+SEA = Material('sea', colour=(0.035, 0.06, 0.07), rough=0.09)
 LAMPGLASS = Material('lampglass', colour=(0.9, 0.86, 0.74), rough=0.3, glow=(1.0, 0.78, 0.46))
 
 class House:
@@ -179,9 +198,17 @@ SIDES = {'red': 'brick', 'brown': 'brick2', 'dark': 'brick', 'yellow': 'brick2',
 class City:
     def __init__(self):
         self.models, self.colliders, self.props, self.lamps, self.marks, self.signals = [], [], [], [], {}, []
+        self.tunnel_lamps = []   # Lamps that burn by day too: where each hangs.
+        self.services = []  # Where money buys something: what, where, and how near one has to be.
+        self.slabs = []     # What stops things and is no box: triangles, three corners each, solid from the side they go round anticlockwise.
         self.sign = 0
     def origin(self, i, j): return i * STEP_X + ROAD / 2 + WALK, j * STEP_Z + ROAD / 2 + WALK
     def solid(self, low, high): self.colliders.append(([round((a + b) / 2, 3) for a, b in zip(low, high)], [round(b - a, 3) for a, b in zip(low, high)]))
+    def slab(self, a, b, c, d, both=False):
+        """Four corners of something flat that stops things: a deck one stands on, a railing one cannot walk through."""
+        a, b, c, d = (tuple(round(float(v), 3) for v in p) for p in (a, b, c, d)); self.slabs += [(a, b, c), (a, c, d)]
+        if both: self.slabs += [(a, c, b), (a, d, c)]
+    def service(self, kind, x, z, reach=5.0): self.services.append((kind, round(x, 2), round(z, 2), reach))
     def prop(self, kind, x, z, turn=0, y=KERB): self.props.append((kind, round(x, 3), round(y, 3), round(z, 3), round(turn, 1)))
     def finish(self, shape, name): shape.save('City/' + name); self.models.append(name)
 
@@ -266,8 +293,49 @@ class City:
         elif kind == 'L': self.precinct(s, x, z, X, Z, rng, i, j)
         elif kind == 'Y': self.depot(s, x, z, X, Z, rng)
         elif kind == 'B': self.heron(s, x, z, X, Z, rng, i, j)
+        elif kind == 'O': self.hospital(s, x, z, X, Z, rng)
+        elif kind == 'G': self.garage(s, x, z, X, Z, rng)
         elif kind == 'V': return      # Water: `river` makes all of it at once.
+        if (i, j) in PUMPS: sgn = PUMPS[(i, j)]; self.pumps(s, (x + X) / 2, (Z + WALK) if sgn > 0 else (z - WALK), sgn)
         self.finish(s, f'Block{i:02d}{j:02d}')
+    def pumps(self, s, cx, edge, sgn):
+        """Two pumps at the kerb, as they stood before filling stations had yards of their own: one fills up from the street.
+        @param edge Where the kerb is. @param sgn Which way the street lies: 1 to the south, -1 to the north."""
+        red = Material('pump', colour=(0.5, 0.06, 0.04), rough=0.4, metal=0.3); glass = Material('pumpglass', colour=(0.9, 0.85, 0.7), rough=0.2, glow=(1.0, 0.85, 0.5)); z = edge - sgn * 0.9
+        for px in (cx - 1.6, cx + 1.6):
+            s.box(red, (px - 0.28, KERB, z - 0.22), (px + 0.28, KERB + 1.45, z + 0.22), 1.0, 'b'); s.lathe(glass, [(KERB + 1.45, 0.18), (KERB + 1.8, 0.26), (KERB + 2.1, 0.18), (KERB + 2.2, 0.0)], 10, (px, 0, z))
+            s.box(BLACK, (px - 0.06, KERB + 0.5, z + sgn * 0.22), (px + 0.06, KERB + 1.2, z + sgn * 0.3), 1.0); self.solid((px - 0.3, KERB, z - 0.25), (px + 0.3, KERB + 2.0, z + 0.25))
+        s.rod(BLACK, (cx, KERB, z), (cx, KERB + 3.7, z), 0.05, 6)
+        for face in (1, -1): board(s, 'gas', (cx, z + face * 0.03), KERB + 3.15, (0, face), 1.5, 0.03)
+        self.service('fuel', cx, edge + sgn * 2.6, 7.5); self.marks.setdefault('pumps' if cx < RIVER_W else 'pumpsEast', (cx, edge + sgn * 2.6))
+    def hospital(self, s, x, z, X, Z, rng):
+        """St. Bride's: two wings and, set back between them, the house with the door; a court before it, and a red cross over the door."""
+        cx = (x + X) / 2; s.flat(M['slabs'], x, z, X, Z, KERB, 3.0); wing = 8 * BAY; front = z + 13 * BAY
+        self.house(s, 'D', x, z, x + wing, z + 16 * BAY, 'nsw', rng, 4, 'cream', 'homes3'); self.house(s, 'D', X - wing, z, X, z + 16 * BAY, 'nse', rng, 4, 'cream', 'homes3')
+        self.house(s, 'D', x + wing, z + BAY, X - wing, front, 'ns', rng, 5, 'stone', 'homes3')
+        # A porch on four posts, with the name on it; the cross lit over it.
+        white = Material('enamelwhite', colour=(0.82, 0.82, 0.78), rough=0.4); cross = Material('redcross', colour=(0.62, 0.04, 0.04), rough=0.4, glow=(0.9, 0.08, 0.06))
+        for a in (-5.2, -1.8, 1.8, 5.2): s.lathe(M['limestone'], [(KERB, 0.3), (KERB + 0.3, 0.24), (KERB + 3.5, 0.2), (KERB + 3.6, 0.3)], 12, (cx + a, 0, front + 3.2), 2.0); self.solid((cx + a - 0.25, 0, front + 2.95), (cx + a + 0.25, 3.7, front + 3.45))
+        s.box(M['limestone'], (cx - 6.2, KERB + 3.6, front), (cx + 6.2, KERB + 4.4, front + 3.7), 3.0); board(s, 'hospital', (cx, front + 3.7), KERB + 4.0, (0, 1), 8.6, 0.06)
+        s.box(white, (cx - 1.5, 6.6, front + 0.05), (cx + 1.5, 9.6, front + 0.14), 1.0, 'n'); s.box(cross, (cx - 0.35, 7.0, front + 0.14), (cx + 0.35, 9.2, front + 0.2), 1.0, 'n'); s.box(cross, (cx - 1.1, 7.75, front + 0.14), (cx + 1.1, 8.45, front + 0.2), 1.0, 'n')
+        for a in (-9.0, 9.0): self.prop('bench', cx + a, front + 6.0, 0); self.prop('tree2', cx + a * 1.9, Z - 6.0, rng.uniform(0, 360))
+        self.marks['hospital'] = (cx, front + 5.0); self.service('doctor', cx, front + 1.4, 3.6)
+    def garage(self, s, x, z, X, Z, rng):
+        """Voss Auto Repair: a hall with three doors to Quay Street and pumps before it; behind it a yard, and along the
+        street to the north a row of shops, the gunsmith's among them."""
+        cx = (x + X) / 2; s.flat(M['yard'], x, z, X, Z, KERB, 3.0); deep = 5 * BAY
+        h = self.house(s, 'W', x + 5 * BAY, Z - 9 * BAY, X - 5 * BAY, Z, 'nsew', rng, 1, 'works', 'gates1'); self.sawtooth(s, h, rng); board(s, 'garage', (cx, Z + 0.02), STREET + 0.1, (0, 1), 12.0, 0.15)
+        for k in range(8): self.prop(rng.choice(['tyre', 'barrel', 'crate', 'tyre']), rng.uniform(x + 2, x + 5 * BAY - 2), rng.uniform(Z - 9 * BAY, Z - 3), rng.uniform(0, 360))
+        self.pumps(s, cx - 13.0, Z + WALK, 1); self.service('repair', cx + 12.0, Z + WALK + 2.6, 7.5); self.marks['garageVoss'] = (cx + 12.0, Z + WALK + 2.6)
+        # The row to the north: the gunsmith in the middle of it, his three windows side by side.
+        at = 0
+        for k, n in enumerate((6, 5, 6, 5, 6)):
+            a, b = x + at * BAY, x + (at + n) * BAY; at += n; mine = k == 2
+            hh = self.house(s, 'S', a, z, b, z + deep, 'n' + ('w' if k == 0 else '') + ('e' if k == 4 else ''), rng, 3 if mine else None, 'dark' if mine else None, 'homes4' if mine else None)
+            if mine:
+                board(s, 'guns', ((a + b) / 2, z - 0.02), STREET - 0.745, (0, -1), 9.0, 0.1); self.marks['gunsmith'] = ((a + b) / 2, z - 2.0)
+                for q, kind in enumerate(('pistol', 'shotgun', 'tommy')): self.service(kind, (a + b) / 2 + (q - 1) * 2.6, z - 1.3, 1.3)
+
 
     def gable(self, s, h):
         x0, z0, x1, z1 = h.box; y = h.top - 0.1; m = (z0 + z1) / 2; up = 3.4; e = 0.7
@@ -425,7 +493,7 @@ class City:
                 s = Shape(); x, z = street_x(i), street_z(j); mainx, mainz = i in MAIN_X, j in MAIN_Z; surface = M['asphalt' if mainx or mainz else 'setts']
                 s.flat(surface, x - half, z - half, x + half, z + half, 0.0, 4.0)
                 def street(ax0, az0, ax1, az1, paved): s.flat(M['asphalt' if paved else 'setts'], ax0, az0, ax1, az1, 0.0, 4.0)
-                if i < COLUMNS and not (i == RIVER and j not in BRIDGES): street(x + half, z - half, x + STEP_X - half, z + half, mainz)      # No street across the river but where a bridge is.
+                if i < COLUMNS and link(i, j) == '-': street(x + half, z - half, x + STEP_X - half, z + half, mainz)      # Over water there is a bridge or nothing, and Market Street goes under it: `river` and `tunnel` make those.
                 if j < ROWS: street(x - half, z + half, x + half, z + STEP_Z - half, mainx)
                 self.finish(s, f'Street{i:02d}{j:02d}')
         for j in range(ROWS):              # Pavements round each block, with rounded corners.
@@ -451,11 +519,21 @@ class City:
             for j in range(ROWS + 1):
                 for way, (dx, dz) in enumerate(((1, 0), (0, 1), (-1, 0), (0, -1))):
                     if not (0 <= i - dx <= COLUMNS and 0 <= j - dz <= ROWS): continue      # Nobody comes from there.
-                    if dz == 0 and {i, i - dx} == {RIVER, RIVER + 1} and j not in BRIDGES: continue      # Nor over the water.
+                    if dz == 0 and link(min(i, i - dx), j) == ' ': continue                  # Nor over the water.
+                    if above(i, j): continue                                                 # And where the tunnel passes under a street the two do not meet.
                     rx, rz = -dz, dx; reach = ROAD / 2 + 0.7
                     self.signals.append((i, j, way, street_x(i) - dx * reach + rx * reach, street_z(j) - dz * reach + rz * reach, math.degrees(math.atan2(dx, dz))))
         # What is seen between and beyond.
-        self.solid((-half - 300, -1, NORTH), (RIVER_W, 0, SIZE_Z + half + 16)); self.solid((RIVER_E, -1, NORTH), (SIZE_X + half + 300, 0, SIZE_Z + half + 16))
+        # The ground itself, land by land; open where Market Street goes down into the tunnel and comes up out of it.
+        zc = street_z(TUNNEL[1]); south = SIZE_Z + half + 16
+        for a, b in lands(-half - 300, SIZE_X + half + 300):
+            cuts = sorted((max(c, a), min(d, b)) for c, d in self.cuts() if d > a and c < b)
+            if not cuts: self.solid((a, -1, NORTH), (b, 0, south)); continue
+            self.solid((a, -1, NORTH), (b, 0, zc - half)); self.solid((a, -1, zc + half), (b, 0, south)); at = a
+            for c, d in cuts:
+                if c > at: self.solid((at, -1, zc - half), (c, 0, zc + half))
+                at = d
+            if at < b: self.solid((at, -1, zc - half), (b, 0, zc + half))
     def furniture(self, i, j, x0, z0, x1, z1):
         """What stands at the kerb: lamps, hydrants, letter boxes, trees, benches."""
         rng = random.Random(i * 17 + j * 3 + 1); edge = 0.55; kind = LAYOUT[j][i]
@@ -534,7 +612,16 @@ class City:
             A, B = np.array((x, y - 1.35, z)) - np.array((r[0], 0, r[1])) * (half + 0.2), np.array((x, y - 1.35, z)) + np.array((r[0], 0, r[1])) * (half + 0.2); w3 = np.array((way[0], 0, way[1])) * 0.17; up = np.array((0, 0.62, 0))
             s.quad(steel, B + w3 - up * 0.3, A + w3 - up * 0.3, A + w3 + up * 0.6, B + w3 + up * 0.6, 2.0); s.quad(steel, A - w3 - up * 0.3, B - w3 - up * 0.3, B - w3 + up * 0.6, A - w3 + up * 0.6, 2.0); s.quad(steel, A + w3 - up * 0.3, B + w3 - up * 0.3, B - w3 - up * 0.3, A - w3 - up * 0.3, 2.0)
         self.finish(s, 'ElPosts')
-        self.station('StationUnion', 'station', (street_x(3) - STEP_X / 2 + 2, street_z(n)), 'n'); self.station('StationOrpheum', 'station2', (street_x(2) - STEP_X / 2 + 2, street_z(so)), 's')
+        stops = [(street_x(3) - STEP_X / 2 + 2, street_z(n)), (street_x(2) - STEP_X / 2 + 2, street_z(so))]
+        # The track carries whoever steps down on to it from a platform: sleepers and planks are a floor, seven metres over
+        # the street, and the hand rails along it are there to be leant on. Where a platform is, the rail is not.
+        walk = self.even(loop, 6.0); top = y + 0.16
+        for k, (ax, az) in enumerate(walk):
+            bx, bz = walk[(k + 1) % len(walk)]; way = np.array((bx - ax, bz - az)); way /= np.linalg.norm(way); rx, rz = -way[1] * 3.45, way[0] * 3.45
+            self.slab((ax + rx, top, az + rz), (ax - rx, top, az - rz), (bx - rx, top, bz - rz), (bx + rx, top, bz + rz), True)
+            if any(abs((ax + bx) / 2 - sx) < 26 and abs((az + bz) / 2 - sz) < 8 for sx, sz in stops): continue
+            for sgn in (-1, 1): self.slab((ax + rx * sgn, top, az + rz * sgn), (bx + rx * sgn, top, bz + rz * sgn), (bx + rx * sgn, top + 1.15, bz + rz * sgn), (ax + rx * sgn, top + 1.15, az + rz * sgn), True)
+        self.station('StationUnion', 'station', stops[0], 'n'); self.station('StationOrpheum', 'station2', stops[1], 's')
     def station(self, name, sign, at, where):
         """Platforms on both sides of the track, with a roof, and stairs down to the pavement."""
         s = Shape(); x, z = at; y = self.EL_DECK + 0.95; long = 44.0; steel, wood = M['steel'], M['planks']
@@ -572,10 +659,14 @@ class City:
 
     # --- the edge of the world --------------------------------------------------------------------
     def river(self):
-        """The Merrow, between two walls of stone with a walk along each, and the bridges over it."""
-        half = ROAD / 2; xw, xe = RIVER_W, RIVER_E; north, south = -half - WALK, SIZE_Z + half; s = Shape(); stone, cap, paving, steel = M['stone'], M['limestone'], M['paving'], M['steel']
+        """The Merrow and the East Channel, each between two walls of stone with a walk along each, and the bridges over them."""
+        s, water = Shape(), Shape()
+        for r in RIVERS: self.channel(s, water, r)
+        self.finish(s, 'River'); self.finish(water, 'RiverWater')
+    def channel(self, s, water, r):
+        half = ROAD / 2; xw, xe = walls(r); north, south = -half - WALK, SIZE_Z + half; stone, cap, paving, steel = M['stone'], M['limestone'], M['paving'], M['steel']
         s.quad(stone, (xw, -4, south + 16), (xw, -4, NORTH - 40), (xw, KERB, NORTH - 40), (xw, KERB, south + 16), 4.0); s.quad(stone, (xe, -4, NORTH - 40), (xe, -4, south + 16), (xe, KERB, south + 16), (xe, KERB, NORTH - 40), 4.0)
-        crossed = sorted(BRIDGES)
+        crossed = sorted(BRIDGES[r])
         def between(least, most, gaps):
             """The stretches from least to most that no gap takes away."""
             out, at = [], least
@@ -585,7 +676,7 @@ class City:
             if at < most: out.append((at, most))
             return [(a, b) for a, b in out if b - a > 0.05]
         roads = [(street_z(j) - half, street_z(j) + half) for j in crossed]; decks = [(street_z(j) - half - WALK, street_z(j) + half + WALK) for j in crossed]
-        for a, b, kerb in ((street_x(RIVER) + half, xw, 'w'), (xe, street_x(RIVER + 1) - half, 'e')):
+        for a, b, kerb in ((street_x(r) + half, xw, 'w'), (xe, street_x(r + 1) - half, 'e')):
             for z0, z1 in between(north, south, roads):          # The walk: paving at the height of a pavement, a kerb to the street.
                 s.flat(paving, a, z0, b, z1, KERB, 3.0); self.solid((a, -1, z0), (b, KERB, z1)); x = a if kerb == 'w' else b
                 p = [(x, -0.02, z0), (x, -0.02, z1), (x, KERB + 0.004, z1), (x, KERB + 0.004, z0)]; s.quad(cap, *(p if kerb == 'w' else [p[1], p[0], p[3], p[2]]), 2.0)
@@ -594,48 +685,105 @@ class City:
                 lo, hi = (wall - 0.35, wall) if kerb == 'w' else (wall, wall + 0.35); s.box(cap, (lo, KERB, z0), (hi, KERB + 1.0, z1), 2.0, 'b'); self.solid((lo, KERB, z0), (hi, KERB + 1.0, z1))
             for z in np.arange(north + 14, south - 6, 26.0):
                 if all(abs(z - street_z(j)) > half + WALK + 3 for j in crossed): x = wall - 1.1 if kerb == 'w' else wall + 1.1; self.prop('lamp', x, float(z), 90 if kerb == 'w' else 270); self.lamps.append((x, float(z)))
-        long = xe - xw
+        long = xe - xw; n = 18; thick = 0.72
         for j in crossed:
-            zc = street_z(j)
-            s.box(stone, (xw, -0.75, zc - half - WALK), (xe, -0.03, zc + half + WALK), 4.0, 't'); self.solid((xw, -1, zc - half - WALK), (xe, 0, zc + half + WALK))
+            # A bridge rises to its middle, so that the boats of the river go under it: level where it leaves the bank,
+            # level at the top, and nowhere steeper than a lorry likes.
+            zc = street_z(j); iron = r == RIVER and j == crossed[len(crossed) // 2]; road = M['asphalt' if j in MAIN_Z else 'setts']
+            xs = [xw + long * k / n for k in range(n + 1)]; ys = [hump(k / n) for k in range(n + 1)]
+            for (x0, y0), (x1, y1) in zip(zip(xs, ys), zip(xs[1:], ys[1:])):
+                s.quad(road, (x0, y0, zc + half), (x1, y1, zc + half), (x1, y1, zc - half), (x0, y0, zc - half), 4.0)
+                s.quad(stone, (x0, y0 - thick, zc - half - WALK), (x1, y1 - thick, zc - half - WALK), (x1, y1 - thick, zc + half + WALK), (x0, y0 - thick, zc + half + WALK), 4.0)
+                self.slab((x0, y0, zc - half), (x0, y0, zc + half), (x1, y1, zc + half), (x1, y1, zc - half), True)
+                for sgn in (-1, 1):
+                    za, zb = sorted((zc + sgn * half, zc + sgn * (half + WALK))); out = zc + sgn * (half + WALK); inner = out - sgn * 0.4; k0, k1 = y0 + KERB, y1 + KERB
+                    s.quad(paving, (x0, k0, zb), (x1, k1, zb), (x1, k1, za), (x0, k0, za), 3.0); self.slab((x0, k0, za), (x0, k0, zb), (x1, k1, zb), (x1, k1, za), True)
+                    def face(z, lo0, lo1, hi0, hi1, looks, material, metres=2.0):      # A wall along the bridge that looks north (-1) or south (1).
+                        p = [(x0, lo0, z), (x1, lo1, z), (x1, hi1, z), (x0, hi0, z)]; s.quad(material, *(p if looks > 0 else [p[1], p[0], p[3], p[2]]), metres)
+                    face(zc + sgn * half, y0 - 0.02, y1 - 0.02, k0 + 0.004, k1 + 0.004, -sgn, cap)                      # The kerb,
+                    face(inner, k0, k1, k0 + 1.0, k1 + 1.0, -sgn, cap); face(out, y0 - thick, y1 - thick, k0 + 1.0, k1 + 1.0, sgn, stone, 4.0)      # the parapet from within and the side of the bridge from without,
+                    lo, hi = sorted((inner, out)); s.quad(cap, (x0, k0 + 1.0, hi), (x1, k1 + 1.0, hi), (x1, k1 + 1.0, lo), (x0, k0 + 1.0, lo), 2.0)      # and its top.
+                    self.slab((x0, k0, inner), (x1, k1, inner), (x1, k1 + 1.0, inner), (x0, k0 + 1.0, inner), True)
             for sgn in (-1, 1):
-                z0, z1 = sorted((zc + sgn * half, zc + sgn * (half + WALK))); s.flat(paving, xw, z0, xe, z1, KERB, 3.0); self.solid((xw, -0.5, z0), (xe, KERB, z1))
-                p = [(xw, -0.02, zc + sgn * half), (xe, -0.02, zc + sgn * half), (xe, KERB + 0.004, zc + sgn * half), (xw, KERB + 0.004, zc + sgn * half)]; s.quad(cap, *(p if sgn < 0 else [p[1], p[0], p[3], p[2]]), 2.0)
-                out = zc + sgn * (half + WALK); lo, hi = sorted((out, out - sgn * 0.4)); s.box(cap, (xw - 0.35, KERB, lo), (xe + 0.35, KERB + 1.0, hi), 2.0, 'b'); self.solid((xw - 0.35, KERB, lo), (xe + 0.35, KERB + 1.0, hi))
-                for x in (xw + 5, xw + long / 2, xe - 5): self.prop('lamp', x, out - sgn * 1.0, 0 if sgn > 0 else 180); self.lamps.append((x, out - sgn * 1.0))
-                if j == sorted(crossed)[len(crossed) // 2]:      # The middle one is of iron: an arch on either side of the roadway, and what hangs from it.
+                out = zc + sgn * (half + WALK)
+                for t in (0.08, 0.5, 0.92): x = xw + long * t; self.prop('lamp', x, out - sgn * 1.0, 0 if sgn > 0 else 180, KERB + hump(t)); self.lamps.append((x, out - sgn * 1.0))
+                if iron:      # The middle one of the Merrow is of iron: an arch on either side of the roadway, and what hangs from it.
                     za = zc + sgn * (half + 0.25); last = None
                     for k in range(17):
-                        t = k / 16; x = xw + 2 + (long - 4) * t; top = KERB + 0.4 + 11.0 * 4 * t * (1 - t)
+                        t = k / 16; x = xw + 2 + (long - 4) * t; top = KERB + 0.4 + 11.0 * 4 * t * (1 - t) + hump(t)
                         if last: s.rod(steel, last, (x, top, za), 0.16, 6)
-                        if 0 < k < 16: s.rod(steel, (x, KERB, za), (x, top, za), 0.05, 4)
+                        if 0 < k < 16: s.rod(steel, (x, KERB + hump(t), za), (x, top, za), 0.05, 4)
                         last = (x, top, za)
-            for x in (xw + long / 3, xw + 2 * long / 3): s.box(stone, (x - 1.4, -5, zc - half - WALK - 0.8), (x + 1.4, -0.75, zc + half + WALK + 0.8), 3.0, 'tb')
-            if j == sorted(crossed)[len(crossed) // 2]:
-                for k in range(1, 8): x = xw + 2 + (long - 4) * k / 8; s.rod(steel, (x, KERB + 0.4 + 11.0 * 4 * (k / 8) * (1 - k / 8), zc - half - 0.25), (x, KERB + 0.4 + 11.0 * 4 * (k / 8) * (1 - k / 8), zc + half + 0.25), 0.07, 4)
-            self.marks[f'Bridge{j}'] = ((xw + xe) / 2, zc)
-        self.finish(s, 'River'); s = Shape(); s.flat(Material('sea', colour=(0.035, 0.06, 0.07), rough=0.09), xw, NORTH - 40, xe, south + 16.5, -0.55, 8.0); self.finish(s, 'RiverWater')
+            for t in (1 / 3, 2 / 3): x = xw + long * t; s.box(stone, (x - 1.4, -5, zc - half - WALK - 0.8), (x + 1.4, hump(t) - thick + 0.05, zc + half + WALK + 0.8), 3.0, 'tb')
+            if iron:
+                for k in range(1, 8): t = k / 8; x = xw + 2 + (long - 4) * t; y = KERB + 0.4 + 11.0 * 4 * t * (1 - t) + hump(t); s.rod(steel, (x, y, zc - half - 0.25), (x, y, zc + half + 0.25), 0.07, 4)
+            self.marks[f'Bridge{j}' if r == RIVER else f'Bridge{j}East'] = ((xw + xe) / 2, zc)
+        water.flat(SEA, xw, NORTH - 40, xe, south + 16.5, -0.55, 8.0)
+
+    def cuts(self):
+        """Where Market Street lies open below the ground, on its way down into the tunnel and up out of it: from where to where."""
+        r = TUNNEL[0]; half = ROAD / 2
+        return [(street_x(r - 1) + half + WALK, street_x(r) - half - WALK - 1.0), (street_x(r + 1) + half + WALK + 1.0, street_x(r + 2) - half - WALK)]
+    def tunnel(self):
+        """Market Street goes under the Merrow: down between walls from the crossing before the embankment, under the
+        embankment and the river in a tube of concrete, and up again on the island."""
+        r, j = TUNNEL; zc = street_z(j); half = ROAD / 2; s = Shape(); deep, high = 5.7, 3.8; stone, cap, concrete, road = M['stone'], M['limestone'], M['concrete'], M['asphalt']
+        (xa, pw), (pe, xb) = self.cuts(); xw, xe = walls(r)      # Where it begins to go down, the two mouths, and where it is up again; level under the water.
+        def floor(x):
+            t = (x - xa) / (xw - xa) if x < xw else (xb - x) / (xb - xe) if x > xe else 1.0
+            return -deep * 0.5 * (1 - math.cos(math.pi * min(max(t, 0.0), 1.0)))
+        def roofed(x): return pw - 0.01 <= x <= pe + 0.01
+        marks = sorted(set([xa, pw, xw, xe, pe, xb] + list(np.arange(xa, xb, 5.0))))
+        for x0, x1 in zip(marks, marks[1:]):
+            if x1 - x0 < 0.01: continue
+            f0, f1 = floor(x0), floor(x1); inside = roofed((x0 + x1) / 2); c0, c1 = (f0 + high, f1 + high) if inside else (KERB, KERB); wall = concrete if inside else stone
+            s.quad(road, (x0, f0, zc + half), (x1, f1, zc + half), (x1, f1, zc - half), (x0, f0, zc - half), 4.0); self.slab((x0, f0, zc - half), (x0, f0, zc + half), (x1, f1, zc + half), (x1, f1, zc - half), True)
+            for sgn in (-1, 1):      # The walls, seen from the roadway.
+                z = zc + sgn * half; p = [(x0, f0, z), (x1, f1, z), (x1, c1, z), (x0, c0, z)]; s.quad(wall, *(p if sgn < 0 else [p[1], p[0], p[3], p[2]]), 3.0); self.slab(*p, True)
+            if inside: s.quad(concrete, (x0, c0, zc - half), (x1, c1, zc - half), (x1, c1, zc + half), (x0, c0, zc + half), 3.0)      # The roof, from below.
+        # A lamp every dozen metres under the roof: it burns by day too.
+        for x in np.arange(pw + 5.0, pe - 2.0, 12.0): y = floor(x) + high; s.box(LAMPGLASS, (x - 0.5, y - 0.12, zc - 0.25), (x + 0.5, y - 0.02, zc + 0.25), 1.0, 't'); self.tunnel_lamps.append((round(float(x), 2), round(y - 0.5, 2), zc))
+        for (a, b), mouth, looks in (((xa, pw), pw, -1), ((pe, xb), pe, 1)):
+            # Along the open way down a parapet on either side, and one across over the mouth, where the street above goes on.
+            for sgn in (-1, 1): lo, hi = sorted((zc + sgn * half, zc + sgn * (half - 0.35))); s.box(cap, (a, KERB, lo), (b, KERB + 1.0, hi), 2.0, 'b'); self.solid((a, KERB, lo), (b, KERB + 1.0, hi))
+            lo, hi = sorted((mouth, mouth - looks * 0.4)); s.box(cap, (lo, KERB, zc - half), (hi, KERB + 1.0, zc + half), 2.0, 'b'); self.solid((lo, KERB, zc - half), (hi, KERB + 1.0, zc + half))
+            top = floor(mouth) + high; p = [(mouth, top, zc - half), (mouth, top, zc + half), (mouth, KERB, zc + half), (mouth, KERB, zc - half)]; s.quad(concrete, *(p if looks < 0 else [p[1], p[0], p[3], p[2]]), 3.0)
+            board(s, 'tunnel', (mouth + looks * 0.02, zc), (top + KERB) / 2 + 0.1, (looks, 0), 9.0, 0.06)
+            # And the street on top of the mouth, as far as the crossing: one walks over it.
+            x0, x1 = sorted((mouth, street_x(r if looks < 0 else r + 1) + looks * half)); s.flat(M['setts'], x0, zc - half, x1, zc + half, 0.0, 4.0)
+        s.flat(M['setts'], street_x(r - 1) + half, zc - half, xa, zc + half, 0.0, 4.0); s.flat(M['setts'], xb, zc - half, street_x(r + 2) - half, zc + half, 0.0, 4.0)
+        self.marks.update(TunnelWest=(xa - 2.0, zc), TunnelEast=(xb + 2.0, zc)); self.finish(s, 'Tunnel')
 
     def around(self):
-        s, rng, half = Shape(), random.Random(99), ROAD / 2; W, D = SIZE_X, SIZE_Z; quay = D + half + 16; banks = [(-400, RIVER_W), (RIVER_E, W + 400)]
+        s, rng, half = Shape(), random.Random(99), ROAD / 2; W, D = SIZE_X, SIZE_Z; quay = D + half + 16; banks = lands(-400, W + 400)
         for a, b in banks:
             s.flat(M['setts'], max(a, -half - 30), D + half, min(b, W + half + 30), quay, 0.0, 4.0); s.quad(M['stone'], (a, -4, quay), (b, -4, quay), (b, 0.0, quay), (a, 0.0, quay), 4.0); s.box(M['limestone'], (a, 0, quay - 0.6), (b, 0.28, quay), 2.0, 'b')
             self.solid((a, -4, quay - 0.6), (b, 1.2, quay + 0.4))
         for k in range(int((W - 8) // 16.4)):
             x = 8 + k * 16.4
-            if not RIVER_W - 2 < x < RIVER_E + 2: s.lathe(BLACK, [(0, 0.2), (0.5, 0.15), (0.6, 0.26), (0.72, 0.2), (0.74, 0)], 8, (x, 0, quay - 1.2))
+            if not wet(x, 2): s.lathe(BLACK, [(0, 0.2), (0.5, 0.15), (0.6, 0.26), (0.72, 0.2), (0.74, 0)], 8, (x, 0, quay - 1.2))
         for k in range(int(W // 210) + 1):      # Piers of planks.
             x = 110 + k * 210
-            if RIVER_W - 30 < x < RIVER_E + 16: continue
+            if wet(x, 30) or wet(x + 14, 30): continue
             s.box(M['planks'], (x, -0.5, quay), (x + 14, 0.0, quay + 70), 3.0); self.solid((x, -2, quay), (x + 14, 0, quay + 70))
             for a in range(10):
                 for b in (0.4, 13.6): s.lathe(M['planks'], [(-4, 0.25), (0.7, 0.22), (0.72, 0)], 7, (x + b, 0, quay + 3 + a * 7), 1.0)
         self.finish(s, 'Quay'); s = Shape()
-        for a, b in ((-1600, RIVER_W), (RIVER_E, W + 1600)): s.flat(M['yard'], a, NORTH, b, quay - 0.3, -0.05, 6.0)
-        self.finish(s, 'Land'); s = Shape(); s.flat(Material('sea', colour=(0.035, 0.06, 0.07), rough=0.09), -900, quay, W + 900, D + 1500, -0.55, 8.0); self.finish(s, 'Sea')
+        # The ground under everything, land by land; but not over the two ways down into the tunnel, which lie below it
+        # and would be hidden by it from whoever looks down into them.
+        zc = street_z(TUNNEL[1])
+        for a, b in lands(-1600, W + 1600):
+            cuts = sorted((max(c, a), min(d, b)) for c, d in self.cuts() if d > a and c < b)
+            if not cuts: s.flat(M['yard'], a, NORTH, b, quay - 0.3, -0.05, 6.0); continue
+            s.flat(M['yard'], a, NORTH, b, zc - half, -0.05, 6.0); s.flat(M['yard'], a, zc + half, b, quay - 0.3, -0.05, 6.0); at = a
+            for c, d in cuts:
+                if c > at: s.flat(M['yard'], at, zc - half, c, zc + half, -0.05, 6.0)
+                at = d
+            if at < b: s.flat(M['yard'], at, zc - half, b, zc + half, -0.05, 6.0)
+        self.finish(s, 'Land'); s = Shape(); s.flat(SEA, -900, quay, W + 900, D + 1500, -0.55, 8.0); self.finish(s, 'Sea')
         # To the north the town ends at a pavement, and the streets that go on leave it there; to the west and the east
         # streets go on with houses that nobody can reach.
-        s = Shape(); gaps = [(street_x(i) - half, street_x(i) + half) for i in EXITS] + [(street_x(RIVER) + half, street_x(RIVER + 1) - half)]; at = -half - WALK
+        s = Shape(); gaps = [(street_x(i) - half, street_x(i) + half) for i in EXITS] + [(street_x(r) + half, street_x(r + 1) - half) for r in RIVERS]; at = -half - WALK
         for a, b in sorted(gaps) + [(W + half + WALK, 1e9)]:
             if a > at: s.box(M['slabs'], (at, -0.05, -half - WALK), (a, KERB, -half), 3.0, 'b'); self.solid((at, -1, -half - WALK), (a, KERB, -half))
             at = max(at, b)
@@ -658,5 +806,5 @@ class City:
     def build(self):
         for j in range(ROWS):
             for i in range(COLUMNS): self.block(i, j)
-        self.streets(); self.river(); self.tram(); self.elevated(); self.around()
+        self.streets(); self.river(); self.tunnel(); self.tram(); self.elevated(); self.around()
         return self

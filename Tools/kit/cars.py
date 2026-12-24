@@ -237,6 +237,10 @@ MODELS = {
     'Brannock': (dict(kind='roadster', wheelbase=2.95, tail=1.45, half=0.54, belt=0.88, hood=(0.28, 0.96, 0.44, 1.0), cowl=0.05, nose=0.46, radius=0.41, wheels=(0.75, 0.72, 0.6), spare=False, lamp=0.09), {'Red': (0.5, 0.03, 0.02), 'White': (0.7, 0.7, 0.66)}, 62, 12.0, 900),
     'Cab': (dict(colour=(0.62, 0.42, 0.04), sign='taxi', wheels=(0.6, 0.4, 0.04)), {'Yellow': (0.62, 0.42, 0.04)}, 29, 4.2, 1350),
     'Patrol': (dict(siren=True, sign='policecar', wheels=(0.02, 0.02, 0.02)), {'Black': (0.018, 0.02, 0.03)}, 34, 5.2, 1400),
+    'Pursuit': (dict(siren=True, sign='policecar', wheelbase=3.2, tail=1.9, cowl=-0.36, nose=0.36, hood=(0.36, 1.24, 0.6, 1.3), half=0.73, pillars=(0.5, 1.28), lamp=0.125, wheels=(0.02, 0.02, 0.02), fenders=(0.4, 0.4, 0.38)),
+                {'Black': (0.018, 0.02, 0.03)}, 43, 7.2, 1750),
+    'Trooper': (dict(siren=True, sign='policecar', wheelbase=3.55, tail=2.15, cowl=-0.45, nose=0.38, hood=(0.38, 1.26, 0.62, 1.32), half=0.75, pillars=(0.55, 1.42), lamp=0.13, wheels=(0.02, 0.02, 0.02), fenders=(0.02, 0.02, 0.024)),
+                {'Blue': (0.03, 0.05, 0.12)}, 47, 7.6, 2150),
     'Hauler': (dict(kind='truck', wheelbase=3.4, radius=0.44, track=0.78, bed=1.1, half=0.72, header=1.66, hood=(0.36, 1.25, 0.6, 1.3), cowl=-0.75, nose=0.3, sill=0.5, belt=1.16, lamp=0.1), {'Green': (0.06, 0.13, 0.09), 'Red': (0.3, 0.05, 0.04), 'Grey': (0.2, 0.2, 0.2)}, 21, 2.6, 2600),
     'Parcel': (dict(kind='van', wheelbase=3.0, radius=0.42, track=0.76, bed=0.9, half=0.72, header=1.66, hood=(0.35, 1.22, 0.58, 1.28), cowl=-0.6, sill=0.48, belt=1.14, sign='bakery'), {'Cream': (0.6, 0.55, 0.42), 'Blue': (0.06, 0.1, 0.2)}, 23, 3.0, 2000),
 }
