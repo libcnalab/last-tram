@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: MIT
+#include "Menu.hpp"
+
+#include <cctype>
+
+CNA_GAMEPLAY_COMPONENT(Menu, "LastTram.Menu")
+
+namespace
+{
+    // What the page of keys lists: what the game asks for, and what it is called there.
+    struct Bind { const char* action; const char* label; };
+    constexpr Bind kBinds[] = {{"MoveY+", "Forward"}, {"MoveY-", "Back"}, {"MoveX-", "Left"}, {"MoveX+", "Right"}, {"Walk", "Walk"}, {"WalkToggle", "Walk for good"}, {"Jump", "Jump"}, {"Crouch", "Crouch"}, {"Use", "Action"}, {"Fire", "Fire"}, {"Reload", "Reload"}, {"Holster", "Hide weapon"}, {"Drop", "Drop weapon"}, {"NextArm", "Next weapon"}, {"PrevArm", "Weapon before"}, {"Inventory", "Inventory"}, {"Objectives", "Objectives"}, {"Map", "City map"}, {"HandBrake", "Hand brake"}, {"Limiter", "Speed limiter"}, {"Horn", "Horn"}, {"Camera", "Change view"}, {"LookLeft", "Look left"}, {"LookRight", "Look right"}, {"Skip", "Skip a scene"}, {"Pause", "Pause"}};
+    std::string keyName(const std::string& key)
+    {
+        for (const auto& [name, shown] : {std::pair{"MouseLeft", "Left mouse button"}, std::pair{"MouseRight", "Right mouse button"}, std::pair{"MouseMiddle", "Middle mouse button"}, std::pair{"Back", "Backspace"},
+                                          std::pair{"LeftControl", "Left Ctrl"}, std::pair{"RightControl", "Right Ctrl"}, std::pair{"LeftShift", "Left Shift"}, std::pair{"RightShift", "Right Shift"}, std::pair{"NumPad0", "Numpad 0"}})
+        {
+            if (key == name) { return shown; }
+        }
+        return key.size() == 2 && key[0] == 'D' && std::isdigit(static_cast<unsigned char>(key[1])) != 0 ? key.substr(1) : key;
+    }
+    constexpr const char* kPages[] = {"Main", "Chapters", "Rides", "Album", "Options", "Controls", "Credits"};
+    struct Chapter { const char* button; const char* scene; int number; };
+    constexpr Chapter kChapters[] = {{"Chapter1", "Scenes/Tale1.cnascene", 0}, {"Chapter2", "Scenes/Mission2.cnascene", 1}, {"Chapter3", "Scenes/Tale3.cnascene", 2}, {"Chapter4", "Scenes/Bar4.cnascene", 3},
+                                     {"Chapter5", "Scenes/Tale5.cnascene", 4}, {"Chapter6", "Scenes/Bar6.cnascene", 5}, {"Chapter7", "Scenes/Tale7.cnascene", 6}};
+}
+
+void Menu::describe(ComponentType<Menu>&) {}
+
+void Menu::open(const char* page)
+{
+    page_ = page;
+    for (const char* name : kPages) { if (Entity* entity = world().find(std::string{name} + "Page")) { entity->setEnabled(page_ == name); } }
+    const char* first = page_ == "Main" ? (world().progress().isSaved() ? "Continue" : "New") : page_ == "Chapters" ? "Chapter1" : page_ == "Rides" ? "Ride" : page_ == "Album" ? "NextCar" : page_ == "Options" ? "Sound" : page_ == "Controls" ? "BackControls" : "BackCredits";
+    if (Entity* entity = world().find(first)) { world().ui().focus(entity); }
+    if (Entity* stage = world().find("Stage")) { stage->setEnabled(page_ == "Album"); }
+    // The name of the game stands over the short pages only: the long ones need its room.
+    for (const char* name : {"Name", "Where"}) { if (Entity* entity = world().find(name)) { entity->setEnabled(page_ != "Options" && page_ != "Controls" && page_ != "Credits"); } }
+    if (page_ == "Album") { showCar(car_); }
+    if (page_ == "Rides") { chooseRideCar(0); }
+    asking_ = -1;
+    if (page_ == "Controls") { showKeys(); }
+}
+
+void Menu::chooseRideCar(int step)
+{
+    // The Marlow is everybody's; the others are for those who have sat in them.
+    Progress& settings = world().settings();
+    const int count = static_cast<int>(std::size(Stock::kCars));
+    int at = 0;
+    for (int i = 0; i < count; ++i) { if (settings.text("rideCar") == Stock::kCars[i].name) { at = i; } }
+    for (int tried = 0; step != 0 && tried < count; ++tried)
+    {
+        at = (at + 1) % count;
+        if (at == 0 || settings.flag(std::string{"driven."} + Stock::kCars[at].name)) { break; }
+    }
+    if (step != 0) { settings.set("rideCar", Studio::JsonValue{std::string{Stock::kCars[at].name}}); (void)settings.save(); }
+    std::string called = Stock::kCars[at].says;
+    const std::size_t comma = called.find(',');
+    called = comma != std::string::npos && comma < 26 ? called.substr(0, comma) : std::string{Stock::kCars[at].name};
+    for (char& letter : called) { letter = static_cast<char>(std::toupper(static_cast<unsigned char>(letter))); }
+    if (Entity* line = world().find("RideCar")) { if (Text* text = line->get<Text>()) { text->text = "   CAR:  " + called; } }
+}
+
+void Menu::showKeys()
+{
+    for (std::size_t i = 0; i < std::size(kBinds); ++i)
+    {
+        Entity* line = world().find(std::string{"Bind "} + kBinds[i].action);
+        Text* text = line != nullptr ? line->get<Text>() : nullptr;
+        if (text == nullptr) { continue; }
+        const std::vector<std::string> keys = input().keysOf(kBinds[i].action);
+        std::string all;
+        for (const std::string& key : keys) { if (key.rfind("Pad", 0) != 0) { all += (all.empty() ? "" : ", ") + keyName(key); } }
+        text->text = std::string{"  "} + kBinds[i].label + ":   " + (static_cast<int>(i) == asking_ ? "press a key..." : all.empty() ? "-" : all);
+    }
+}
+
+void Menu::showCar(int index)
+{
+    const int count = static_cast<int>(std::size(Stock::kCars));
+    car_ = ((index % count) + count) % count;
+    const Stock::CarModel& model = Stock::kCars[car_];
+    if (Entity* old = world().find(shown_)) { world().destroy(*old); }
+    Entity* stage = world().find("Stage");
+    Entity* made = stage != nullptr ? world().instantiate(AssetRef{Uuid::parse(model.prefabs[0])}, stage) : nullptr;
+    if (made != nullptr)
+    {
+        // Something to look at: it does not roll away.
+        made->transform().position = {0.0f, 0.02f, 0.0f};
+        for (const std::unique_ptr<Component>& component : made->components())
+        {
+            if (dynamic_cast<RigidBody*>(component.get()) != nullptr || dynamic_cast<Vehicle*>(component.get()) != nullptr || dynamic_cast<Collider*>(component.get()) != nullptr) { component->setEnabled(false); }
+        }
+        shown_ = made->handle();
+    }
+    const bool driven = world().settings().flag(std::string{"driven."} + model.name) || car_ == 0;
+    if (Entity* name = world().find("CarName")) { if (Text* text = name->get<Text>()) { text->text = model.name; } }
+    if (Entity* says = world().find("CarSays")) { if (Text* text = says->get<Text>()) { text->text = driven ? std::string{model.says} + "\nTop speed: " + std::to_string(static_cast<int>(model.topSpeed * 2.237f)) + " miles an hour." : "You have not driven this one yet."; } }
+}
+
+void Menu::onStart()
+{
+    input().holdPointer(false);
+    world().setTimeScale(1.0f);
+    Progress& progress = world().progress();
+    const bool saved = progress.isSaved();
+    if (saved) { (void)progress.load(); }
+    if (Entity* go = world().find("Continue")) { go->setEnabled(saved); }
+    // The chapters one has come to; the first is always there.
+    const int reached = static_cast<int>(world().settings().number("chapter", 0.0));
+    for (const Chapter& chapter : kChapters)
+    {
+        if (Entity* button = world().find(chapter.button)) { if (UiButton* one = button->get<UiButton>()) { one->interactable = chapter.number <= std::max(reached, static_cast<int>(progress.number("chapter"))); } }
+    }
+    for (const char* name : {"Sound", "Music", "Voices", "Look"})
+    {
+        const std::string key = std::string{name} == "Sound" ? "volume" : std::string{name} == "Look" ? "look" : std::string{"volume."} + name;
+        if (Entity* entity = world().find(name)) { if (UiSlider* slider = entity->get<UiSlider>()) { slider->value = static_cast<float>(world().settings().number(key, std::string{name} == "Look" ? 0.4 : 0.8)); } }
+    }
+    if (Entity* entity = world().find("Fullscreen")) { if (UiToggle* toggle = entity->get<UiToggle>()) { toggle->on = world().settings().flag("fullscreen"); } }
+    if (Entity* entity = world().find("Metric")) { if (UiToggle* toggle = entity->get<UiToggle>()) { toggle->on = world().settings().flag("kmh"); } }
+    if (Entity* entity = world().find("Fps")) { if (UiToggle* toggle = entity->get<UiToggle>()) { toggle->on = world().settings().flag("fps"); } }
+    if (Entity* entity = world().find("Subtitles")) { if (UiToggle* toggle = entity->get<UiToggle>()) { toggle->on = !world().settings().flag("subtitlesOff"); } }
+    open("Main");
+}
+
+void Menu::onUpdate(float elapsed)
+{
+    // The car of the album turns, to be seen from all sides.
+    turn_ += world().realElapsed() * 0.5f;
+    if (Entity* car = world().find(shown_)) { car->transform().rotation = axisAngle({0.0f, 1.0f, 0.0f}, turn_); }
+    // A key for something: the one that goes down next, from the frame after the line was chosen.
+    if (asking_ >= 0)
+    {
+        if (asked_) { asked_ = false; return; }
+        const std::string key = input().pressedKey();
+        if (key.empty()) { return; }
+        if (key != "Escape") { (void)world().rebind(kBinds[asking_].action, {key}); (void)world().settings().save(); }
+        input().swallow(key);
+        asking_ = -1;
+        showKeys();
+        return;
+    }
+    if (page_ != "Main" && input().wasPressed("Pause")) { open(page_ == "Controls" ? "Options" : "Main"); }
+    (void)elapsed;
+}
+
+void Menu::onUi(const UiEvent& event)
+{
+    const std::string& name = event.element.name();
+    Progress& progress = world().progress();
+    Progress& settings = world().settings();
+    if (event.kind == UiEvent::Kind::Changed)
+    {
+        if (const UiToggle* toggle = event.element.get<UiToggle>(); toggle != nullptr && (name == "Metric" || name == "Subtitles" || name == "Fps"))
+        {
+            settings.set(name == "Metric" ? "kmh" : name == "Fps" ? "fps" : "subtitlesOff", Studio::JsonValue{name == "Subtitles" ? !toggle->on : toggle->on});
+            (void)settings.save();
+            return;
+        }
+        if (const UiToggle* toggle = event.element.get<UiToggle>(); toggle != nullptr && name == "Fullscreen")
+        {
+            settings.set("fullscreen", Studio::JsonValue{toggle->on});
+            (void)settings.save();
+            return;
+        }
+        const UiSlider* slider = event.element.get<UiSlider>();
+        if (slider == nullptr) { return; }
+        const std::string key = name == "Sound" ? "volume" : name == "Look" ? "look" : "volume." + name;
+        settings.set(key, Studio::JsonValue{static_cast<double>(slider->value)});
+        (void)settings.save();
+        return;
+    }
+    if (event.kind != UiEvent::Kind::Clicked) { return; }
+    const auto begin = [&](const std::string& scene) {
+        const double chapter = std::max(progress.number("chapter"), settings.number("chapter"));
+        progress.clear();
+        progress.set("chapter", Studio::JsonValue{chapter});
+        progress.set("scene", Studio::JsonValue{scene});
+        world().loadScene(scene, 0.6f);
+    };
+    if (name == "New") { begin("Scenes/Tale1.cnascene"); }
+    else if (name == "Continue") { world().loadScene(progress.text("scene", "Scenes/Tale1.cnascene"), 0.6f); }
+    else if (name == "Load") { open("Chapters"); }
+    else if (name == "Rides") { open("Rides"); }
+    else if (name == "Ride") { begin("Scenes/FreeRide.cnascene"); }
+    else if (name == "RideNight") { begin("Scenes/FreeRideNight.cnascene"); }
+    else if (name == "RideCountry") { begin("Scenes/Country.cnascene"); }
+    else if (name == "RideCar") { chooseRideCar(1); }
+    else if (name == "Tutor") { begin("Scenes/Tutorial.cnascene"); }
+    else if (name == "Cars") { open("Album"); }
+    else if (name == "Settings") { open("Options"); }
+    else if (name == "Makers") { open("Credits"); }
+    else if (name == "KeysPage") { open("Controls"); }
+    else if (name == "BackControls") { open("Options"); }
+    else if (name == "DefaultKeys")
+    {
+        // What was chosen is forgotten, and the scene begins again with the keys the game came with.
+        for (const Bind& bind : kBinds) { (void)world().rebind(bind.action, {}); }
+        (void)settings.save();
+        world().loadScene("Scenes/Menu.cnascene", 0.2f);
+    }
+    else if (name.rfind("Bind ", 0) == 0)
+    {
+        for (std::size_t i = 0; i < std::size(kBinds); ++i) { if (name.substr(5) == kBinds[i].action) { asking_ = static_cast<int>(i); asked_ = true; } }
+        showKeys();
+    }
+    else if (name == "Quit") { world().quit(); }
+    else if (name == "NextCar") { showCar(car_ + 1); }
+    else if (name == "PreviousCar") { showCar(car_ - 1); }
+    else if (name.starts_with("Back")) { open("Main"); }
+    else { for (const Chapter& chapter : kChapters) { if (name == chapter.button) { begin(chapter.scene); } } }
+}

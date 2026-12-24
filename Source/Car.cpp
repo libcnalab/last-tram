@@ -1,0 +1,334 @@
+// SPDX-License-Identifier: MIT
+#include "Car.hpp"
+
+#include "Game.hpp"
+#include "Person.hpp"
+#include "Rail.hpp"
+
+CNA_GAMEPLAY_COMPONENT(Car, "LastTram.Car")
+
+void Car::describe(ComponentType<Car>& type)
+{
+    type.field("model", &Car::model).tooltip("Marlow, Lark, Comet, Regent, Cab, Patrol, Hauler or Parcel.");
+    type.field("health", &Car::health);
+    type.enumField("driver", &Car::driver, {{"None", Driver::None}, {"Player", Driver::Player}, {"Traffic", Driver::Traffic}, {"Police", Driver::Police}, {"Script", Driver::Script}, {"Chase", Driver::Chase}});
+    type.field("cruise", &Car::cruise).tooltip("Metres a second, when the town drives it.");
+}
+
+void Car::onStart()
+{
+    for (const Stock::CarModel& known : Stock::kCars) { if (model == known.name) { length_ = known.length; } }
+}
+
+float Car::speed() const
+{
+    const Vehicle* vehicle = entity().get<Vehicle>();
+    return vehicle != nullptr ? vehicle->speed() : 0.0f;
+}
+
+Person* Car::atWheel() const
+{
+    const Entity* who = world().find(wheel_);
+    return who != nullptr ? who->get<Person>() : nullptr;
+}
+
+Vector3 Car::door(bool left) const
+{
+    const Entity* place = childOf(entity(), left ? "Door" : "Door2");
+    return place != nullptr ? place->transform().worldPosition() : transform().worldPosition();
+}
+
+void Car::seat(Person& who, int place)
+{
+    Entity* at = childOf(entity(), place == 0 ? "Seat" : place == 1 ? "Seat2" : "Seat3");
+    if (at == nullptr) { at = childOf(entity(), "Seat2"); }
+    if (at == nullptr) { return; }
+    who.sitIn(*at, place == 0);
+    if (place == 0) { wheel_ = who.entity().handle(); }
+    playSound(entity(), "DoorSound");
+}
+
+void Car::unseat(Person& who)
+{
+    const bool wasDriver = who.entity().handle() == wheel_;
+    if (wasDriver) { wheel_ = {}; }
+    // The driver's side first; the other when a wall is there.
+    const Vector3 middle = transform().worldPosition() + Vector3{0.0f, 0.9f, 0.0f};
+    Vector3 place = door(wasDriver);
+    const Vector3 way = flat(place - middle);
+    if (raycast(world(), middle, normalize(way), length(way) + 0.3f, &entity())) { place = door(!wasDriver); }
+    const auto ground = raycast(world(), place + Vector3{0.0f, 1.0f, 0.0f}, {0.0f, -1.0f, 0.0f}, 3.0f, &entity());
+    if (ground) { place.y = ground->point.y; }
+    who.standUp(place, headingOf(ahead()));
+    playSound(entity(), "DoorSound");
+    if (wasDriver && driver == Driver::Player) { driver = Driver::None; }
+}
+
+void Car::hurt(float amount, Entity* by)
+{
+    const bool was = isWreck();
+    health -= amount;
+    // Those inside sit behind tin and glass, not armour: a shot at the car finds one of them as often as not, a hard
+    // knock shakes them all, and when the car is done for none of them gets out unhurt.
+    std::vector<Person*> inside;
+    for (const char* place : {"Seat", "Seat2", "Seat3"})
+    {
+        const Entity* seat = childOf(entity(), place);
+        if (seat == nullptr) { continue; }
+        for (Entity* one : seat->children()) { if (Person* person = one->get<Person>(); person != nullptr && !person->isDead()) { inside.push_back(person); } }
+    }
+    const Vector3 from = by != nullptr ? by->transform().worldPosition() : transform().worldPosition() + ahead() * 2.0f;
+    if (by != nullptr && !inside.empty() && dice().chance(0.5f)) { inside[static_cast<std::size_t>(dice().below(static_cast<int>(inside.size())))]->hurt(amount * 2.0f, by, from); }
+    else if (by == nullptr && amount > 10.0f) { for (Person* one : inside) { one->hurt(amount * 0.6f, nullptr, from); } }
+    if (isWreck() && !was)
+    {
+        playSound(entity(), "Crash");
+        for (Person* one : inside) { if (!one->isDead()) { one->hurt(40.0f, by, from); } }
+    }
+}
+
+void Car::route(const Roads::Crossing& from, int way, float begin)
+{
+    from_ = from;
+    way_ = way;
+    const Roads::Crossing to = Roads::next(from, way);
+    const Entity* prey = world().find(chased_);
+    then_ = prey != nullptr ? Roads::towards(to, way, prey->transform().worldPosition()) : hasGoal_ ? Roads::towards(to, way, goal_) : Roads::choose(to, way, dice());
+    points_.clear();
+    line_ = Roads::lane(points_, from, way, then_, begin);
+    next_ = 0;
+    routed_ = true;
+}
+
+void Car::follow(std::vector<Vector3> trail, bool round, float lane)
+{
+    lane_ = lane;
+    trail_ = std::move(trail);
+    round_ = round;
+    passed_ = 0;
+    arrived_ = false;
+    // From the point that is nearest and before it.
+    trailAt_ = 0;
+    float best = 1.0e9f;
+    const Vector3 here = transform().worldPosition();
+    for (std::size_t i = 0; i < trail_.size(); ++i) { if (const float away = flatDistance(trail_[i], here); away < best) { best = away; trailAt_ = i; } }
+    trailAt_ = trail_.empty() ? 0 : (trailAt_ + 1) % trail_.size();
+    if (driver == Driver::None || driver == Driver::Traffic) { driver = Driver::Script; }
+}
+
+float Car::roomAhead(float reach) const
+{
+    // The nearest thing in the way: another car, somebody on foot.
+    const Vector3 here = transform().worldPosition(), f = ahead(), r{-f.z, 0.0f, f.x};
+    float room = reach;
+    const auto consider = [&](const Vector3& there, float half, float wide) {
+        const Vector3 to = there - here;
+        const float before = dot(to, f) - half - length_ * 0.5f, beside = std::fabs(dot(to, r));
+        if (before > -1.0f && before < room && beside < wide && std::fabs(to.y) < 3.0f) { room = std::max(before, 0.0f); }
+    };
+    world().each<Car>([&](const Car& other) { if (&other != this) { consider(other.transform().worldPosition(), other.length_ * 0.5f, 1.9f); } });
+    world().each<Person>([&](const Person& other) { if (!other.isSeated() && !other.isDead()) { consider(other.transform().worldPosition(), 0.3f, 1.5f); } });
+    world().each<RailCar>([&](const RailCar& other) { if (other.line != "el") { consider(other.transform().worldPosition(), 5.6f, 2.2f); } });
+    return room;
+}
+
+void Car::steer(float step)
+{
+    Vehicle& vehicle = *entity().get<Vehicle>();
+    const Vector3 here = transform().worldPosition(), f = ahead(), r{-f.z, 0.0f, f.x};
+    const float now = vehicle.speed();
+    const Entity* prey = world().find(chased_);
+    const Game* game = theOnly<Game>(world());
+
+    float wanted = cruise;
+    Vector3 target = here + f * 10.0f;
+    // After somebody who is near: straight at them. Otherwise by the streets.
+    const bool direct = prey != nullptr && flatDistance(prey->transform().worldPosition(), here) < 30.0f;
+    if (direct)
+    {
+        target = prey->transform().worldPosition();
+        const float away = flatDistance(target, here);
+        wanted = away < 9.0f ? 0.0f : 20.0f;
+        routed_ = false;
+    }
+    else if (!trail_.empty())
+    {
+        // A road in the country: from point to point, slower where it bends.
+        while (flatDistance(trail_[trailAt_], here) < 9.0f + now * 0.25f)
+        {
+            ++passed_;
+            if (trailAt_ + 1 >= trail_.size() && !round_) { arrived_ = true; break; }
+            trailAt_ = (trailAt_ + 1) % trail_.size();
+        }
+        target = trail_[trailAt_];
+        if (lane_ != 0.0f)
+        {
+            const Vector3 along = normalize(flat(target - trail_[(trailAt_ + trail_.size() - 1) % trail_.size()]));
+            target += Vector3{-along.z, 0.0f, along.x} * lane_;
+        }
+        const Vector3 after = trail_[(trailAt_ + 3) % trail_.size()];
+        const float bend = std::fabs(std::remainder(headingOf(after - target) - headingOf(target - here), 2.0f * kPi));
+        wanted = arrived_ ? 0.0f : cruise * std::clamp(1.0f - bend * 0.9f, 0.45f, 1.0f);
+        routed_ = false;
+    }
+    else if (hasGoal_ && flatDistance(goal_, here) < 16.0f)
+    {
+        target = goal_;
+        const float away = flatDistance(goal_, here);
+        wanted = std::min(away * 0.6f, 6.0f);
+        if (away < 3.5f) { wanted = 0.0f; arrived_ = true; }
+        routed_ = false;
+    }
+    else
+    {
+        if (!routed_)
+        {
+            // Into the nearest lane that leads away from here.
+            const Roads::Crossing near = Roads::nearest(here);
+            int best = 0;
+            float most = -2.0f;
+            for (int way = 0; way < 4; ++way) { if (Roads::leads(near, way) && dot(Roads::wayOf(way), f) > most) { most = dot(Roads::wayOf(way), f); best = way; } }
+            route(near, best, std::max(dot(here - near.at(), Roads::wayOf(best)) + 6.0f, 9.0f));
+        }
+        while (next_ < points_.size() && (flatDistance(points_[next_], here) < 4.5f || dot(points_[next_] - here, f) < 0.0f && flatDistance(points_[next_], here) < 12.0f)) { ++next_; }
+        if (next_ >= points_.size())
+        {
+            route(Roads::next(from_, way_), then_, City::kRoad * 0.5f + 6.0f);
+        }
+        target = points_[std::min(next_, points_.size() - 1)];
+        const bool turning = next_ > line_ && way_ != then_;
+        if (prey != nullptr || hasGoal_) { wanted = hasGoal_ ? cruise : 21.0f; }
+        if (turning || (next_ == line_ && way_ != then_ && flatDistance(points_[line_], here) < 12.0f)) { wanted = std::min(wanted, 5.0f); }
+        // A red light, for those who are not in a hurry.
+        if (next_ <= line_ && prey == nullptr && game != nullptr && !Roads::isGreen(Roads::next(from_, way_), way_ % 2 == 0, world().time()))
+        {
+            const float line = dot(points_[line_] - here, f) - length_ * 0.5f;
+            if (line < 30.0f) { wanted = std::min(wanted, std::max(line - 0.5f, 0.0f) * 0.75f); }
+        }
+    }
+    const float room = roomAhead(8.0f + now * 2.2f);
+    wanted = std::min(wanted, std::max(room - 2.5f, 0.0f) * 0.8f);
+
+    const Vector3 to = flat(target - here);
+    const float aside = dot(to, r), before = dot(to, f);
+    vehicle.steering = std::clamp(std::atan2(aside, std::max(before, 0.5f)) * 1.8f, -1.0f, 1.0f);
+    if (now < wanted - 0.4f) { vehicle.throttle = std::clamp((wanted - now) * 0.5f, 0.15f, prey != nullptr || !trail_.empty() ? 1.0f : 0.7f); vehicle.brake = 0.0f; vehicle.handBrake = 0.0f; }
+    else if (now > wanted + 0.8f) { vehicle.throttle = 0.0f; vehicle.brake = std::clamp((now - wanted) * 0.35f, 0.1f, 1.0f); vehicle.handBrake = 0.0f; }
+    else { vehicle.throttle = 0.0f; vehicle.brake = wanted < 0.3f ? 0.6f : 0.0f; vehicle.handBrake = wanted < 0.3f && now < 0.4f ? 1.0f : 0.0f; }
+    stuck_ = wanted > 2.0f && now < 0.4f ? stuck_ + step : room < 3.0f || wanted <= 2.0f ? stuck_ * 0.98f : 0.0f;
+    if (wanted < 0.5f && room < 4.0f) { horn_ += step; if (horn_ > 5.0f) { horn_ = -dice().between(2.0f, 9.0f); playSound(entity(), "Horn"); } }
+}
+
+void Car::knockDown()
+{
+    const float now = speed();
+    if (std::fabs(now) < 2.5f) { return; }
+    const Vector3 here = transform().worldPosition(), f = ahead() * (now > 0.0f ? 1.0f : -1.0f), r{-f.z, 0.0f, f.x};
+    Game* game = theOnly<Game>(world());
+    world().each<Person>([&](Person& one) {
+        if (one.isSeated() || one.isDead()) { return; }
+        const Vector3 to = one.transform().worldPosition() - here;
+        const float before = dot(to, f), beside = std::fabs(dot(to, r));
+        if (before < 0.4f || before > length_ * 0.5f + 0.7f || beside > 1.05f || std::fabs(to.y) > 1.6f) { return; }
+        Person* by = atWheel();
+        one.hurt(std::fabs(now) * 7.0f, by != nullptr ? &by->entity() : nullptr, here);
+        playSound(entity(), "Bump");
+        if (driver == Driver::Player && game != nullptr) { game->crime(2, here, "ran somebody down"); }
+    });
+}
+
+void Car::onFixedUpdate(float step)
+{
+    Vehicle* vehicle = entity().get<Vehicle>();
+    const RigidBody* body = entity().get<RigidBody>();
+    if (vehicle == nullptr || body == nullptr) { return; }
+    // A blow is a speed that is gone within one step.
+    const float lost = length(body->velocity - lastVelocity_);
+    lastVelocity_ = body->velocity;
+    if (lost > 2.2f && noise_ <= 0.0f)
+    {
+        noise_ = 0.35f;
+        playSound(entity(), lost > 5.0f ? "Crash" : "Bump");
+        hurt((lost - 2.0f) * 4.0f, nullptr);
+        if (Game* game = theOnly<Game>(world()); game != nullptr && driver == Driver::Player && lost > 4.0f) { game->crashed(lost); }
+    }
+    noise_ = std::max(noise_ - step, 0.0f);
+    knockDown();
+    if (isWreck()) { vehicle->throttle = 0.0f; vehicle->brake = 0.4f; return; }
+    const bool driven = driver == Driver::Traffic || driver == Driver::Police || driver == Driver::Script || driver == Driver::Chase;
+    if (driven && atWheel() != nullptr && !atWheel()->isDead()) { steer(step); }
+    else if (driver != Driver::Player) { vehicle->throttle = 0.0f; vehicle->steering = 0.0f; vehicle->brake = 0.0f; vehicle->handBrake = 1.0f; }
+}
+
+void Car::onUpdate(float elapsed)
+{
+    Vehicle* vehicle = entity().get<Vehicle>();
+    if (vehicle == nullptr || elapsed <= 0.0f) { return; }
+    const Game* game = theOnly<Game>(world());
+    const bool manned = atWheel() != nullptr && !atWheel()->isDead() && !isWreck();
+    if (driver == Driver::Player && manned)
+    {
+        const bool free = game == nullptr || game->playerActs();
+        vehicle->throttle = free ? input().axis("MoveY") : 0.0f;
+        // The limiter keeps it under what the police of Port Merrow let pass: no more gas from there on.
+        if (free && input().wasPressed("Limiter")) { limited_ = !limited_; }
+        if (limited_ && vehicle->throttle > 0.0f) { vehicle->throttle *= std::clamp((kLimit - vehicle->speed()) / 1.5f, 0.0f, 1.0f); }
+        vehicle->steering = free ? input().axis("MoveX") : 0.0f;
+        vehicle->handBrake = !free || input().isDown("HandBrake") ? 1.0f : 0.0f;
+        vehicle->brake = 0.0f;
+        if (free && input().wasPressed("Horn")) { playSound(entity(), "Horn"); }
+    }
+    // The engine is heard from when somebody starts it.
+    if (const Entity* engine = childOf(entity(), "Engine"))
+    {
+        if (AudioSource* source = engine->get<AudioSource>())
+        {
+            // One's own engine is heard as one hears it at the wheel, not from where the picture is taken.
+            if (manned != running_) { running_ = manned; source->is3D = driver != Driver::Player; if (manned) { source->play(); } else { source->stop(); } }
+            source->volume = (driver == Driver::Player ? 0.4f : 0.3f) + 0.55f * vehicle->engine();
+            source->pitch = std::clamp(-0.4f + 1.15f * vehicle->engine(), -1.0f, 1.0f);
+        }
+    }
+    float sliding = 0.0f;
+    for (const Entity* child : entity().children()) { if (const Wheel* wheel = child->get<Wheel>()) { sliding = std::max(sliding, wheel->onGround() ? wheel->sliding() : 0.0f); } }
+    if (const Entity* skid = childOf(entity(), "Skid"))
+    {
+        if (AudioSource* source = skid->get<AudioSource>())
+        {
+            const float loud = std::clamp((sliding - 2.5f) * 0.15f, 0.0f, 0.6f);
+            if (loud > 0.0f && source->volume <= 0.0f) { source->play(); }
+            if (loud <= 0.0f && source->volume > 0.0f) { source->stop(); }
+            source->volume = loud;
+        }
+    }
+    // Those who are after somebody shoot from the window when they are near enough, if the man beside the driver has a gun.
+    if (driver == Driver::Chase && manned)
+    {
+        volley_ -= elapsed;
+        Entity* prey = world().find(chased_);
+        const Entity* place = childOf(entity(), "Seat2");
+        Person* gunman = place != nullptr && !place->children().empty() ? place->children().front()->get<Person>() : nullptr;
+        if (prey != nullptr && gunman != nullptr && !gunman->isDead() && gunman->arm >= Arm::Pistol && volley_ <= 0.0f && flatDistance(prey->transform().worldPosition(), transform().worldPosition()) < 30.0f)
+        {
+            volley_ = gunman->arm == Arm::Tommy ? 0.22f : 0.7f;
+            playSound(gunman->entity(), gunman->arm == Arm::Tommy ? "Burst" : "Shot");
+            if (dice().chance(0.45f))
+            {
+                if (Car* struck = prey->get<Car>()) { struck->hurt(1.3f, &gunman->entity()); }
+                else if (Person* one = prey->get<Person>()) { one->hurt(9.0f, &gunman->entity(), transform().worldPosition()); }
+                if (Game* told = theOnly<Game>(world())) { told->spark(prey->transform().worldPosition() + Vector3{dice().between(-0.8f, 0.8f), dice().between(0.6f, 1.5f), dice().between(-0.8f, 0.8f)}, {0.0f, 1.0f, 0.0f}, false); }
+            }
+        }
+    }
+    if (Entity* lamps = childOf(entity(), "Lamps")) { lamps->setEnabled(manned && game != nullptr && game->isDark()); }
+    if (Entity* smoke = childOf(entity(), "Smoke")) { smoke->setEnabled(health < 45.0f); }
+    if (Entity* siren = childOf(entity(), "Siren"))
+    {
+        if (AudioSource* source = siren->get<AudioSource>())
+        {
+            const bool wails = manned && world().find(chased_) != nullptr;
+            if (wails && source->volume < 0.5f) { source->volume = 0.6f; source->play(); }
+            if (!wails && source->volume > 0.5f) { source->volume = 0.4f; source->stop(); }
+        }
+    }
+}

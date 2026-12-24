@@ -1,0 +1,7 @@
+/build*/
+/dist/
+/Scenes/Dev/Look.cnascene
+/Scenes/Dev/Show.cnascene
+/Scenes/Dev/People.cnascene
+__pycache__/
+*.pyc

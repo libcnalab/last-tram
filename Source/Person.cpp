@@ -1,0 +1,602 @@
+// SPDX-License-Identifier: MIT
+#include "Person.hpp"
+
+#include "Rail.hpp"
+
+#include "Car.hpp"
+#include "Game.hpp"
+#include "Moves.hpp"
+#include "Roads.hpp"
+
+CNA_GAMEPLAY_COMPONENT(Person, "LastTram.Person")
+CNA_GAMEPLAY_COMPONENT(Usable, "LastTram.Usable")
+
+namespace
+{
+    struct ArmInfo { const char* held; const char* sound; float damage, every, spread, reach; int rounds, pellets; float reload; };
+    constexpr ArmInfo kArms[] = {
+        {"", "", 0, 1, 0, 0, 0, 0, 0},
+        {"", "Blow", 10, 0.55f, 0, 1.3f, 0, 0, 0},
+        {"Bat", "Blow", 28, 0.8f, 0, 1.8f, 0, 0, 0},
+        {"Pistol", "Shot", 30, 0.42f, 0.02f, 70, 7, 1, 1.4f},
+        {"Shotgun", "Blast", 15, 0.9f, 0.075f, 40, 2, 8, 2.0f},
+        {"Tommy", "Burst", 20, 0.095f, 0.045f, 70, 50, 1, 2.6f},
+    };
+    const ArmInfo& infoOf(Arm arm) { return kArms[static_cast<int>(arm)]; }
+    float paceOf(std::string_view clip)
+    {
+        for (const MoveInfo& move : kMoves) { if (clip == move.name) { return move.speed; } }
+        return 1.0f;
+    }
+}
+
+void Person::describe(ComponentType<Person>& type)
+{
+    type.field("health", &Person::health);
+    type.enumField("faction", &Person::faction, {{"Civilian", Faction::Civilian}, {"Police", Faction::Police}, {"Friends", Faction::Friends}, {"Rivals", Faction::Rivals}, {"Player", Faction::Player}});
+    type.enumField("arm", &Person::arm, {{"None", Arm::None}, {"Fists", Arm::Fists}, {"Bat", Arm::Bat}, {"Pistol", Arm::Pistol}, {"Shotgun", Arm::Shotgun}, {"Tommy", Arm::Tommy}});
+    type.enumField("mind", &Person::mind, {{"None", Mind::None}, {"Stroll", Mind::Stroll}, {"Stand", Mind::Stand}, {"Guard", Mind::Guard}, {"Attack", Mind::Attack}, {"Follow", Mind::Follow}, {"Flee", Mind::Flee}, {"Cower", Mind::Cower}});
+    type.field("walk", &Person::walk).tooltip("The animation it walks with: Walk, WalkCasual, WalkStern, WalkLady, Limp.");
+    type.field("idle", &Person::idle).tooltip("The animation it stands with: Idle, Wait, Talk, Argue, Smoke, Sad.");
+    type.field("accuracy", &Person::accuracy).range(0.0f, 1.0f);
+    type.field("sight", &Person::sight).tooltip("How far it sees, in metres.");
+    type.field("follows", &Person::follows);
+    type.field("keep", &Person::keep).tooltip("Stays when it is far away or dead: somebody of a mission.");
+}
+
+void Usable::describe(ComponentType<Usable>& type)
+{
+    type.field("prompt", &Usable::prompt).tooltip("What the player is told: Talk, Open, Take.");
+    type.field("signal", &Usable::signal).tooltip("What a Sequence's \"wait for\" waits for.");
+    type.field("reach", &Usable::reach);
+    type.field("once", &Usable::once);
+}
+
+void Person::become(Mind wanted)
+{
+    mind = wanted;
+    if (wanted == Mind::Attack) { calm_ = Mind::Guard; mood_ = 8.0f; }
+    else if (wanted != Mind::Flee && wanted != Mind::Cower) { calm_ = wanted; }
+    look_ = 0.0f;
+}
+
+int Person::roundsOf(Arm arm) { return infoOf(arm).rounds; }
+
+void Person::onStart()
+{
+    const Vector3 ahead = rotate(transform().world().rotation, {0.0f, 0.0f, 1.0f});
+    heading_ = headingOf(ahead);
+    before_ = transform().worldPosition();
+    loaded_ = infoOf(arm).rounds;
+    calm_ = mind == Mind::Attack ? Mind::Guard : mind == Mind::Flee || mind == Mind::Cower ? Mind::Stand : mind;
+    lane_ = dice().between(-1.0f, 1.0f);
+    pace_ = paceOf(walk) * dice().between(0.92f, 1.08f);
+    look_ = dice().share() * 0.4f;
+}
+
+Vector3 Person::chest() const { return transform().worldPosition() + Vector3{0.0f, seated_ ? 0.7f : crouched_ ? 0.8f : 1.35f, 0.0f}; }
+
+void Person::crouch(bool down)
+{
+    if (down == crouched_ || seated_ || isDead()) { return; }
+    crouched_ = down;
+    // What can be hit of it is as high as it is now.
+    if (CapsuleCollider* body = entity().get<CapsuleCollider>()) { body->height = down ? 1.15f : 1.78f; body->center.y = body->height * 0.5f; }
+}
+
+bool Person::isFoeOf(const Person& other) const
+{
+    if (&other == this || other.isDead()) { return false; }
+    const auto ours = [](Faction f) { return f == Faction::Player || f == Faction::Friends; };
+    if (faction == Faction::Rivals) { return ours(other.faction); }
+    if (ours(faction)) { return other.faction == Faction::Rivals || (faction == Faction::Friends && other.faction == Faction::Police && false); }
+    if (faction == Faction::Police)
+    {
+        const Game* game = theOnly<Game>(world());
+        return other.faction == Faction::Player && game != nullptr && game->wanted() >= 2;
+    }
+    return false;
+}
+
+bool Person::sees(const Vector3& point, const Entity* whom) const
+{
+    const Vector3 from = chest() + Vector3{0.0f, 0.25f, 0.0f}, way = point - from;
+    const float far = length(way);
+    if (far > sight) { return false; }
+    if (far < 0.5f) { return true; }
+    const auto hit = raycast(world(), from, way * (1.0f / far), far, &entity());
+    if (!hit) { return true; }
+    // What is in the way may be the one looked at, or the car they sit in.
+    for (const Entity* at = hit->entity; at != nullptr; at = at->parent()) { if (at == whom) { return true; } }
+    for (const Entity* at = whom; at != nullptr; at = at->parent()) { if (at == hit->entity) { return true; } }
+    return hit->distance > far - 0.6f;
+}
+
+Person* Person::findFoe()
+{
+    Person* nearest = nullptr;
+    float best = sight;
+    const Vector3 here = transform().worldPosition();
+    world().each<Person>([&](Person& other) {
+        if (!isFoeOf(other)) { return; }
+        const float away = length(other.transform().worldPosition() - here);
+        if (away < best && sees(other.chest(), &other.entity())) { best = away; nearest = &other; }
+    });
+    return nearest;
+}
+
+void Person::take(Arm which)
+{
+    if (arm == which) { return; }
+    arm = which;
+    loaded_ = infoOf(arm).rounds;
+    reloading_ = 0.0f;
+    ready_ = 0.3f;
+}
+
+void Person::aim(std::optional<Vector3> at) { aimed_ = arm >= Arm::Pistol ? at : std::nullopt; }
+
+void Person::reload()
+{
+    const ArmInfo& info = infoOf(arm);
+    if (info.rounds == 0 || loaded_ == info.rounds || reloading_ > 0.0f) { return; }
+    if (faction == Faction::Player && spare <= 0) { return; }
+    reloading_ = info.reload;
+    playSound(entity(), "Reload");
+}
+
+void Person::act(const std::string& clip)
+{
+    if (ModelAnimation* animation = entity().get<ModelAnimation>())
+    {
+        animation->playOver("Spine", clip, false);
+        acting_ = 0.6f;
+    }
+}
+
+bool Person::fire(const Vector3& at)
+{
+    const ArmInfo& info = infoOf(arm);
+    if (arm == Arm::None || isDead() || ready_ > 0.0f || reloading_ > 0.0f) { return false; }
+    ready_ = info.every;
+    const Vector3 from = chest() + aheadOf(heading_) * 0.35f + Vector3{0.0f, 0.1f, 0.0f};
+    Game* game = theOnly<Game>(world());
+    if (arm <= Arm::Bat)
+    {
+        act(dice().chance(0.5f) ? "Punch" : "Punch2");
+        playSound(entity(), "Swing");
+        // Whoever stands before it, within reach.
+        Person* struck = nullptr;
+        float best = info.reach;
+        world().each<Person>([&](Person& other) {
+            if (&other == this || other.isDead()) { return; }
+            const Vector3 to = other.transform().worldPosition() - transform().worldPosition();
+            const float away = length(flat(to));
+            if (away < best && std::fabs(to.y) < 1.5f && dot(normalize(flat(to)), aheadOf(heading_)) > 0.5f) { best = away; struck = &other; }
+        });
+        if (struck != nullptr) { struck->hurt(info.damage, &entity(), transform().worldPosition()); playSound(entity(), "Blow"); }
+        if (game != nullptr && struck != nullptr && faction == Faction::Player) { game->crime(struck->faction == Faction::Police ? 3 : 1, transform().worldPosition(), "assault"); }
+        return true;
+    }
+    if (loaded_ <= 0) { playSound(entity(), "Empty"); reload(); return false; }
+    --loaded_;
+    playSound(entity(), info.sound);
+    flash_ = 0.07f;
+    if (ModelAnimation* animation = entity().get<ModelAnimation>(); animation != nullptr && arm != Arm::Tommy) { acting_ = 0.2f; }
+    Vector3 way = at - from;
+    const float far = std::max(length(way), 0.01f);
+    way = way * (1.0f / far);
+    const Vector3 side = normalize(cross(way, {0.0f, 1.0f, 0.0f})), up = cross(side, way);
+    for (int pellet = 0; pellet < info.pellets; ++pellet)
+    {
+        const float wide = (info.spread + (1.0f - accuracy) * 0.07f) * (crouched_ ? 0.6f : 1.0f);
+        const Vector3 shot = normalize(way + side * dice().between(-wide, wide) + up * dice().between(-wide, wide));
+        const auto hit = raycast(world(), from, shot, info.reach, &entity());
+        if (!hit) { continue; }
+        Person* struck = nullptr;
+        Car* dented = nullptr;
+        RailCar* railed = nullptr;
+        for (Entity* one = hit->entity; one != nullptr && struck == nullptr && dented == nullptr && railed == nullptr; one = one->parent()) { struck = one->get<Person>(); dented = one->get<Car>(); railed = one->get<RailCar>(); }
+        if (struck != nullptr && struck != this) { struck->hurt(info.damage * (hit->point.y - struck->transform().worldPosition().y > 1.5f ? 2.2f : 1.0f), &entity(), from); }
+        else if (dented != nullptr) { dented->hurt(info.damage * 0.25f, &entity()); }
+        else if (railed != nullptr) { railed->hurt(info.damage * 0.6f, &entity()); }
+        if (game != nullptr) { game->spark(hit->point, hit->normal, struck != nullptr); }
+    }
+    if (game != nullptr) { game->shotFired(from, entity()); }
+    return true;
+}
+
+void Person::hear(const Vector3& where, Entity* by)
+{
+    if (isDead() || seated_ || by == &entity()) { return; }
+    const float away = length(where - transform().worldPosition());
+    if (faction == Faction::Civilian && away < 34.0f && mind != Mind::None)
+    {
+        threat_ = where;
+        mind = dice().chance(0.25f) && away < 9.0f ? Mind::Cower : Mind::Flee;
+        mood_ = dice().between(7.0f, 12.0f);
+    }
+    else if ((mind == Mind::Guard || mind == Mind::Stand || mind == Mind::Stroll) && faction != Faction::Civilian && away < 60.0f)
+    {
+        const Person* shooter = by != nullptr ? by->get<Person>() : nullptr;
+        if (shooter != nullptr && isFoeOf(*shooter)) { foe_ = by->handle(); mind = Mind::Attack; mood_ = 8.0f; }
+    }
+}
+
+void Person::hurt(float amount, Entity* by, const Vector3& from)
+{
+    if (isDead() || (unhurt && amount < 10000.0f)) { return; }
+    // One against many: what hits the player hits less hard.
+    health -= faction == Faction::Player ? amount * 0.4f : faction == Faction::Friends ? amount * 0.6f : amount;
+    Game* game = theOnly<Game>(world());
+    Person* attacker = by != nullptr ? by->get<Person>() : nullptr;
+    if (attacker != nullptr && attacker->faction == Faction::Player && game != nullptr && faction != Faction::Rivals)
+    {
+        game->crime(faction == Faction::Police ? 3 : 2, transform().worldPosition(), "assault");
+    }
+    if (health <= 0.0f) { die(from); return; }
+    act("Hit");
+    if (faction == Faction::Civilian && mind != Mind::None) { threat_ = from; mind = Mind::Flee; mood_ = 10.0f; }
+    else if (attacker != nullptr && mind != Mind::None && faction != Faction::Player && attacker->faction != faction) { foe_ = by->handle(); mind = Mind::Attack; mood_ = 8.0f; }
+}
+
+void Person::die(const Vector3& from)
+{
+    health = 0.0f;
+    aimed_.reset();
+    wish_ = {};
+    if (seated_) { seated_ = false; }
+    if (ModelAnimation* animation = entity().get<ModelAnimation>())
+    {
+        animation->stopOver("Spine");
+        // Away from what struck it.
+        const bool behind = dot(flat(from - transform().worldPosition()), aheadOf(heading_)) < 0.0f;
+        animation->speed = 1.0f;
+        animation->play(behind ? "FallFace" : "FallBack", false);
+    }
+    for (const std::unique_ptr<Component>& component : entity().components())
+    {
+        if (dynamic_cast<Collider*>(component.get()) != nullptr || dynamic_cast<Character*>(component.get()) != nullptr) { component->setEnabled(false); }
+    }
+    if (Game* game = theOnly<Game>(world())) { game->died(*this); }
+}
+
+void Person::sitIn(Entity& seat, bool driving, bool stands)
+{
+    crouch(false);
+    seated_ = true;
+    driving_ = driving;
+    standing_ = stands;
+    wish_ = {};
+    aimed_.reset();
+    for (const std::unique_ptr<Component>& component : entity().components())
+    {
+        if (dynamic_cast<Collider*>(component.get()) != nullptr || dynamic_cast<Character*>(component.get()) != nullptr) { component->setEnabled(false); }
+    }
+    entity().setParent(&seat, false);
+    transform().position = {};
+    transform().rotation = {};
+}
+
+void Person::walkIn(Entity& car, const Vector3& at, float halfWidth, float halfLength)
+{
+    sitIn(car, false, true);
+    inside_ = true;
+    aisleWide_ = halfWidth;
+    aisleLong_ = halfLength;
+    transform().position = {std::clamp(at.x, -halfWidth, halfWidth), at.y, std::clamp(at.z, -halfLength, halfLength)};
+    turnedIn_ = 0.0f;
+}
+
+void Person::standUp(const Vector3& at, float heading)
+{
+    seated_ = false;
+    inside_ = false;
+    entity().setParent(nullptr, false);
+    transform().position = at;
+    heading_ = heading;
+    transform().rotation = turned(heading_);
+    before_ = at;
+    if (isDead()) { return; }
+    for (const std::unique_ptr<Component>& component : entity().components())
+    {
+        if (dynamic_cast<Collider*>(component.get()) != nullptr || dynamic_cast<Character*>(component.get()) != nullptr) { component->setEnabled(true); }
+    }
+}
+
+void Person::stroll(int column, int row, int side, float along, int direction)
+{
+    column_ = column; row_ = row; side_ = side & 3; along_ = along; direction_ = direction >= 0 ? 1 : -1;
+    crossing_ = false;
+    mind = Mind::Stroll;
+    calm_ = Mind::Stroll;
+    const Vector3 from = Roads::corner(column_, row_, direction_ > 0 ? side_ : side_ + 1), to = Roads::corner(column_, row_, direction_ > 0 ? side_ + 1 : side_);
+    const Vector3 way = normalize(to - from);
+    transform().setWorldPosition(from + way * along_ + Vector3{-way.z, 0.0f, way.x} * lane_);
+    heading_ = headingOf(way);
+    transform().rotation = turned(heading_);
+    before_ = transform().worldPosition();
+}
+
+void Person::walkRound(float elapsed)
+{
+    // Along one side of the block, from corner to corner; at the corner, round it or over the street.
+    const Vector3 from = Roads::corner(column_, row_, direction_ > 0 ? side_ : side_ + 1), to = Roads::corner(column_, row_, direction_ > 0 ? side_ + 1 : side_);
+    Vector3 way = to - from;
+    float far = length(way);
+    way = way * (1.0f / far);
+    if (crossing_) { far = City::kRoad + City::kWalk; }
+    along_ += speed_ * elapsed;
+    if (along_ >= far)
+    {
+        along_ = 0.0f;
+        if (crossing_) { crossing_ = false; }
+        else
+        {
+            // Straight on means the block beyond the street, if there is one.
+            const int ahead = direction_ > 0 ? side_ : (side_ + 2) & 3;  // 0 east, 1 south, 2 west, 3 north
+            const int column = column_ + Roads::kWays[ahead][0], row = row_ + Roads::kWays[ahead][1];
+            if (dice().chance(0.45f) && Roads::hasPavement(column, row)) { column_ = column; row_ = row; crossing_ = true; }
+            else { side_ = (side_ + (direction_ > 0 ? 1 : 3)) & 3; }
+        }
+        return;
+    }
+    const Vector3 right{-way.z, 0.0f, way.x};
+    const Vector3 begin = crossing_ ? Roads::corner(column_, row_, direction_ > 0 ? side_ : side_ + 1) - way * far : from;
+    const Vector3 target = begin + way * std::min(along_ + 1.5f, far + 1.0f) + right * lane_;
+    const Vector3 here = transform().worldPosition();
+    Vector3 to_ = flat(target - here);
+    const float gap = length(to_);
+    if (gap > 6.0f) { stroll(column_, row_, side_, along_, direction_); return; }  // Pushed far off its way: back onto it.
+    to_ = gap > 0.01f ? to_ * (1.0f / gap) : way;
+    // Round what stands in the way.
+    look_ -= elapsed;
+    if (look_ <= 0.0f)
+    {
+        look_ = 0.25f;
+        const auto wall = raycast(world(), here + Vector3{0.0f, 0.6f, 0.0f}, to_, 1.3f, &entity());
+        if (wall && dodge_ <= 0.0f) { dodge_ = 0.9f; aside_ = (entity().handle().index & 1) != 0 ? 1.0f : -1.0f; }
+    }
+    if (dodge_ > 0.0f) { dodge_ -= elapsed; to_ = normalize(to_ * 0.45f + Vector3{-to_.z, 0.0f, to_.x} * aside_); }
+    go(to_ * pace_);
+}
+
+void Person::fight(float elapsed)
+{
+    const Entity* against = world().find(foe_);
+    Person* foe = against != nullptr ? against->get<Person>() : nullptr;
+    look_ -= elapsed;
+    if ((foe == nullptr || foe->isDead()) && look_ <= 0.0f)
+    {
+        look_ = 0.35f;
+        foe = findFoe();
+        foe_ = foe != nullptr ? foe->entity().handle() : EntityHandle{};
+    }
+    if (foe == nullptr || foe->isDead())
+    {
+        aim(std::nullopt);
+        mood_ -= elapsed;
+        go({});
+        if (mind == Mind::Attack && mood_ <= 0.0f) { mind = calm_; }
+        return;
+    }
+    mood_ = 6.0f;
+    mind = Mind::Attack;
+    const Vector3 here = transform().worldPosition(), there = foe->transform().worldPosition();
+    Vector3 to = flat(there - here);
+    const float away = length(to);
+    to = away > 0.01f ? to * (1.0f / away) : aheadOf(heading_);
+    face(headingOf(to));
+    const bool clear = sees(foe->chest(), &foe->entity());
+    if (arm <= Arm::Bat)
+    {
+        if (arm == Arm::None) { arm = Arm::Fists; }
+        go(away > 1.1f ? to * 3.4f : Vector3{});
+        if (away < infoOf(arm).reach - 0.2f) { (void)fire(foe->chest()); }
+        return;
+    }
+    // With a gun: near enough to hit, far enough to live, and never still for long.
+    aim(clear ? std::optional<Vector3>{foe->chest()} : std::nullopt);
+    aside_ -= elapsed;
+    if (aside_ <= 0.0f) { aside_ = dice().between(1.2f, 3.0f); dodge_ = dice().between(-1.0f, 1.0f); }
+    Vector3 step = Vector3{-to.z, 0.0f, to.x} * (std::fabs(dodge_) > 0.4f ? dodge_ * 1.3f : 0.0f);
+    if (!clear || away > 16.0f) { step = to * 3.2f; }
+    else if (away < 5.0f) { step = step - to * 1.6f; }
+    // Not through a wall.
+    if (length(step) > 0.1f && raycast(world(), here + Vector3{0.0f, 0.6f, 0.0f}, normalize(step), 0.9f, &entity())) { step = {}; }
+    go(step);
+    if (clear && std::fabs(std::remainder(headingOf(to) - heading_, 2.0f * kPi)) < 0.35f)
+    {
+        // Slower than the weapon could: somebody who is shot at aims again.
+        // A gun with a drum is fired in bursts, with a breath between them.
+        const bool burst = std::fmod(static_cast<float>(world().time()) + static_cast<float>(entity().handle().index) * 0.37f, 2.6f) < 0.5f;
+        if (ready_ <= 0.0f && dice().chance(arm == Arm::Tommy ? (burst ? 0.8f : 0.0f) : 0.035f + accuracy * 0.03f)) { (void)fire(foe->chest() + Vector3{0.0f, dice().between(-0.3f, 0.2f), 0.0f}); }
+    }
+}
+
+void Person::think(float elapsed)
+{
+    switch (mind)
+    {
+        case Mind::None: break;
+        case Mind::Stroll: walkRound(elapsed); break;
+        case Mind::Stand: go({}); break;
+        case Mind::Guard:
+        case Mind::Attack: fight(elapsed); break;
+        case Mind::Follow:
+        {
+            const Entity* leader = follows.get();
+            if (leader == nullptr) { go({}); break; }
+            fight(elapsed);
+            if (mind == Mind::Attack) { if (world().find(foe_) != nullptr) { break; } mind = Mind::Follow; }
+            mind = Mind::Follow;
+            const Vector3 to = flat(leader->transform().worldPosition() - transform().worldPosition());
+            const float away = length(to);
+            // Stairs are narrow, and one who follows may miss them: who has stayed below for long is let come up.
+            apart_ = std::fabs(leader->transform().worldPosition().y - transform().worldPosition().y) > 1.8f && away < 9.0f ? apart_ + elapsed : 0.0f;
+            if ((away > 40.0f || apart_ > 3.0f) && !seated_) { transform().setWorldPosition(leader->transform().worldPosition() - (away > 0.2f ? normalize(to) : aheadOf(heading_)) * 1.2f); before_ = transform().worldPosition(); apart_ = 0.0f; }
+            go(away > 2.6f ? normalize(to) * (away > 7.0f ? 4.0f : 1.6f) : Vector3{});
+            break;
+        }
+        case Mind::Flee:
+        {
+            mood_ -= elapsed;
+            Vector3 away = flat(transform().worldPosition() - threat_);
+            away = length(away) > 0.1f ? normalize(away) : aheadOf(heading_);
+            look_ -= elapsed;
+            if (look_ <= 0.0f)
+            {
+                look_ = 0.3f;
+                if (raycast(world(), transform().worldPosition() + Vector3{0.0f, 0.6f, 0.0f}, away, 1.6f, &entity())) { aside_ = aside_ >= 0.0f ? -1.0f : 1.0f; dodge_ = 1.2f; }
+            }
+            if (dodge_ > 0.0f) { dodge_ -= elapsed; away = Vector3{-away.z, 0.0f, away.x} * aside_; }
+            go(away * 3.6f);
+            if (mood_ <= 0.0f) { mind = calm_; if (mind == Mind::Stroll) { const Roads::Crossing near = Roads::nearest(transform().worldPosition()); stroll(std::min(near.i, City::kColumns - 1), std::min(near.j, City::kRows - 1), 0, 2.0f, 1); } }
+            break;
+        }
+        case Mind::Cower:
+            go({});
+            mood_ -= elapsed;
+            if (mood_ <= 0.0f) { mind = calm_; }
+            break;
+    }
+}
+
+void Person::move(float elapsed)
+{
+    // On a seat one looks where the seat looks, whichever way one came to it.
+    if (seated_ && inside_)
+    {
+        // On the floor of a car that moves: where it wishes to go is turned into the car's own measure, and it stays
+        // on the strip between the benches.
+        const Entity* car = entity().parent();
+        const Quaternion q = car != nullptr ? car->transform().world().rotation : Quaternion{};
+        const Vector3 wish = rotate(Quaternion{-q.x, -q.y, -q.z, q.w}, wish_);
+        Vector3 place = transform().position + Vector3{wish.x, 0.0f, wish.z} * elapsed;
+        place.x = std::clamp(place.x, -aisleWide_, aisleWide_);
+        place.z = std::clamp(place.z, -aisleLong_, aisleLong_);
+        transform().position = place;
+        const float pace = length(flat(wish));
+        speed_ += (pace - speed_) * std::min(elapsed * 10.0f, 1.0f);
+        if (pace > 0.2f) { turnedIn_ = turnTowards(turnedIn_, headingOf(wish), elapsed * 7.0f); }
+        transform().rotation = turned(turnedIn_);
+        before_ = transform().worldPosition();
+        return;
+    }
+    if (seated_)
+    {
+        transform().rotation = {};
+        before_ = transform().worldPosition();
+        speed_ = 0.0f;
+        return;
+    }
+    Character* body = entity().get<Character>();
+    const Vector3 here = transform().worldPosition();
+    const float wanted = length(wish_);
+    if (body != nullptr && body->isEnabled()) { body->walk = wish_; }
+    else if (!seated_)
+    {
+        Vector3 next = here + wish_ * elapsed;
+        // The ground below: a kerb, a stair, the floor of a tram.
+        const auto ground = raycast(world(), next + Vector3{0.0f, 0.7f, 0.0f}, {0.0f, -1.0f, 0.0f}, 2.2f, &entity());
+        if (ground) { next.y = here.y + std::clamp(ground->point.y - here.y, -4.0f * elapsed, 6.0f * elapsed); }
+        transform().setWorldPosition(next);
+    }
+    const Vector3 gone = flat(transform().worldPosition() - before_);
+    before_ = transform().worldPosition();
+    const float now = elapsed > 0.0f ? length(gone) / elapsed : 0.0f;
+    speed_ += (now - speed_) * std::min(elapsed * 10.0f, 1.0f);
+    float want = heading_;
+    if (aimed_) { want = headingOf(flat(*aimed_ - here)); }
+    else if (wanted > 0.2f) { want = headingOf(wish_); }
+    else if (facing_) { want = *facing_; }
+    heading_ = turnTowards(heading_, want, elapsed * (aimed_ ? 12.0f : 7.0f));
+    transform().rotation = turned(heading_);
+}
+
+void Person::show(float elapsed)
+{
+    ModelAnimation* animation = entity().get<ModelAnimation>();
+    if (animation == nullptr) { return; }
+    // What is in the hand.
+    if (shown_ != arm)
+    {
+        shown_ = arm;
+        if (const Entity* hand = childOf(entity(), "Hand"))
+        {
+            for (Entity* thing : hand->children()) { if (thing->get<ModelRenderer>() != nullptr) { thing->setEnabled(thing->name() == infoOf(arm).held); } }
+        }
+    }
+    if (const Entity* hand = childOf(entity(), "Hand")) { if (Entity* flash = childOf(*hand, "Flash")) { flash->setEnabled(flash_ > 0.0f); } }
+    if (seated_ && !inside_) { animation->clip = driving_ ? "Drive" : standing_ ? idle : "Ride"; animation->speed = 1.0f; animation->loop = true; return; }
+    const bool holds = aimed_.has_value() && acting_ <= 0.0f;
+    if (holds != over_)
+    {
+        over_ = holds;
+        if (holds) { animation->playOver("Spine", arm == Arm::Pistol ? "Aim" : "AimLong", true); }
+        else if (acting_ <= 0.0f) { animation->stopOver("Spine"); }
+    }
+    // Who speaks does not stand like a post: from the back up it moves as people do when they talk.
+    const bool gestures = speaking_ > 0.0f && !holds && acting_ <= 0.0f && !isDead();
+    if (gestures != gesturing_)
+    {
+        gesturing_ = gestures;
+        if (gestures) { animation->playOver("Spine", entity().name().size() % 2 == 0 ? "Talk" : "Talk2", true); }
+        else if (!holds && acting_ <= 0.0f) { animation->stopOver("Spine"); }
+    }
+    // And its mouth moves, whatever its hands are busy with.
+    const bool mouths = speaking_ > 0.0f && !isDead();
+    if (mouths != mouthing_)
+    {
+        mouthing_ = mouths;
+        if (mouths) { animation->playOver("Jaw", "Speak", true); } else { animation->stopOver("Jaw"); }
+    }
+    animation->loop = true;
+    if (crouched_)
+    {
+        animation->clip = speed_ < 0.25f ? "Crouch" : "Sneak";
+        animation->speed = speed_ < 0.25f ? 1.0f : std::clamp(speed_ / paceOf("Sneak"), 0.5f, 2.4f);
+    }
+    else if (speed_ < 0.25f)
+    {
+        animation->clip = mind == Mind::Cower ? "HandsUp" : mind == Mind::Attack && arm <= Arm::Bat ? "Guard" : idle;
+        animation->speed = 1.0f;
+    }
+    else if (speed_ < 2.5f)
+    {
+        animation->clip = walk;
+        animation->speed = std::clamp(speed_ / paceOf(walk), 0.5f, 2.2f);
+    }
+    else
+    {
+        animation->clip = "Run";
+        animation->speed = std::clamp(speed_ / paceOf("Run"), 0.6f, 1.6f);
+    }
+    // Steps are heard near the one who listens.
+    stride_ += speed_ * elapsed;
+    if (stride_ > (speed_ > 2.5f ? 1.5f : 0.75f)) { stride_ = 0.0f; if (faction == Faction::Player) { playSound(entity(), "Step"); } }
+}
+
+void Person::onUpdate(float elapsed)
+{
+    if (elapsed <= 0.0f) { return; }
+    ready_ = std::max(ready_ - elapsed, 0.0f);
+    flash_ = std::max(flash_ - elapsed, 0.0f);
+    acting_ = std::max(acting_ - elapsed, 0.0f);
+    speaking_ = std::max(speaking_ - elapsed, 0.0f);
+    if (reloading_ > 0.0f)
+    {
+        reloading_ -= elapsed;
+        if (reloading_ <= 0.0f)
+        {
+            const int wanted = infoOf(arm).rounds - loaded_;
+            const int given = faction == Faction::Player ? std::min(wanted, spare) : wanted;
+            loaded_ += given;
+            if (faction == Faction::Player) { spare -= given; }
+        }
+    }
+    if (isDead()) { dead_ += elapsed; return; }
+    if (!seated_) { think(elapsed); }
+    move(elapsed);
+    show(elapsed);
+}

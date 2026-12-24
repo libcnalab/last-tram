@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "actions": [
+    { "name": "Jump", "buttons": ["E", "NumPad0", "Space", "PadA"] },
+    { "name": "HandBrake", "buttons": ["Space", "PadA"] },
+    { "name": "Use", "buttons": ["MouseRight", "U", "PadX"] },
+    { "name": "Walk", "buttons": ["LeftShift", "RightShift", "PadLeftStick"] },
+    { "name": "WalkToggle", "buttons": ["CapsLock"] },
+    { "name": "Crouch", "buttons": ["Q", "RightControl", "LeftControl", "PadDPadDown"] },
+    { "name": "Fire", "buttons": ["MouseLeft", "F", "PadRightShoulder"] },
+    { "name": "Reload", "buttons": ["L", "R", "PadB"] },
+    { "name": "Holster", "buttons": ["H"] },
+    { "name": "Drop", "buttons": ["Back"] },
+    { "name": "Inventory", "buttons": ["Y"] },
+    { "name": "Objectives", "buttons": ["F1"] },
+    { "name": "NextArm", "buttons": ["PageUp", "PadY"] },
+    { "name": "PrevArm", "buttons": ["PageDown"] },
+    { "name": "Arm1", "buttons": ["D1"] },
+    { "name": "Arm2", "buttons": ["D2"] },
+    { "name": "Arm3", "buttons": ["D3"] },
+    { "name": "Arm4", "buttons": ["D4"] },
+    { "name": "Horn", "buttons": ["K", "H", "PadRightStick"] },
+    { "name": "Limiter", "buttons": ["F5"] },
+    { "name": "Camera", "buttons": ["C"] },
+    { "name": "LookLeft", "buttons": ["Q"] },
+    { "name": "LookRight", "buttons": ["E"] },
+    { "name": "Map", "buttons": ["Tab", "M", "PadBack"] },
+    { "name": "Skip", "buttons": ["Enter", "PadA"] },
+    { "name": "Pause", "buttons": ["Escape", "P", "PadStart"] }
+  ],
+  "axes": [
+    { "name": "MoveX", "negative": ["A", "Left"], "positive": ["D", "Right"], "axes": ["PadLeftX"] },
+    { "name": "MoveY", "negative": ["S", "Down"], "positive": ["W", "Up"], "axes": ["PadLeftY"] },
+    { "name": "LookX", "negative": [], "positive": [], "axes": ["PadRightX"] },
+    { "name": "LookY", "negative": [], "positive": [], "axes": ["PadRightY"] }
+  ]
+}

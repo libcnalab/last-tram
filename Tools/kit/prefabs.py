@@ -1,0 +1,61 @@
+"""What the game makes more than one of while it runs: cars and people, as prefabs; and the same as entities of a scene."""
+import json
+from . import cars
+from .project import ROOT, asset, ident, sidecar, write_if_new
+from .scenes import Asset, Scene
+
+class Prefab(Scene):
+    def write(self):
+        text = json.dumps({'formatVersion': 1, 'prefabId': ident('prefab/' + self.name), 'name': self.name.split('/')[-1]}, indent=1)[:-2] + ',\n "entities": [\n' + ',\n'.join('  ' + json.dumps(e, separators=(',', ':')) for e in self.entities) + '\n ]\n}\n'
+        path = ROOT / 'Assets' / 'Prefabs' / (self.name + '.cnaprefab'); write_if_new(path, text); sidecar(path, 'Prefab', '')
+
+PEOPLE = ['Emil', 'Marchetti', 'Nico', 'Leo', 'Silas', 'Hobbs', 'Petey', 'Clara', 'Rourke', 'Pike', 'Ada', 'Gunman1', 'Gunman2', 'Gunman3', 'Cop1', 'Cop2', 'Man1', 'Man2', 'Man3', 'Man4', 'Man5', 'Man6', 'Lady1', 'Lady2', 'Lady3', 'Lady4']
+WALKS = {'Marchetti': 'WalkStern', 'Clara': 'WalkCasual', 'Ada': 'WalkCasual', 'Lady1': 'WalkCasual', 'Lady3': 'WalkCasual', 'Man1': 'WalkCasual', 'Man3': 'WalkCasual', 'Man6': 'WalkCasual', 'Rourke': 'WalkStern', 'Gunman1': 'WalkStern', 'Gunman2': 'WalkStern', 'Cop1': 'WalkStern', 'Cop2': 'WalkStern'}
+
+def car(s, name, tint, info, at=(0, 0, 0), turn=0, parent=None, title=None, **more):
+    """A car, ready to be driven: the body, four wheels on springs, where the driver sits and where he gets in."""
+    c = cars.Car(**cars.MODELS[name][0]); truck = c.kind in ('truck', 'van'); long = info['rear'] - info['front']; middle = (info['rear'] + info['front']) / 2
+    root = s.add(title or name, at, turn=turn, parent=parent, RigidBody={'mass': info['mass'], 'angularDrag': 0.3, 'smooth': True},      # Between two steps of the physics too: a screen may show more pictures than those.
+                 Vehicle={'topSpeed': info['speed'], 'acceleration': info['pull'], 'braking': 9.0, 'centerOfMass': [0, -0.32, 0], 'steepestLean': 60.0},
+                 BoxCollider={'size': [1.56, 0.62, long], 'center': [0, 0.68, middle], 'friction': 0.3},
+                 ModelRenderer={'model': Asset(f'Models/Cars/{name}{tint}.glb'), 'farModel': Asset(f'Models/Cars/{name}{tint}Far.glb'), 'farDistance': 38.0, 'drawDistance': 260.0},
+                 G_Car={'model': name, **more})
+    top = info['top']; back = info['rear'] if not truck else info['cowl'] + 1.3
+    s.add('Cabin', (0, 0, 0), parent=root, BoxCollider={'size': [info['half'] * 2 - 0.06, top - info['belt'], back - info['cowl'] - 0.3], 'center': [0, (top + info['belt']) / 2, (back + info['cowl']) / 2 + 0.05], 'friction': 0.3})
+    for sx, side in ((-1, 'L'), (1, 'R')):
+        for z, end in ((-info['wheelbase'] / 2, 'F'), (info['wheelbase'] / 2, 'R')):
+            wheel = s.add(f'Wheel {end}{side}', (sx * info['track'], info['radius'], z), parent=root,
+                          Wheel={'radius': info['radius'], 'width': 0.16, 'steer': 34.0 if end == 'F' else 0.0, 'driven': end == 'R', 'handBrake': end == 'R', 'grip': 1.0 if end == 'F' else 0.95, 'travel': 0.14, 'spring': 1.7, 'damping': 0.55})
+            s.add('Rim', (0, 0, 0), parent=wheel, turn=0 if sx > 0 else 180, ModelRenderer={'model': Asset(f'Models/Cars/{name}Wheel.glb'), 'drawDistance': 120.0})
+    seat = info['seat']; s.add('Seat', (seat[0], seat[1] + 0.02, seat[2]), parent=root, turn=180); s.add('Seat2', (-seat[0], seat[1] + 0.02, seat[2]), parent=root, turn=180); s.add('Seat3', (0.0, seat[1] + 0.02, min(seat[2] + 0.95, info['rear'] - 0.75)), parent=root, turn=180)
+    s.add('Door', (-info['half'] - 0.8, 0.05, info['cowl'] + 0.75), parent=root); s.add('Door2', (info['half'] + 0.8, 0.05, info['cowl'] + 0.75), parent=root)
+    s.add('Lamps', (0, 0.95, info['front'] + 0.2), parent=root, enabled=False, Light={'kind': 'Spot', 'color': [255, 232, 180, 255], 'intensity': 3.2, 'range': 30.0, 'innerAngle': 14.0, 'outerAngle': 30.0, 'drawDistance': 170.0})
+    engine = 'engine_truck' if truck else 'engine_fast' if name in ('Comet', 'Regent') else 'engine'
+    for child, clip, more_ in (('Engine', engine, {'loop': True, 'volume': 0.0}), ('Horn', 'klaxon' if name in ('Hauler', 'Marlow', 'Cab') else 'horn', {}), ('Skid', 'skid', {'loop': True, 'volume': 0.0}), ('Crash', 'crash', {}), ('Bump', 'bump', {}), ('DoorSound', 'door', {}), ('Siren', 'siren', {'loop': True, 'volume': 0.6})):
+        if child == 'Siren' and name != 'Patrol': continue
+        s.add(child, (0, 0.8, -0.5), parent=root, AudioSource={'clip': Asset(f'Sounds/{clip}.wav'), 'is3D': True, **more_})
+    s.add('Smoke', (0, 1.0, info['front'] + 0.5), parent=root, enabled=False, ParticleEmitter={'rate': 14.0, 'lifetime': 2.2, 'speed': 1.2, 'angle': 25.0, 'startSize': 0.35, 'endSize': 1.6, 'startColor': [60, 60, 60, 170], 'endColor': [90, 90, 90, 0], 'gravityScale': -0.05, 'maximum': 60})
+    return root
+
+def person(s, name, at=(0, 0, 0), turn=0, parent=None, player=False, title=None, usable=None, **more):
+    """Somebody: the figure and its animations, what stops others, the voice, and what the right hand holds."""
+    clothes = {'ModelRenderer': {'model': Asset(f'Models/People/{name}.glb'), 'farModel': Asset(f'Models/People/{name}Far.glb'), 'farDistance': 16.0, 'drawDistance': 150.0},
+               'ModelAnimation': {'clip': 'Idle', 'movesFrom': Asset('Models/People/Moves.glb'), 'blend': 0.22},
+               'CapsuleCollider': {'radius': 0.27, 'height': 1.78, 'center': [0, 0.89, 0]}, 'G_Person': {'walk': WALKS.get(name, 'Walk'), **more}}
+    if usable: clothes['G_Usable'] = usable
+    if player: clothes['Character'] = {'stepHeight': 0.35, 'mass': 80.0, 'strength': 0.15, 'smooth': True}; clothes['G_Player'] = {}; clothes['Tags'] = {'tags': ['Player']}
+    root = s.add(title or name, at, turn=turn, parent=parent, **clothes)
+    hand = s.add('Hand', (0, 0, 0), parent=root, FollowJoint={'joint': 'RightHand'})
+    s.add('Pistol', (0.0, -0.1, 0.03), parent=hand, turn=(0, 0, 0, 1), scale=1.0, enabled=False, ModelRenderer={'model': Asset('Models/Weapons/Pistol.glb'), 'drawDistance': 60.0})
+    s.add('Tommy', (0.0, -0.1, 0.03), parent=hand, enabled=False, ModelRenderer={'model': Asset('Models/Weapons/Tommy.glb'), 'drawDistance': 60.0})
+    s.add('Shotgun', (0.0, -0.1, 0.03), parent=hand, enabled=False, ModelRenderer={'model': Asset('Models/Weapons/Shotgun.glb'), 'drawDistance': 60.0})
+    s.add('Bat', (0.0, -0.1, 0.03), parent=hand, enabled=False, ModelRenderer={'model': Asset('Models/Weapons/Bat.glb'), 'drawDistance': 60.0})
+    s.add('Flash', (0.0, -0.12, 0.3), parent=hand, enabled=False, Light={'kind': 'Point', 'color': [255, 200, 120, 255], 'intensity': 4.0, 'range': 7.0})
+    for child, clip in (('Step', 'step'), ('Shot', 'pistol'), ('Burst', 'tommy'), ('Blast', 'shotgun'), ('Blow', 'punch'), ('Swing', 'swing'), ('Reload', 'reload'), ('Empty', 'empty'), ('Voice', 'click')):
+        s.add(child, (0, 1.2, 0), parent=root, AudioSource={'clip': Asset(f'Sounds/{clip}.wav'), 'is3D': True, 'volume': 0.8 if child != 'Step' else 0.35})
+    return root
+
+def make(info):
+    for name, one in info.items():
+        for tint in one['colours']: p = Prefab(f'Cars/{name}{tint}'); car(p, name, tint, one); p.write()
+    for name in PEOPLE: p = Prefab(f'People/{name}'); person(p, name); p.write()

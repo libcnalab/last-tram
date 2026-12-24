@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#include "Common.hpp"
+
+#include <optional>
+
+/** @brief Whose side somebody is on. */
+enum class Faction { Civilian, Police, Friends, Rivals, Player };
+/** @brief What somebody has in hand. */
+enum class Arm { None, Fists, Bat, Pistol, Shotgun, Tommy };
+/** @brief What somebody does when nobody tells them. */
+enum class Mind { None, Stroll, Stand, Guard, Attack, Follow, Flee, Cower };
+
+/**
+ * @brief Anybody in Port Merrow: walks, stands, sits in a car, is hurt and dies, holds a weapon and uses it.
+ *
+ * The player's figure is one too; `Player` tells it where to go. The others are told by their `mind`.
+ */
+class Person final : public Behaviour
+{
+public:
+    static void describe(ComponentType<Person>& type);
+    float health = 100.0f;
+    Faction faction = Faction::Civilian;
+    Arm arm = Arm::None;
+    Mind mind = Mind::None;
+    std::string walk = "Walk";
+    std::string idle = "Idle";
+    float accuracy = 0.45f;  ///< 0 hits nothing, 1 hits what it aims at.
+    float sight = 38.0f;     ///< Metres.
+    float apart_ = 0.0f;        // Seconds its leader has been on another floor than it.
+    EntityRef follows;       ///< Whom it goes after, when its mind is to follow.
+    bool keep = false;       ///< Stays in the scene when it is far away or dead: somebody of a mission.
+
+    /** @brief Gives it another mind, and that is what it comes back to when a fight or a fright is over. */
+    void become(Mind mind);
+    /** @brief Where to, and how fast, in metres a second. It stays until it is told otherwise. */
+    void go(const Vector3& velocity) { wish_ = flat(velocity); }
+    void face(float heading) { facing_ = heading; }
+    [[nodiscard]] float heading() const { return heading_; }
+    [[nodiscard]] Vector3 chest() const;
+    [[nodiscard]] float speed() const { return speed_; }
+
+    void hurt(float amount, Entity* by, const Vector3& from);
+    [[nodiscard]] bool isDead() const { return health <= 0.0f; }
+    /** @brief Seconds since it died. */
+    [[nodiscard]] float deadFor() const { return dead_; }
+
+    void take(Arm which);
+    /** @brief Holds the weapon out to there, or lowers it. */
+    void aim(std::optional<Vector3> at);
+    [[nodiscard]] bool isAiming() const { return aimed_.has_value(); }
+    /** @brief A shot, or a blow, if it is ready for one. @return Whether there was one. */
+    bool fire(const Vector3& at);
+    void reload();
+    [[nodiscard]] int loaded() const { return loaded_; }
+    int spare = 0;  ///< Rounds that are not in the weapon. Only the player counts them.
+    bool unhurt = false;  ///< Nothing harms it: a cheat.
+    /** @brief Plays an animation once, over whatever the legs do. */
+    void act(const std::string& clip);
+    /** @brief Goes down on its heels, or gets up: smaller to hit, slower, and steadier with what it holds. */
+    void crouch(bool down);
+    [[nodiscard]] bool isCrouched() const { return crouched_; }
+    /** @brief For so many seconds it moves as one who speaks: the hands and the head, whatever the rest of it does. */
+    void speak(float seconds) { speaking_ = seconds; }
+
+    /** @brief Steps into something that moves and walks about in it: a streetcar. Where it may go is a strip of floor,
+     *  so wide and so long to either side of the middle, in the measure of that thing. */
+    void walkIn(Entity& car, const Vector3& at, float halfWidth, float halfLength);
+    [[nodiscard]] bool isInside() const { return inside_; }
+    /** @param stands On its feet all the same: a passenger of a streetcar. */
+    void sitIn(Entity& seat, bool driving, bool stands = false);
+    void standUp(const Vector3& at, float heading);
+    [[nodiscard]] bool isSeated() const { return seated_; }
+    /** @brief A shot was fired there. */
+    void hear(const Vector3& where, Entity* by);
+    /** @brief Begins to walk round the blocks, from a place on the pavement of one. */
+    void stroll(int column, int row, int side, float along, int direction);
+    /** @brief Whether that one is somebody to fight. */
+    [[nodiscard]] bool isFoeOf(const Person& other) const;
+    [[nodiscard]] static int roundsOf(Arm arm);
+
+protected:
+    void onStart() override;
+    void onUpdate(float elapsed) override;
+
+private:
+    void think(float elapsed);
+    void walkRound(float elapsed);
+    void fight(float elapsed);
+    void move(float elapsed);
+    void show(float elapsed);
+    [[nodiscard]] Person* findFoe();
+    [[nodiscard]] bool sees(const Vector3& point, const Entity* whom) const;
+    void die(const Vector3& from);
+
+    Vector3 wish_;
+    float heading_ = 0.0f, speed_ = 0.0f, stride_ = 0.0f;
+    std::optional<float> facing_;
+    std::optional<Vector3> aimed_;
+    Arm shown_ = Arm::None;
+    int loaded_ = 0;
+    float ready_ = 0.0f, reloading_ = 0.0f, flash_ = 0.0f, dead_ = 0.0f, acting_ = 0.0f, speaking_ = 0.0f;
+    bool gesturing_ = false, mouthing_ = false, crouched_ = false, standing_ = false, inside_ = false;
+    float aisleWide_ = 0.6f, aisleLong_ = 4.0f, turnedIn_ = 0.0f;
+    bool seated_ = false, driving_ = false, over_ = false;
+    Vector3 before_;
+    // Of its mind.
+    EntityHandle foe_;
+    float look_ = 0.0f, mood_ = 0.0f, aside_ = 0.0f, dodge_ = 0.0f;
+    int column_ = 0, row_ = 0, side_ = 0, direction_ = 1;
+    float along_ = 0.0f, lane_ = 0.0f, pace_ = 1.2f;
+    bool crossing_ = false;
+    Vector3 threat_;
+    Mind calm_ = Mind::Stand;
+};
+
+/**
+ * @brief Something the player can use when near: a door, a telephone, somebody to talk to.
+ *
+ * Using it says a signal, which a `Sequence` waits for.
+ */
+class Usable final : public Component
+{
+public:
+    static void describe(ComponentType<Usable>& type);
+    std::string prompt = "Use";
+    std::string signal;
+    float reach = 2.0f;
+    bool once = false;
+};

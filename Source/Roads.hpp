@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+/** @file Roads.hpp @brief The streets of Port Merrow as those who drive and walk in them see them. */
+
+#include "Common.hpp"
+
+#include <vector>
+
+namespace Roads
+{
+    /** @brief A crossing: the i-th street from the west with the j-th from the north. */
+    struct Crossing
+    {
+        int i = 0, j = 0;
+        [[nodiscard]] Vector3 at() const { return {static_cast<float>(i) * City::kStepX, 0.0f, static_cast<float>(j) * City::kStepZ}; }
+        friend bool operator==(const Crossing&, const Crossing&) = default;
+    };
+    /** @brief East, south, west, north: the ways one can leave a crossing. */
+    inline constexpr int kWays[4][2] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+    [[nodiscard]] inline bool exists(const Crossing& c) { return c.i >= 0 && c.i <= City::kColumns && c.j >= 0 && c.j <= City::kRows; }
+    [[nodiscard]] inline Vector3 wayOf(int way) { return {static_cast<float>(kWays[way][0]), 0.0f, static_cast<float>(kWays[way][1])}; }
+    /** @brief To the right of somebody who goes that way. One keeps right in Port Merrow. */
+    [[nodiscard]] inline Vector3 rightOf(int way) { const Vector3 d = wayOf(way); return {-d.z, 0.0f, d.x}; }
+    [[nodiscard]] inline Crossing next(const Crossing& from, int way) { return {from.i + kWays[way][0], from.j + kWays[way][1]}; }
+    /** @brief Whether a street leads out of a crossing that way: there is a crossing there, and no river between without a bridge. */
+    [[nodiscard]] inline bool leads(const Crossing& from, int way)
+    {
+        const Crossing to = next(from, way);
+        if (!exists(from) || !exists(to)) { return false; }
+        return !(from.j == to.j && std::min(from.i, to.i) == City::kRiver && !City::kBridge[from.j]);
+    }
+
+    /** @brief Whether those who go along the street that runs east and west, or the other, may cross now. */
+    [[nodiscard]] bool isGreen(const Crossing& crossing, bool eastWest, double time);
+
+    /**
+     * @brief Where a car goes from one crossing through the next and on: points in its lane, a few metres apart.
+     * @param from The crossing it comes from, @p way the way it goes, @p then the way it leaves the next crossing.
+     * @param begin How far behind the first crossing its lane is taken up.
+     * @return Which of the points is the line to stop at when the light is red.
+     */
+    std::size_t lane(std::vector<Vector3>& into, const Crossing& from, int way, int then, float begin = 9.0f);
+    /** @brief A way out of the crossing one comes to by @p way: mostly straight on, never back. */
+    [[nodiscard]] int choose(const Crossing& at, int way, Dice& dice);
+    /** @brief The way out of a crossing that leads nearest to a place: for those who are after somebody. */
+    [[nodiscard]] int towards(const Crossing& at, int way, const Vector3& place);
+    /** @brief The crossing nearest to a place, and the way along the street the place lies in. */
+    [[nodiscard]] Crossing nearest(const Vector3& place);
+
+    /** @brief Where one walks round the block east and south of a crossing: the corners of the middle of its pavement. */
+    [[nodiscard]] Vector3 corner(int column, int row, int which);
+    /** @brief Whether a block is one that people walk round. */
+    [[nodiscard]] bool hasPavement(int column, int row);
+    [[nodiscard]] Vector3 placeOf(std::string_view name);
+}

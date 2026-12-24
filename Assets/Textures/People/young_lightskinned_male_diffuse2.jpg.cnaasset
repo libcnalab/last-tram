@@ -1,0 +1,11 @@
+{
+  "formatVersion": 1,
+  "id": "8d74f778-92b6-59d5-aac2-e64cc4e43064",
+  "type": "Texture2D",
+  "importer": "CNA.TextureImporter",
+  "settings": {
+    "wrapMode": "Clamp",
+    "filterMode": "Linear",
+    "generateMipmaps": true
+  }
+}

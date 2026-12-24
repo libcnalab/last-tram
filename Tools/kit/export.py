@@ -1,0 +1,52 @@
+"""What the game's own code has to know of what these tools made: written as headers into Source."""
+from . import cars, city, props
+from .project import ROOT, asset, write_if_new
+
+def header(town, info):
+    out = ['// Written by Tools/make.py from Tools/kit/city.py: the measures of Port Merrow. Do not change it here.', '#pragma once', '', 'namespace City', '{',
+           f'    inline constexpr int kColumns = {city.COLUMNS}, kRows = {city.ROWS}, kRiver = {city.RIVER};',
+           '    /** @brief Which of the streets that run east and west cross the river, counted from the north. */',
+           '    inline constexpr bool kBridge[] = {' + ', '.join('true' if j in city.BRIDGES else 'false' for j in range(city.ROWS + 1)) + '};',
+           f'    inline constexpr float kStepX = {city.STEP_X:.3f}f, kStepZ = {city.STEP_Z:.3f}f, kRoad = {city.ROAD:.2f}f, kWalk = {city.WALK:.2f}f, kKerb = {city.KERB:.2f}f, kLane = {city.LANE:.2f}f, kElDeck = {city.City.EL_DECK + 0.95:.2f}f;',
+           '    /** @brief What stands in each block, row by row from the north: H homes, R tenements, S shops, D downtown, P park, C church, T theatre, L police, Y depot, B the Blue Heron, W warehouses. */',
+           '    inline constexpr const char* kLayout[] = {' + ', '.join(f'"{row}"' for row in city.LAYOUT) + '};',
+           '    struct Place { const char* name; float x, z; };', '    inline constexpr Place kPlaces[] = {']
+    out += [f'        {{"{name}", {x:.2f}f, {z:.2f}f}},' for name, (x, z) in sorted(town.marks.items())] + ['    };']
+    for name, loop in (('kTram', town.tram_path), ('kEl', town.el_path)):
+        out += [f'    inline constexpr float {name}[][2] = {{' + ', '.join(f'{{{x:.2f}f, {z:.2f}f}}' for x, z in loop) + '};']
+    stops = [((city.street_x(a) + city.street_x(b)) / 2, city.street_z(3) + city.LANE) for a, b in ((2, 3), (4, 5))] + [(city.street_x(6) - city.LANE, (city.street_z(3) + city.street_z(5)) / 2)] \
+          + [((city.street_x(a) + city.street_x(b)) / 2, city.street_z(5) - city.LANE) for a, b in ((5, 6), (3, 4))] + [(city.street_x(2) + city.LANE, (city.street_z(3) + city.street_z(5)) / 2)]
+    out += ['    /** @brief Where the streetcar stops. */', '    inline constexpr float kTramStops[][2] = {' + ', '.join(f'{{{x:.2f}f, {z:.2f}f}}' for x, z in stops) + '};']
+    stations = [(city.street_x(3) - city.STEP_X / 2 + 2, city.street_z(2)), (city.street_x(2) - city.STEP_X / 2 + 2, city.street_z(4))]
+    out += ['    /** @brief The middle of each station of the elevated. */', '    inline constexpr float kElStops[][2] = {' + ', '.join(f'{{{x:.2f}f, {z:.2f}f}}' for x, z in stations) + '};']
+    from . import maps
+    out += ['    /** @brief What the map of the game shows, in metres of the town; and how large it lies on the window. */',
+            f'    inline constexpr float kMapWest = {maps.WEST:.1f}f, kMapNorth = {maps.NORTH:.1f}f, kMapEast = {maps.EAST:.1f}f, kMapSouth = {maps.SOUTH:.1f}f, kMapWide = {maps.WIDE:.1f}f, kMapHigh = {maps.HIGH:.1f}f;',
+            '    /** @brief The same of the sheet of the country north of the town; and where the town ends. */',
+            f'    inline constexpr float kRegionWest = {maps.RWEST:.1f}f, kRegionNorth = {maps.RNORTH:.1f}f, kRegionEast = {maps.REAST:.1f}f, kRegionSouth = {maps.RSOUTH:.1f}f, kRegionWide = {maps.RWIDE:.1f}f, kRegionHigh = {maps.RHIGH:.1f}f, kNorth = {city.NORTH:.1f}f;']
+    out += ['}', '', 'namespace Stock', '{', '    /** @brief A model of car: the prefabs it comes as, by colour, and how it goes. */',
+            '    struct CarModel { const char* name; const char* prefabs[6]; float topSpeed, length; const char* says; };', '    inline constexpr CarModel kCars[] = {']
+    says = {'Marlow': 'Marlow Six, 1929. Four doors, forty horses, and nothing to be ashamed of.', 'Lark': 'Lark Coupe, 1930. Light on its feet, and the rumble seat is a promise.',
+            'Comet': 'Comet Speedster, 1931. Built for Shore Road on a Sunday.', 'Regent': 'Regent Eight, 1931. A drawing room that does seventy.',
+            'Delmar': 'Delmar Model D, 1926. Half the town learned to drive in one, and it has forgiven them.', 'Sovereign': 'Sovereign Twelve, 1930. Seven seats, a glass behind the driver, and a bill to match.',
+            'Wren': 'Wren Runabout, 1928. Two seats, one door that works, all the fun there is for the money.', 'Baron': 'Baron Sport Coupe, 1931. A long bonnet with a short excuse behind it.',
+            'Harrow': 'Harrow Tourer, 1929. Four seats and no roof, for those who trust the weather of the lake.', 'Calder': 'Calder Eight, 1931. What a bank manager drives, and a bank robber after him.',
+            'Tolland': 'Tolland half-ton pick-up. Every farm north of the town has one, and a dog in the back of it.',
+            'Ardent': 'Ardent Streamline, 1931. Three were built. It does a hundred and fifteen, and it looks it standing still.', 'Vandal': 'The Vandal. A Wren with an engine out of something much larger, by a mechanic who should have known better.',
+            'Brannock': 'Brannock Special. It won on Shore Road in 1930 and has not been allowed back. A hundred and forty miles an hour.',
+            'Cab': 'A cab of the Merrow Cab Company. It knows every street and will not be hurried.', 'Patrol': 'Patrol car of the 9th Precinct. Faster than it looks.',
+            'Hauler': 'Hauler one-and-a-half ton lorry. It carries anything, slowly.', 'Parcel': 'Parcel delivery van. Bread in the morning, something else at night.'}
+    for name, one in info.items():
+        ids = ', '.join(f'"{asset(f"Prefabs/Cars/{name}{tint}.cnaprefab")}"' for tint in one['colours'])
+        out.append(f'        {{"{name}", {{{ids}}}, {one["speed"]:.1f}f, {one["rear"] - one["front"]:.2f}f, "{says[name]}"}},')
+    out += ['    };', '    struct Figure { const char* name; const char* prefab; };', '    inline constexpr Figure kPeople[] = {']
+    from .prefabs import PEOPLE
+    out += [f'        {{"{name}", "{asset(f"Prefabs/People/{name}.cnaprefab")}"}},' for name in PEOPLE] + ['    };', '}', '']
+    write_if_new(ROOT / 'Source' / 'City.hpp', '\n'.join(out))
+
+def country(land):
+    from . import country as lands_; lands_ox, lands_oz = lands_.OX, lands_.OZ
+    """The road of the country, for the cars that the game drives there: every other point of it."""
+    out = ['// Written by Tools/make.py from Tools/kit/country.py: the road north of Port Merrow. Do not change it here.', '#pragma once', '', 'namespace Country', '{',
+           '    inline constexpr float kRoad[][3] = {' + ', '.join(f'{{{x + lands_ox:.1f}f, {land.level[i] + 0.1:.2f}f, {z + lands_oz:.1f}f}}' for i, (x, z) in enumerate(land.path) if i % 2 == 0) + '};', '}', '']
+    write_if_new(ROOT / 'Source' / 'Country.hpp', '\n'.join(out))
