@@ -78,6 +78,8 @@ people walk.
 - **More country**: three more roads leave the road round the lake and come back to it, over the northern ridge,
   over the western hill and through the north-east, with the wireless mast on Signal Hill, St. Anne's chapel and a
   stone quarry beside them, all on the map.
+- **While a scene is loaded** the screen is not merely dark: the name of the game is on it, and one of a dozen things
+  worth knowing.
 - **The game begins with its intro**: five moves of the camera over the town, which Enter leaves.
 - **Nothing stands for good**: a car of the town that finds its way barred backs off and goes round; somebody on the
   pavement who cannot get on turns round.

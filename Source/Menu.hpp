@@ -30,6 +30,7 @@ private:
     void choosePicture(const char* which);
     /** @brief Writes on the page of keys which key does what, and which line waits for one. */
     void showKeys();
+    int loadingFor_ = 3;   // Pictures for which the word about loading stays up when the menu begins.
     int asking_ = -1;      // The line of that page that waits for a key, or none.
     bool asked_ = false;   // It was chosen in this frame: the key that chose it does not count.
     std::string page_ = "Main";

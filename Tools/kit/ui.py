@@ -118,6 +118,13 @@ def item(s, parent, name, words, first=False, width=360):
                  UiButton={'highlighted': [170, 120, 50, 150], 'pressed': [200, 150, 70, 200], 'disabled': [0, 0, 0, 0]}, Text=text('   ' + words, 26, 'Left', font=BOLD))
 def sound(s, parent, name, clip, **more): return s.add(name, parent=parent, AudioSource={'clip': Asset(f'Sounds/{clip}.wav'), **more})
 
+def loading(s, root):
+    """What is read while a scene is loaded: the name of the game and something worth knowing, over the dark the picture
+    has faded to. A scene begins with it, as its first picture is the one that takes long; the game puts it away."""
+    box = s.add('Loading', parent=root, UiElement=element(100, 100, stretch='Both', overCurtain=True))
+    label(s, box, 'LoadingWord', (0, -46), 900, 80, 'Center', 'LAST TRAM', 60, font=TITLE, color=GOLD)
+    label(s, box, 'LoadingHint', (0, 44), 1000, 70, 'Center', '', 21, font=BODY, color=CREAM, width=940.0)
+
 def hud(s, **game):
     """All that a scene in which one plays shows over the picture, and the `Game` that fills it in."""
     root = s.add('Hud', UiElement=element(100, 100, stretch='Both'), G_Game=game)
@@ -189,6 +196,7 @@ def hud(s, **game):
         s.add(name + 'Head', parent=box, UiElement=element(380, 52), Text=text(head, 36, font=TITLE, color=GOLD))
         if name == 'FailedMenu': s.add('FailedWhy', parent=box, UiElement=element(380, 34), Text=text('', 20))
         for k, (key, words) in enumerate(buttons): button(s, box, key, words, k == 0)
+    loading(s, root)
     return root
 
 def slider(s, parent, name, words, first=False):
@@ -272,4 +280,5 @@ def menu(s):
     credits = s.add('CreditsPage', up((70, 20)), parent=root, enabled=False, UiElement=element(760, 500, 'Left'), UiImage=PANEL, UiLayout={'gather': 'Middle', 'spacing': 10})
     s.add('Credits Text', parent=credits, UiElement=element(720, 400), Text={**text(CREDITS, 18), 'width': 710.0})
     button(s, credits, 'BackCredits', 'Back', True, 300)
+    loading(s, root)
     return root
