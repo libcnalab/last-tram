@@ -27,6 +27,13 @@ TUNNEL = (RIVERS[0], 3)                                               # and the 
 EXITS = (1, 5, 13, 16)                       # The streets, counted from the west, that go on northwards out of the town.
 PUMPS = {(5, 1): -1, (14, 2): 1}             # Blocks with petrol pumps at the kerb, on their north side or their south.
 COLUMNS, ROWS = len(LAYOUT[0]), len(LAYOUT)
+# The wards of the town, as its map letters them. Each has a tune of its own: Music/ward_NAME.wav.
+WARDS = [('Old Town', 'oldtown'), ('Downtown', 'downtown'), ('The Harbour', 'harbour'), ('The Island', 'island'), ('Ashgrove', 'ashgrove'), ('The Works', 'works')]
+def ward(i, j):
+    """Which of `WARDS` the block in column i and row j belongs to; a water belongs to the bank west of it."""
+    if i <= RIVERS[0]: return 2 if j >= 4 else 1 if j >= 2 else 0
+    if i <= RIVERS[1]: return 3
+    return 5 if j >= 3 else 4
 def street_x(i): return i * STEP_X           # The middle of the street west of column i.
 def street_z(j): return j * STEP_Z           # And of the one north of row j.
 SIZE_X, SIZE_Z = COLUMNS * STEP_X, ROWS * STEP_Z

@@ -52,6 +52,8 @@ public:
      * car. The first one lets the air out of the tyre; the second takes the wheel off. Neither hurts the car: one
      * does not blow a car up by shooting at its tyres. @param where Where it struck. */
     bool shotAtWheel(const Vector3& from, const Vector3& way, float reach, Vector3& where);
+    /** @brief What a shot does to the wheel of that number, counted as its children are: flat the first time, off the second. */
+    void strikeWheel(std::size_t index);
     /** @brief How many of its wheels are gone. */
     [[nodiscard]] int wheelsOff() const { return static_cast<int>(std::ranges::count(tyres_, 2)); }
     /** @brief Whether whoever plays changes its gears himself, and which he is in: -1 backwards, 0 none, 1 to 5. */
@@ -117,6 +119,7 @@ private:
     int gear_ = 1;
     std::vector<float> grips_;   // What each tyre held before one of them was shot flat.
     std::vector<float> radii_;   // How large each wheel was before it came off.
+    std::vector<bool> drives_;   // Whether each wheel was driven, before it came off.
     std::vector<int> tyres_;     // Of each wheel: 0 round, 1 flat, 2 gone.
     bool honking_ = false;       // Whether whoever plays has the horn down.
     float dents_[4] = {0.0f, 0.0f, 0.0f, 0.0f};  // How far its front, its tail, its left and its right side are pushed in: 0 not, 1 as far as tin goes.

@@ -27,6 +27,7 @@ public:
     std::string scene;         ///< Its own path, to come back to when it is tried again.
     std::string startAt;       ///< A label of the story to begin at, for trying a part of it alone.
     std::string skipTo;        ///< A scene that Enter or Escape leads to at once: for what is only to be watched, as the intro.
+    bool quarterMusic = true;  ///< Whether each ward of the town plays its own tune here; not where the scene has music of its own to keep.
 
     [[nodiscard]] int wanted() const { return wanted_; }
     /** @brief Something the police mind, if they are near: 1 a fine, 2 an arrest, 3 they shoot. */
@@ -70,6 +71,8 @@ protected:
 private:
     void addLines();
     void law(float elapsed);
+    /** @brief Which ward of the town one is in: says so when one comes into another, and brings its tune up. */
+    void quarters(float elapsed);
     void show(float elapsed);
     void pause(bool paused);
     void write(const char* name, const std::string& text) const;
@@ -89,6 +92,9 @@ private:
     std::string reason_, note_, goal_, markName_, race_, typed_;
     bool lawless_ = false;      // A cheat: the police see nothing.
     bool leaving_ = false;      // Whether whoever watches has asked to go on to the scene `skipTo` names.
+    int quarter_ = -2;          // The ward one is in: -1 out of town, -2 not looked yet.
+    int quarterSeen_ = -2;      // The one last found, which becomes that when it has stayed for a moment.
+    float quarterFor_ = 0.0f, quarterShown_ = 0.0f;
     float arresting_ = 0.0f;    // Seconds an officer has stood by somebody who is to be arrested and does not run.
     float fast_ = 0.0f;         // Dollars that fast driving has earned in a free ride, not paid out yet.
     int wasWanted_ = 0, offences_ = 0;  // How many times one has been fined or was to be: the fourth is an arrest.

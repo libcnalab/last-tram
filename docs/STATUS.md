@@ -64,6 +64,12 @@ people walk.
 - **The law is where its officers are**: what is not heard, as a shot is, has to be seen by an officer who is near,
   does not have his back to it and has no house in between. One on foot runs as a man runs and gives up a car that
   has left him behind; none steps into the street at one's back. Nobody pushes a car along by walking into it.
+- **Wheels**: a shot at a wheel lets the air out, a second takes it off and it rolls away; the car does not go up
+  for it, drags on what is gone, and with three or four off lies where it is.
+- **The horn** sounds while the key is held.
+- **Six wards**, Old Town, Downtown, The Harbour, The Island, Ashgrove and The Works, each with a tune of its own
+  that comes up as one comes into it, and its name on the screen; out of town the music of the road.
+- **The game begins with its intro**: five moves of the camera over the town, which Enter leaves.
 - **Nothing stands for good**: a car of the town that finds its way barred backs off and goes round; somebody on the
   pavement who cannot get on turns round.
 - **Frames a second** and where the time of one goes, on the window, for whoever asks in the options: the game,

@@ -46,6 +46,7 @@ void Game::describe(ComponentType<Game>& type)
     type.field("scene", &Game::scene).tooltip("The path of this scene, to come back to when it is tried again.");
     type.field("startAt", &Game::startAt).tooltip("A label of the story to begin at: for trying a part of it alone.");
     type.field("skipTo", &Game::skipTo).tooltip("A scene that Enter or Escape leads to at once: for what is only to be watched.");
+    type.field("quarterMusic", &Game::quarterMusic).label("Quarter Music").tooltip("Whether each ward of the town plays its own tune here.");
 }
 
 Player* Game::player() const { return theOnly<Player>(world()); }
@@ -690,6 +691,45 @@ void Game::spark(const Vector3& at, const Vector3& normal, bool flesh)
     emitter.additive = !flesh;
 }
 
+void Game::quarters(float elapsed)
+{
+    constexpr int kCount = static_cast<int>(std::size(City::kQuarterNames));
+    constexpr float kLoud = 0.28f, kFade = 0.14f;  // As loud as the music of the road; two seconds from one to the other.
+    if (!quarterMusic || world().find("Quarter Music 0") == nullptr) { return; }
+    // Where one is: by the block one stands in or drives past. In a room under a house one is where its door is.
+    if (const Entity* body = playerBody(); body != nullptr && body->transform().worldPosition().y > -20.0f)
+    {
+        const Vector3 here = body->transform().worldPosition();
+        const int column = static_cast<int>(std::floor(here.x / City::kStepX)), row = static_cast<int>(std::floor(here.z / City::kStepZ));
+        const int found = column >= 0 && column < City::kColumns && row >= 0 && row < City::kRows ? City::kQuarters[row][column] - '0' : -1;
+        quarterFor_ = found == quarterSeen_ ? quarterFor_ + elapsed : 0.0f;
+        quarterSeen_ = found;
+        // Not at every step over a border: once one has been in it for a moment. The first look counts at once.
+        if (found != quarter_ && (quarterFor_ > 1.2f || quarter_ == -2))
+        {
+            const bool first = quarter_ == -2;
+            quarter_ = found;
+            if (found >= 0)
+            {
+                if (!first) { write("HudQuarter", City::kQuarterNames[found]); quarterShown_ = 4.0f; }
+                if (const Entity* tune = world().find("Quarter Music " + std::to_string(found))) { if (AudioSource* source = tune->get<AudioSource>()) { source->play(); } }
+            }
+        }
+    }
+    if (quarterShown_ > 0.0f) { quarterShown_ -= elapsed; if (quarterShown_ <= 0.0f) { write("HudQuarter", ""); } }
+    // The tune of where one is comes up, the others die away and stop; out of town it is the music of the road.
+    const auto towards = [&](AudioSource& source, bool on, bool stops) {
+        const float was = source.volume;
+        source.volume = on ? std::min(was + kFade * elapsed, kLoud) : std::max(was - kFade * elapsed, 0.0f);
+        if (stops && was > 0.0f && source.volume <= 0.0f) { source.stop(); }
+    };
+    for (int k = 0; k < kCount; ++k)
+    {
+        if (const Entity* tune = world().find("Quarter Music " + std::to_string(k))) { if (AudioSource* source = tune->get<AudioSource>()) { towards(*source, k == quarter_, true); } }
+    }
+    if (const Entity* road = world().find("Music")) { if (AudioSource* source = road->get<AudioSource>()) { towards(*source, quarter_ < 0, false); } }
+}
+
 void Game::law(float elapsed)
 {
     Entity* body = playerBody();
@@ -990,6 +1030,7 @@ std::vector<Vector3> Game::countryRoad()
 
 void Game::onUpdate(float elapsed)
 {
+    quarters(elapsed);
     // Those the story has put in one's care.
     for (const EntityHandle& handle : wards_)
     {
@@ -1212,6 +1253,8 @@ void Game::addLines()
     // What is done to those in the scene.
     now("give", [this](const Words& words) { if (Player* one = player(); one != nullptr && !words.empty()) { one->give(armOf(words[0]), words.size() > 1 ? static_cast<int>(numberOf(words[1])) : 0); } });
     now("kill", [personOf](const Words& words) { for (const std::string& name : words) { if (Person* one = personOf(name)) { one->hurt(100000.0f, nullptr, one->transform().worldPosition() + Vector3{0.0f, 0.0f, 1.0f}); } } });
+    // unwheel Car: every wheel of it is shot off, as two shots at each would do.
+    now("unwheel", [carOf](const Words& words) { if (Car* car = words.empty() ? nullptr : carOf(words[0])) { for (std::size_t k = 0; k < 4; ++k) { car->strikeWheel(k); car->strikeWheel(k); } } });
     // shoot Who At: somebody fires what he holds at where something is, as exactly as he can: for trying what a shot does.
     now("shoot", [this, personOf](const Words& words) {
         Person* who = words.size() > 1 ? personOf(words[0]) : nullptr;

@@ -10,6 +10,9 @@ def header(town, info):
            f'    inline constexpr float kStepX = {city.STEP_X:.3f}f, kStepZ = {city.STEP_Z:.3f}f, kRoad = {city.ROAD:.2f}f, kWalk = {city.WALK:.2f}f, kKerb = {city.KERB:.2f}f, kLane = {city.LANE:.2f}f, kElDeck = {city.City.EL_DECK + 0.95:.2f}f;',
            '    /** @brief What stands in each block, row by row from the north: H homes, R tenements, S shops, D downtown, P park, C church, T theatre, L police, Y depot, B the Blue Heron, W warehouses, O the hospital, G the garage, V water. */',
            '    inline constexpr const char* kLayout[] = {' + ', '.join(f'"{row}"' for row in city.LAYOUT) + '};',
+           '    /** @brief The wards of the town, and for each block, row by row from the north, the number of the one it is in. */',
+           '    inline constexpr const char* kQuarterNames[] = {' + ', '.join(f'"{name}"' for name, _ in city.WARDS) + '};',
+           '    inline constexpr const char* kQuarters[] = {' + ', '.join('"' + ''.join(str(city.ward(i, j)) for i in range(city.COLUMNS)) + '"' for j in range(city.ROWS)) + '};',
            '    struct Place { const char* name; float x, z; };', '    inline constexpr Place kPlaces[] = {']
     out += [f'        {{"{name}", {x:.2f}f, {z:.2f}f}},' for name, (x, z) in sorted(town.marks.items())] + ['    };']
     for name, loop in (('kTram', town.tram_path), ('kEl', town.el_path)):

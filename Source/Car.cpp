@@ -21,7 +21,7 @@ void Car::describe(ComponentType<Car>& type)
 void Car::onStart()
 {
     for (const Stock::CarModel& known : Stock::kCars) { if (model == known.name) { length_ = known.length; } }
-    for (const Entity* child : entity().children()) { if (const Wheel* wheel = child->get<Wheel>()) { grips_.push_back(wheel->grip); radii_.push_back(wheel->radius); tyres_.push_back(0); } }
+    for (const Entity* child : entity().children()) { if (const Wheel* wheel = child->get<Wheel>()) { grips_.push_back(wheel->grip); radii_.push_back(wheel->radius); drives_.push_back(wheel->driven); tyres_.push_back(0); } }
 }
 
 bool Car::shotAtWheel(const Vector3& from, const Vector3& way, float reach, Vector3& where)
@@ -44,6 +44,16 @@ bool Car::shotAtWheel(const Vector3& from, const Vector3& way, float reach, Vect
     }
     if (node == nullptr) { return false; }
     where = from + way * best;
+    strikeWheel(found);
+    return true;
+}
+
+void Car::strikeWheel(std::size_t found)
+{
+    Entity* node = nullptr;
+    std::size_t at = 0;
+    for (Entity* child : entity().children()) { if (child->get<Wheel>() != nullptr && at++ == found) { node = child; } }
+    if (node == nullptr || found >= tyres_.size() || tyres_[found] >= 2) { return; }
     Wheel& wheel = *node->get<Wheel>();
     Game* told = driver == Driver::Player ? theOnly<Game>(world()) : nullptr;
     if (tyres_[found] == 0)
@@ -52,12 +62,13 @@ bool Car::shotAtWheel(const Vector3& from, const Vector3& way, float reach, Vect
         tyres_[found] = 1;
         wheel.grip = grips_[found] * 0.35f;
         if (told != nullptr) { told->note("A tyre is shot flat. A garage puts a new one on.", 5.0f); }
-        return true;
+        return;
     }
     // Off: the car comes down on its brake drum, which holds nothing, and the wheel goes its own way down the street.
     tyres_[found] = 2;
     wheel.grip = grips_[found] * 0.08f;
     wheel.radius = radii_[found] * 0.55f;
+    wheel.driven = false;  // A drum that turns on the stones drives nothing.
     const Vector3 centre = node->transform().worldPosition(), out = normalize(flat(centre - transform().worldPosition()));
     for (Entity* rim : node->children())
     {
@@ -85,8 +96,7 @@ bool Car::shotAtWheel(const Vector3& from, const Vector3& way, float reach, Vect
         rim->setEnabled(false);
     }
     playSound(entity(), "Crash");
-    if (told != nullptr) { told->note("A wheel is shot off. A garage puts a new one on.", 5.0f); }
-    return true;
+    if (told != nullptr) { told->note(wheelsOff() >= 3 ? "The car is down on its drums: it goes nowhere." : "A wheel is shot off. A garage puts a new one on.", 5.0f); }
 }
 
 void Car::mend()
@@ -102,6 +112,7 @@ void Car::mend()
         if (wheel == nullptr || at >= grips_.size()) { continue; }
         wheel->grip = grips_[at];
         wheel->radius = radii_[at];
+        wheel->driven = drives_[at];
         tyres_[at++] = 0;
         for (Entity* rim : child->children()) { if (rim->get<ModelRenderer>() != nullptr) { rim->setEnabled(true); } }
     }
@@ -378,7 +389,7 @@ void Car::steer(float step)
             atLight_ = line < 45.0f;
         }
     }
-    if (const int off = wheelsOff(); off > 0) { wanted = std::min(wanted, off > 1 ? 2.5f : 7.0f); }
+    if (const int off = wheelsOff(); off > 0) { wanted = off > 2 ? 0.0f : std::min(wanted, off > 1 ? 2.5f : 7.0f); }
     const float room = roomAhead(8.0f + now * 2.2f);
     const float meant = wanted;
     wanted = std::min(wanted, std::max(room - 2.5f, 0.0f) * 0.8f);
@@ -484,11 +495,18 @@ void Car::onUpdate(float elapsed)
         // The limiter keeps it under what the police of Port Merrow let pass: no more gas from there on.
         if (free && input().wasPressed("Limiter")) { limited_ = !limited_; }
         if (limited_ && vehicle->throttle > 0.0f) { vehicle->throttle *= std::clamp((kLimit - vehicle->speed()) / 1.5f, 0.0f, 1.0f); }
-        // On three wheels nobody goes fast, and on two hardly at all.
+        // On three wheels nobody goes fast.
         if (const int off = wheelsOff(); off > 0 && vehicle->throttle > 0.0f) { vehicle->throttle *= std::clamp(((off > 1 ? 4.0f : 10.0f) - vehicle->speed()) / 1.5f, 0.0f, 1.0f); }
         vehicle->steering = free ? input().axis("MoveX") : 0.0f;
         vehicle->handBrake = !free || input().isDown("HandBrake") ? 1.0f : 0.0f;
         vehicle->brake = manual_ && free ? std::max(-input().axis("MoveY"), 0.0f) : 0.0f;
+        // A wheel that is gone drives nothing, and its drum drags on the road. With one wheel left, or none, the car
+        // lies on its belly: the engine may turn, the car goes nowhere.
+        if (const int off = wheelsOff(); off > 0)
+        {
+            vehicle->brake = std::max(vehicle->brake, off >= 3 ? 1.0f : 0.25f * static_cast<float>(off));
+            if (off >= 3) { vehicle->throttle = 0.0f; vehicle->handBrake = 1.0f; }
+        }
         // The horn sounds for as long as it is held down, and is heard as at the wheel, not from where the picture is taken.
         if (const bool held = free && input().isDown("Horn"); held != honking_)
         {

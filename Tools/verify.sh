@@ -217,7 +217,13 @@ play push Scenes/Dev/Push.cnascene 480 ''
 play round Scenes/Dev/Round.cnascene 1500 ''
 play wheel Scenes/Dev/Wheel.cnascene 400 ''
 play horn Scenes/Dev/Gears.cnascene 70 '60 +K'
-played unseen seen outrun push round wheel horn
+play quarter Scenes/Dev/Quarter.cnascene 300 '20 +W'
+play nowheels Scenes/Dev/NoWheels.cnascene 480 '90 +W'
+played unseen seen outrun push round wheel horn quarter nowheels
+# With every wheel shot off the car lies where it is, foot down or not.
+expect nowheels "abs(by['Start']['position'][0] - 129.5) < 1.0 and sum(1 for e in world['entities'] if e['name'] == 'Loose Wheel') == 4"
+# Out of the Old Town into Downtown: its name is on the screen and its tune comes up as the other dies away.
+expect quarter "text('HudQuarter') == 'Downtown' and by['Quarter Music 1']['components']['CNA.AudioSource']['volume'] > 0.1 and by['Quarter Music 0']['components']['CNA.AudioSource']['volume'] < by['Quarter Music 1']['components']['CNA.AudioSource']['volume'] and by['Music']['components']['CNA.AudioSource']['volume'] < 0.2"
 # The horn of one's own car sounds as at the wheel, for as long as it is held down.
 expect horn "sum(1 for e in world['entities'] if e['name'] == 'Horn' and not e['components']['CNA.AudioSource']['is3D'] and e['components']['CNA.AudioSource']['loop']) == 1"
 # A shot at a wheel lets the air out of it, a second one takes it off and sends it down the street; the car is none the worse.

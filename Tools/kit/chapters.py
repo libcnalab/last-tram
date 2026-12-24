@@ -804,6 +804,11 @@ def trials():
     # Nor does he push a car along the street: he comes up to it and that is where he stops.
     s, _ = scene('Dev/Push', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='seat Player Start wheel\nwait 0.5\nwanted 2\n')
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); someone(s, 'Cop1', 'Officer', (140.0, 0.05, 289.72), 90, faction='Police', mind='Stand'); s.write()
+    # A car with no wheels left goes nowhere, whatever the foot does.
+    s, _ = scene('Dev/NoWheels', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='seat Player Start wheel\nwait 0.5\nunwheel Start\n')
+    car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.write()
+    # The town has wards, each with a tune: whoever walks out of one into another is told its name and hears the other tune come up.
+    s, _ = scene('Dev/Quarter', 'day', at=(city.street_x(3) + 30.0, 0.2, city.street_z(2) - 5.0), turn=0, cars=0, walkers=0, police=0.0); s.write()
     # A shot at a wheel lets the air out, a second takes the wheel off, and the car is none the worse for either.
     s, _ = scene('Dev/Wheel', 'day', at=(129.5, 0.2, 285.5), turn=-90, cars=0, walkers=0, police=0.0, story='give Pistol 14\nwait 0.5\nshoot Emil "Wheel RL"\nwait 1.0\nshoot Emil "Wheel RL"\nwait 1.0\nshoot Emil "Wheel FL"\n')
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.write()

@@ -9,6 +9,9 @@ namespace City
     inline constexpr float kStepX = 91.680f, kStepZ = 71.200f, kRoad = 12.00f, kWalk = 4.00f, kKerb = 0.15f, kLane = 1.95f, kElDeck = 7.35f;
     /** @brief What stands in each block, row by row from the north: H homes, R tenements, S shops, D downtown, P park, C church, T theatre, L police, Y depot, B the Blue Heron, W warehouses, O the hospital, G the garage, V water. */
     inline constexpr const char* kLayout[] = {"HHPCHHRVDODVHHPHHRH", "HSPPSRRVDDDVRSSRHHP", "RSDDSSRVSDSVSDSRRHH", "STDLDSYVDDDVSRWWRSR", "RBSSSRWVSGSVRWWWWRR", "WWWWWWWVWWWVWWWWWWW"};
+    /** @brief The wards of the town, and for each block, row by row from the north, the number of the one it is in. */
+    inline constexpr const char* kQuarterNames[] = {"Old Town", "Downtown", "The Harbour", "The Island", "Ashgrove", "The Works"};
+    inline constexpr const char* kQuarters[] = {"0000000033334444444", "0000000033334444444", "1111111133334444444", "1111111133335555555", "2222222233335555555", "2222222233335555555"};
     struct Place { const char* name; float x, z; };
     inline constexpr Place kPlaces[] = {
         {"Bridge0", 687.60f, 0.00f},

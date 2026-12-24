@@ -173,10 +173,11 @@ def hud(s, **game):
     s.add('HudCross', parent=root, enabled=False, UiElement=element(40, 40), UiImage={'texture': Asset('Sprites/cross.png')})
     # What one reads while one plays, in one group: while something is only watched, a cutscene or the intro, the game
     # puts all of it away at once and the picture is the picture.
+    label(s, root, 'HudQuarter', (0, -44), 600, 34, 'Bottom', '', 26, font=TALL, color=CREAM)      # The ward one has just come into, for a few seconds.
     play = s.add('HudPlay', parent=root, UiElement=element(100, 100, stretch='Both'))
     for e in s.entities:
         if e['name'] in ('HudGoal', 'HudWanted', 'HudWatch', 'HudArrow', 'HudDistance', 'HudHealthText', 'HudHealthWord', 'HudHealth', 'HudMoney', 'HudSpeed', 'HudAmmo', 'HudDial', 'HudRadar', 'HudLimiter',
-                         'HudPrompt', 'HudBar', 'HudFriends', 'HudCross') and e.get('parent') == root: e['parent'] = play
+                         'HudPrompt', 'HudBar', 'HudFriends', 'HudCross', 'HudQuarter') and e.get('parent') == root: e['parent'] = play
     for name, clip in (('GoalSound', 'goal'), ('FailedSound', 'failed'), ('CoinSound', 'coin'), ('WhistleSound', 'whistle')): sound(s, root, name, clip, volume=0.7)
     # What people in the street say, and what one says to them first: a sound for each line.
     from . import voices

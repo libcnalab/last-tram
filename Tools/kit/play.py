@@ -25,6 +25,9 @@ def scene(name, hour='day', at=(130.0, 0.2, 289.6), turn=180, town=True, cars=10
         s.add('Traffic', G_Traffic={'cars': cars, 'walkers': walkers, 'police': police})
         s.add('Town Sound', AudioSource={'clip': Asset('Sounds/night.wav' if hour == 'night' else 'Sounds/town.wav'), 'playOnAwake': True, 'loop': True, 'volume': 0.5, 'group': 'Ambience'})
     s.add('Music', AudioSource={'clip': Asset('Music/drive.wav'), 'playOnAwake': True, 'loop': True, 'volume': 0.28, 'group': 'Music'})
+    # And the tune of each ward of the town, which the game brings up where one is and lets the others die away.
+    if town:
+        for k, (_, tune) in enumerate(city.WARDS): s.add(f'Quarter Music {k}', AudioSource={'clip': Asset(f'Music/ward_{tune}.wav'), 'loop': True, 'volume': 0.0, 'group': 'Music'})
     s.add('Trouble', AudioSource={'clip': Asset('Music/trouble.wav'), 'loop': True, 'volume': 0.5, 'group': 'Music'})
     if story is not None: s.add('Story', Sequence={'script': tales.spoken(s, story), 'autoStart': False})
     return s, player
@@ -374,7 +377,7 @@ def intro():
     """What the game begins with, and what the menu shows to whoever asks for it again: the town at dusk from over the
     water, along the river, over its roofs, under the elevated, and up over all of it; the menu's own music under it,
     which goes on into the menu. Enter or Escape goes there at once."""
-    s, _ = scene('Intro', 'dusk', at=(60.0, 0.2, 300.0), cars=18, walkers=30, police=0.05, title='', skipTo='Scenes/Menu.cnascene', story='''
+    s, _ = scene('Intro', 'dusk', at=(60.0, 0.2, 300.0), cars=18, walkers=30, police=0.05, title='', skipTo='Scenes/Menu.cnascene', quarterMusic=False, story='''
 hold
 fade out 0
 camera "Cam Fly"
