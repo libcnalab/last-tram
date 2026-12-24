@@ -24,6 +24,14 @@ RIVER_X = (city.RIVER_W + city.RIVER_E) / 2 - OX          # Where the river leav
 RIVER2_X = sum(city.walls(city.RIVERS[1])) / 2 - OX         # where its other arm, the East Channel, does,
 EXITS = [city.street_x(i) - OX for i in city.EXITS]        # and where the streets of the town become roads.
 LAKE = (SIZE * 0.47, SIZE * 0.52)
+# The roads that leave the one round the lake and come back to it further on: which of its points each begins and ends
+# at, and through where it goes between, in the land's own measure. Hill Road climbs into the north-west and runs along
+# the ridge; West Road goes out past the orchards; Quarry Road makes a turn through the stone country in the north-east.
+BYWAYS = {'hill': (520, 650, ((430, 430), (370, 270), (540, 165), (790, 205), (1040, 150), (1235, 250), (1245, 400))),
+          'west': (480, 330, ((330, 860), (165, 960), (110, 1160), (165, 1340), (300, 1450))),
+          'quarry': (800, 735, ((1640, 700), (1800, 640), (1930, 520), (1900, 380), (1740, 330), (1560, 420), (1400, 560)))}
+# What stands beside those roads: on which of them, at which of its points, how far to the right, and how far round it the ground is level.
+BYSITES = {'signal': ('hill', 215, 30.0, 46.0), 'chapel': ('west', 100, 34.0, 46.0), 'quarry': ('quarry', 118, 58.0, 78.0)}
 
 def river_path():
     """The Merrow: out of the lake at its southern shore, southwards in two easy bends, into the town."""
@@ -92,9 +100,31 @@ class Country:
             cell = np.clip((line / CELL).astype(int), 0, SIDE); high_ = ndimage.uniform_filter1d(np.maximum(self.h[cell[:, 1], cell[:, 0]], 0.3), 15, mode='nearest')
             town = np.clip((far - 20.0) / 90.0, 0, 1); join = np.clip((far[-1] - far) / 50.0, 0, 1); high_ = (high_ * town) * join + level[to] * (1 - join)
             self.ways.append((line, high_, to))
+        self.byways = {}
+        for name, (start, end, through) in BYWAYS.items():
+            knots = np.array([tuple(self.path[start]), *through, tuple(self.path[end])], float); line = []
+            for k in range(len(knots) - 1):
+                a, b, c, d = knots[max(k - 1, 0)], knots[k], knots[k + 1], knots[min(k + 2, len(knots) - 1)]
+                for t in np.linspace(0, 1, 40, endpoint=False): line.append(0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t ** 3))
+            line = np.array(line + [knots[-1]]); far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]); count = int(far[-1] / 5.0)
+            line = np.stack([np.interp(np.linspace(0, far[-1], count), far, line[:, c]) for c in range(2)], 1); far = np.linspace(0, far[-1], count)
+            cell = np.clip((line / CELL).astype(int), 0, SIDE); high_ = ndimage.uniform_filter1d(np.maximum(self.h[cell[:, 1], cell[:, 0]], 2.2), 25, mode='nearest')
+            # As high as the road round the lake where it leaves it and where it comes back to it; and nowhere steeper
+            # than one in eleven, which is what a loaded lorry of the time went up: the hill is cut and filled for it.
+            out, back = np.clip(far / 50.0, 0, 1), np.clip((far[-1] - far) / 50.0, 0, 1)
+            for _ in range(60):
+                high_ = level[start] * (1 - out) + (high_ * back + level[end] * (1 - back)) * out
+                if np.abs(np.diff(high_)).max() / 5.0 < 0.09: break
+                high_ = ndimage.uniform_filter1d(high_, 21, mode='nearest')
+            self.ways.append((line, high_, end)); self.byways[name] = (line, high_)
         for i, aside, radius in PADS:  # Level ground, as high as the road beside it, where something is built.
             a, b = self.path[i - 1], self.path[i + 1]; way = (b - a) / np.linalg.norm(b - a); x, z = self.path[i] + np.array((-way[1], way[0])) * aside
             w = np.clip((radius - np.hypot(gx - x, gz - z)) / 26.0, 0, 1); w = w * w * (3 - 2 * w); self.h = level[i] * w + self.h * (1 - w); self.pads.append((float(x), float(z), radius))
+        self.bysites = {}
+        for name, (way, i, aside, radius) in BYSITES.items():
+            line, high_ = self.byways[way]; a, b = line[i - 1], line[i + 1]; along = (b - a) / np.linalg.norm(b - a); x, z = line[i] + np.array((-along[1], along[0])) * aside
+            w = np.clip((radius - np.hypot(gx - x, gz - z)) / 26.0, 0, 1); w = w * w * (3 - 2 * w); self.h = high_[i] * w + self.h * (1 - w); self.pads.append((float(x), float(z), radius))
+            self.bysites[name] = (float(x), float(z), math.degrees(math.atan2(-along[0], -along[1])))
         every = np.vstack([self.path] + [line for line, _, _ in self.ways]); levels = np.concatenate([level] + [high_ for _, high_, _ in self.ways])
         self.roads = cKDTree(every); near, which = self.roads.query(np.stack([gx.ravel(), gz.ravel()], 1)); near = near.reshape(n, n); high = levels[which].reshape(n, n)
         share = np.clip((near - 9.0) / 26.0, 0, 1); share = share * share * (3 - 2 * share)
@@ -281,7 +311,9 @@ class Country:
         a, b = self.within(at, lx, lz), self.within(at, tx, tz); return (b[0] - a[0], 0.0, b[2] - a[2])
     def site(self, name, where, build):
         """Something built on level ground beside the road: its model, where it stands, and what of it stops things."""
-        x, y, z, heading = self.spot(*where); at = (x, y, z, heading - 90.0); heading = at[3]      # Turned so that what is built looks at the road: its own +z goes towards it.
+        if isinstance(where, str): x, z, heading = self.bysites[where]; y = self.height(x, z)      # Beside one of the roads that leave the loop.
+        else: x, y, z, heading = self.spot(*where)
+        at = (x, y, z, heading - 90.0); heading = at[3]      # Turned so that what is built looks at the road: its own +z goes towards it.
         self.marks[name] = (x + OX, y, z + OZ); s = Shape(); c = city.City(); rng = random.Random(sum(map(ord, name)))
         more = build(s, c, rng, at) or []; title = name.capitalize(); self.save(s, title); self.things.append(('#' + title, x, y, z, heading, 1.0, False)); self.sites[name] = (at, list(c.colliders) + more)
     def village(self):
@@ -354,6 +386,67 @@ class Country:
             self.walkers.append((self.within(at, 26.0, 26.0), self.span(at, 26.0, 26.0, 52.0, 27.0), 'Man5'))    # Between the aeroplane and the hangar.
             return [((x0, 2.0, (z0 + z1) / 2), (0.3, 4.0, z1 - z0)), ((x1, 2.0, (z0 + z1) / 2), (0.3, 4.0, z1 - z0)), (((x0 + x1) / 2, 2.0, z1), (x1 - x0, 4.0, 0.3)), ((20.0, 1.4, 24.5), (7.0, 2.8, 6.5)), ((-30.0, 3.5, 26.0), (0.3, 7.0, 0.3))]
         self.site('airfield', AIRFIELD, build)
+    def signal_hill(self):
+        """Signal Hill: the mast of the county's wireless on the ridge, the hut of the man who minds it, and a place to stop and look down on the lake."""
+        def build(s, c, rng, at):
+            s.flat(M['gravel'], -15, -11, 15, 13, 0.03, 4.0); iron = M['iron']; high = 36.0; mz = -3.0
+            leg = lambda sx, sz, y: (sx * (1.7 - 1.45 * y / high), y, mz + sz * (1.7 - 1.45 * y / high))
+            for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1)): s.rod(iron, leg(sx, sz, 0), leg(sx, sz, high), 0.07, 4)
+            for k, y in enumerate(np.arange(0.0, high - 0.1, 3.0)):      # Its sides are laced: a bar across at every stage, and one aslant from stage to stage.
+                for (ax, az), (bx, bz) in (((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1))):
+                    s.rod(iron, leg(ax, az, y), leg(bx, bz, y), 0.03, 3); s.rod(iron, leg(ax, az, y) if k % 2 else leg(bx, bz, y), leg(bx, bz, y + 3.0) if k % 2 else leg(ax, az, y + 3.0), 0.025, 3)
+            s.rod(iron, (0, high, mz), (0, high + 6.0, mz), 0.04, 4)
+            s.box(Material('beacon', colour=(0.6, 0.05, 0.04), glow=(1.0, 0.12, 0.08)), (-0.2, high + 6.0, mz - 0.2), (0.2, high + 6.4, mz + 0.2), 1.0)      # The lamp that tells the flying club where the hill is.
+            wood = M['planks']; s.box(wood, (6.0, 0, -9.0), (11.0, 2.5, -4.5), 2.0, 'b'); s.quad(M['tar'], (5.7, 2.4, -4.2), (11.3, 2.4, -4.2), (11.3, 3.3, -9.3), (5.7, 3.3, -9.3), 3.0)
+            for px in np.arange(-13.0, 13.1, 2.6):      # A rail of posts along the edge one looks over.
+                s.box(wood, (px - 0.08, 0, -10.6), (px + 0.08, 1.0, -10.4), 1.0, 'b')
+            s.box(wood, (-13.0, 0.85, -10.56), (13.0, 0.97, -10.44), 2.0)
+            self.folk += [(self.within(at, 8.5, -3.2, 180), 'Man5', 'Smoke')]
+            return [((0.0, 3.0, mz), (3.6, 6.0, 3.6)), ((8.5, 1.25, -6.75), (5.0, 2.5, 4.5)), ((0.0, 0.5, -10.5), (26.0, 1.0, 0.2))]
+        self.site('signal', 'signal', build)
+    def chapel(self):
+        """St. Anne's on the hill: a chapel of white boards with a small steeple, its graves, and the wall round them."""
+        def build(s, c, rng, at):
+            white = Material('whitewash', 'Ground/plaster', colour=(1.0, 0.98, 0.94)); slate = M['slate']; stone = M['stone']
+            s.box(white, (-3.5, 0, -14.0), (3.5, 4.2, -3.0), 2.0, 'b')
+            for sx in (-1, 1): s.quad(slate, (sx * 4.0, 4.0, -2.6) if sx > 0 else (-4.0, 4.0, -14.4), (sx * 4.0, 4.0, -14.4) if sx > 0 else (-4.0, 4.0, -2.6), (0, 7.2, -14.4) if sx > 0 else (0, 7.2, -2.6), (0, 7.2, -2.6) if sx > 0 else (0, 7.2, -14.4), 2.0)
+            for gz, turn in ((-3.0, 1), (-14.0, -1)):      # The gables.
+                s.soup(white, [(-3.5 * turn, 4.2, gz), (3.5 * turn, 4.2, gz), (0, 7.2, gz)], [(0, 0, turn)] * 3, [(0, 0), (3.5, 0), (1.75, -1.5)])
+            s.box(white, (-1.1, 0, -4.4), (1.1, 9.0, -2.2), 2.0, 'b')      # The steeple, before the door,
+            top = [(-1.3, 9.0, -4.6), (1.3, 9.0, -4.6), (1.3, 9.0, -2.0), (-1.3, 9.0, -2.0)]
+            for k in range(4):      # and its spire.
+                a, b = top[k], top[(k + 1) % 4]; n = np.cross(np.subtract(b, a), np.subtract((0, 13.0, -3.3), a)); n = n / np.linalg.norm(n) * -1
+                s.soup(slate, [b, a, (0, 13.0, -3.3)], [tuple(n)] * 3, [(0, 0), (1, 0), (0.5, -1.5)])
+            s.box(Material('door', colour=(0.16, 0.1, 0.07), rough=0.7), (-0.6, 0, -2.2), (0.6, 2.1, -2.14), 1.0, 'b')
+            for k in range(14):      # Those who lie here.
+                gx, gz = -15.0 + (k % 7) * 2.4, 4.0 + (k // 7) * 4.5 + rng.uniform(-0.3, 0.3); tall = rng.uniform(0.7, 1.2)
+                s.box(stone, (gx - 0.3, 0, gz - 0.07), (gx + 0.3, tall, gz + 0.07), 1.0, 'b')
+            for (x0, z0), (x1, z1) in (((-19.0, -17.0), (19.0, -16.6)), ((-19.0, -17.0), (-18.6, 15.0)), ((18.6, -17.0), (19.0, 15.0)), ((-19.0, 14.6), (-3.0, 15.0)), ((3.0, 14.6), (19.0, 15.0))):
+                s.box(stone, (x0, 0, z0), (x1, 0.9, z1), 2.0, 'b')
+            walls = [(((x0 + x1) / 2, 0.45, (z0 + z1) / 2), (abs(x1 - x0), 0.9, abs(z1 - z0))) for (x0, z0), (x1, z1) in (((-19.0, -17.0), (19.0, -16.6)), ((-19.0, -17.0), (-18.6, 15.0)), ((18.6, -17.0), (19.0, 15.0)), ((-19.0, 14.6), (-3.0, 15.0)), ((3.0, 14.6), (19.0, 15.0)))]
+            return walls + [((0.0, 2.1, -8.5), (7.0, 4.2, 11.0)), ((0.0, 4.5, -3.3), (2.2, 9.0, 2.2))]
+        self.site('chapel', 'chapel', build)
+    def quarry(self):
+        """The Merrow Stone Company: a face of rock cut into the hill, the heaps before it, and the shed where the stone is broken."""
+        def build(s, c, rng, at):
+            rock = Material('rockface', 'Ground/stone', colour=(0.78, 0.74, 0.7), rough=1.0); s.flat(M['gravel'], -46, -40, 46, 30, 0.03, 5.0)
+            edge = [(52.0 * math.cos(a), -6.0 - 44.0 * math.sin(a) * (1.0 if math.sin(a) > 0 else 0.0)) for a in np.linspace(math.radians(-8), math.radians(188), 15)]      # The face: round the back of the floor,
+            lows = [(x + rng.uniform(-1.5, 1.5), z + rng.uniform(-1.5, 1.5)) for x, z in edge]; tops = [(x * 1.07 + rng.uniform(-1, 1), rng.uniform(11.0, 17.0), z * 1.07 - 2.0) for x, z in edge]
+            mids = [((lx + tx) / 2 + rng.uniform(-0.8, 0.8), ty * rng.uniform(0.4, 0.55), (lz + tz) / 2 + rng.uniform(-0.8, 0.8)) for (lx, lz), (tx, ty, tz) in zip(lows, tops)]      # in two steps, as it is worked.
+            for k in range(len(edge) - 1):
+                a0, b0 = (lows[k][0], 0.0, lows[k][1]), (lows[k + 1][0], 0.0, lows[k + 1][1])
+                s.quad(rock, b0, a0, mids[k], mids[k + 1], 4.0); s.quad(rock, mids[k + 1], mids[k], tops[k], tops[k + 1], 4.0)
+            for cx, cz, r, h in ((-20.0, 4.0, 6.0, 3.4), (-9.0, 12.0, 4.5, 2.6), (22.0, -4.0, 7.0, 4.0)): s.lathe(rock, [(0.0, r), (h * 0.6, r * 0.5), (h, 0.4)], 9, (cx, 0, cz))      # What was blasted off it, in heaps.
+            steel, wood = M['steel'], M['planks']      # The breaker: a bin on legs, and the belt that carries the stone up into it.
+            for px in (8.0, 14.0):
+                for pz in (8.0, 13.0): s.box(steel, (px - 0.15, 0, pz - 0.15), (px + 0.15, 4.0, pz + 0.15), 1.0, 'b')
+            s.box(wood, (7.6, 4.0, 7.6), (14.4, 7.2, 13.4), 2.0); s.quad(M['iron'], (7.3, 7.2, 13.7), (14.7, 7.2, 13.7), (14.7, 8.4, 7.3), (7.3, 8.4, 7.3), 3.0)
+            s.quad(steel, (-2.0, 0.3, 9.6), (-2.0, 0.3, 11.4), (7.6, 5.4, 11.4), (7.6, 5.4, 9.6), 2.0); s.quad(steel, (-2.0, 0.3, 11.4), (-2.0, 0.3, 9.6), (7.6, 5.4, 9.6), (7.6, 5.4, 11.4), 2.0)
+            self.folk += [(self.within(at, 4.0, 16.0, 200), 'Man4', 'Wait')]
+            self.walkers.append((self.within(at, -16.0, 9.0), self.span(at, -16.0, 9.0, 2.0, 12.5), 'Man6'))
+            return [((11.0, 3.6, 10.5), (6.8, 7.2, 5.8)), ((-20.0, 1.4, 4.0), (9.0, 2.8, 9.0)), ((-9.0, 1.1, 12.0), (7.0, 2.2, 7.0)), ((22.0, 1.6, -4.0), (10.5, 3.2, 10.5))] \
+                + [(((lows[k][0] + lows[k + 1][0]) / 2, 5.0, (lows[k][1] + lows[k + 1][1]) / 2 - 1.5), (math.hypot(lows[k + 1][0] - lows[k][0], lows[k + 1][1] - lows[k][1]) + 1.0, 10.0, 3.0)) for k in range(len(edge) - 1) if abs(lows[k + 1][1] - lows[k][1]) < 6.0]
+        self.site('quarry', 'quarry', build)
     def shore(self, i, back=7.0):
         """Where the land ends towards the lake, seen from a point of the road: a little way up the bank from the water. @return The place in the land's own measure, and the way one looks from it over the lake, in degrees."""
         start = self.path[i]; to = np.array(LAKE) - start; far = np.linalg.norm(to); to /= far
@@ -408,7 +501,7 @@ class Country:
         s.place().save('Country/Solid')
 
     def build(self):
-        self.ground(); self.road(); self.woods_and_fields(); self.farm(); self.station(); self.village(); self.sawmill(); self.airfield(); self.lake_side(); self.solid()
+        self.ground(); self.road(); self.woods_and_fields(); self.farm(); self.station(); self.village(); self.sawmill(); self.airfield(); self.signal_hill(); self.chapel(); self.quarry(); self.lake_side(); self.solid()
         self.marks['start'] = self.place(9, -0.2); self.marks['sign'] = self.place(0, ROAD / 2 + 2.6); self.marks['car'] = self.place(9, 1.7)      # One stands at the door of the car.
         return self
 

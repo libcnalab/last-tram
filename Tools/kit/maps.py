@@ -213,9 +213,11 @@ def region():
     for text, (x, z), f, fill, spaced in (('LOON LAKE', lands.LAKE, font('OldStandard-Bold', 36), (70, 104, 122), 3), ('SHORE ROAD', (lands.LAKE[0] - 60, lands.LAKE[1] - 640), tall, INK, 2), ('PORT MERROW', (lands.SIZE / 2 - 240, lands.SIZE + 82), font('BebasNeue-Regular', 60), (90, 40, 30), 2)):
         sheet.words(text, p(x, z), f, fill, spaced=spaced)
     sheet.words('RIVER MERROW', p(lands.RIVER_X + 62, 1660), font('OldStandard-Bold', 24), (70, 104, 122), turn=90, spaced=1)
-    for text, key in (('ASHDOWN FARM', 'farm'), ('FILLING STATION', 'station'), ('LOON CORNERS', 'village'), ("HARTE'S SAWMILL", 'sawmill'), ('FLYING CLUB', 'airfield'), ('THE LIGHT', 'lighthouse'), ('BOAT HOUSE', 'boathouse')):
+    for text, key in (('ASHDOWN FARM', 'farm'), ('FILLING STATION', 'station'), ('LOON CORNERS', 'village'), ("HARTE'S SAWMILL", 'sawmill'), ('SIGNAL HILL', 'signal'), ("ST. ANNE'S", 'chapel'), ('STONE QUARRY', 'quarry'), ('FLYING CLUB', 'airfield'), ('THE LIGHT', 'lighthouse'), ('BOAT HOUSE', 'boathouse')):
         x, _, z = land.marks[key]; q = p(x - lands.OX, z - lands.OZ); d.rectangle((q[0] - 9, q[1] - 9, q[0] + 9, q[1] + 9), fill=(150, 60, 40), outline=INK, width=2)
-        box = d.textbbox((0, 0), text, font=bold); wide = box[2] - box[0]; d.rectangle((q[0] - wide / 2 - 8, q[1] + 14, q[0] + wide / 2 + 8, q[1] + 48), fill=(238, 228, 200), outline=INK); sheet.words(text, (q[0], q[1] + 31), bold)
+        # Its name below it; beside the sheet's edge moved in so that all of it is on the sheet, and above it where the title or the scale would lie over it.
+        box = d.textbbox((0, 0), text, font=bold); wide = box[2] - box[0]; lx = min(max(q[0], wide / 2 + 30), side - wide / 2 - 30); ly = q[1] + 14
+        d.rectangle((lx - wide / 2 - 8, ly, lx + wide / 2 + 8, ly + 34), fill=(238, 228, 200), outline=INK); sheet.words(text, (lx, ly + 17), bold)
     d.rectangle((24, 24, 640, 150), fill=PAPER, outline=INK, width=4); d.text((44, 30), 'THE LAKE COUNTRY', fill=INK, font=name); d.text((48, 104), 'north of Port Merrow, with the roads to the town', fill=INK, font=small)
     cx, cy = side - 120, 130
     for k in range(8):

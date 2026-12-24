@@ -69,6 +69,9 @@ people walk.
 - **The horn** sounds while the key is held.
 - **Six wards**, Old Town, Downtown, The Harbour, The Island, Ashgrove and The Works, each with a tune of its own
   that comes up as one comes into it, and its name on the screen; out of town the music of the road.
+- **More country**: three more roads leave the road round the lake and come back to it, over the northern ridge,
+  over the western hill and through the north-east, with the wireless mast on Signal Hill, St. Anne's chapel and a
+  stone quarry beside them, all on the map.
 - **The game begins with its intro**: five moves of the camera over the town, which Enter leaves.
 - **Nothing stands for good**: a car of the town that finds its way barred backs off and goes round; somebody on the
   pavement who cannot get on turns round.
