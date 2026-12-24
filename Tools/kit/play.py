@@ -25,6 +25,8 @@ def scene(name, hour='day', at=(130.0, 0.2, 289.6), turn=180, town=True, cars=10
         s.add('Traffic', G_Traffic={'cars': cars, 'walkers': walkers, 'police': police})
         s.add('Town Sound', AudioSource={'clip': Asset('Sounds/night.wav' if hour == 'night' else 'Sounds/town.wav'), 'playOnAwake': True, 'loop': True, 'volume': 0.5, 'group': 'Ambience'})
     s.add('Music', AudioSource={'clip': Asset('Music/drive.wav'), 'playOnAwake': True, 'loop': True, 'volume': 0.28, 'group': 'Music'})
+    # Out of it one hears the wind and the birds, not the town: the game lets the one die away as the other comes up.
+    if town: s.add('Country Sound', AudioSource={'clip': Asset('Sounds/country.wav'), 'loop': True, 'volume': 0.0, 'group': 'Ambience'})
     # And the tune of each ward of the town, which the game brings up where one is and lets the others die away.
     if town:
         for k, (_, tune) in enumerate(city.WARDS): s.add(f'Quarter Music {k}', AudioSource={'clip': Asset(f'Music/ward_{tune}.wav'), 'loop': True, 'volume': 0.0, 'group': 'Music'})

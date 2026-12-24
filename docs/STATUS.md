@@ -70,6 +70,8 @@ people walk.
   car comes at fast.
 - **Six wards**, Old Town, Downtown, The Harbour, The Island, Ashgrove and The Works, each with a tune of its own
   that comes up as one comes into it, and its name on the screen; out of town the music of the road.
+- **Out of town one hears it**: wind in the firs and birds, as the hum of the town dies away behind; and poles with
+  their wire follow every road out there.
 - **Not every street goes through**: east of the Merrow seven stretches are walks under trees, with grass, benches
   and lamps, where a car has to go round; the map shows them green.
 - **More country**: three more roads leave the road round the lake and come back to it, over the northern ridge,

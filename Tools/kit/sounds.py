@@ -113,6 +113,14 @@ def make():
     x = t(5.0); save('harbour', loop(band(noise(5.0, 45), 80, 700) * (0.55 + 0.45 * np.sin(2 * np.pi * 0.2 * x) ** 2) + band(noise(5.0, 46), 2000, 6000) * 0.04, 0.5), 0.3)
     save('rain', loop(band(noise(6.0, 52), 1800, 9000) * 0.5 + band(noise(6.0, 53), 300, 1200) * 0.25, 0.5), 0.35)
     x = t(5.0); save('night', loop(band(noise(5.0, 47), 60, 300) * 0.5 + 0.06 * np.sin(2 * np.pi * 4200 * x) * (signal.square(2 * np.pi * 13 * x) > 0) * (np.sin(2 * np.pi * 0.9 * x) > 0.3), 0.5), 0.25)
+    # Out of town: wind in the firs that comes and goes, and birds that have something to say now and then.
+    x = t(14.0); wind = band(noise(14.0, 48), 150, 900) * (0.45 + 0.55 * np.sin(2 * np.pi * x / 7.0) ** 2) + band(noise(14.0, 49), 1500, 5000) * 0.03; birds = np.zeros_like(x); rng = np.random.default_rng(50)
+    for _ in range(26):
+        at = rng.uniform(0.2, 13.0); tone = rng.uniform(2400, 4600); notes = rng.integers(2, 6)
+        for k in range(notes):
+            n = int(0.07 * RATE); u = np.arange(n) / n; i = int((at + k * rng.uniform(0.09, 0.14)) * RATE)
+            if i + n < len(birds): birds[i:i + n] += np.sin(2 * np.pi * np.cumsum(tone * (1 + rng.uniform(-0.25, 0.3) * u)) / RATE) * np.sin(np.pi * u) ** 2 * rng.uniform(0.25, 0.6)
+    save('country', loop(wind * 0.6 + birds * 0.22, 0.5), 0.3)
     x = t(0.06); save('click', fade(np.sin(2 * np.pi * 1200 * x) * np.exp(-x * 90), 0.001, 0.01), 0.3)
     x = t(0.5); save('goal', fade(sum(np.sin(2 * np.pi * f * (x - d)) * np.exp(-(x - d) * 9) * (x >= d) for f, d in ((660, 0), (880, 0.12), (1320, 0.24))), 0.002, 0.1), 0.35)
     x = t(1.2); save('failed', fade(sum(np.sin(2 * np.pi * f * (x - d)) * np.exp(-(x - d) * 4) * (x >= d) for f, d in ((330, 0), (294, 0.3), (220, 0.6))), 0.002, 0.2), 0.4)

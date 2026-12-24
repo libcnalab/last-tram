@@ -221,7 +221,10 @@ play quarter Scenes/Dev/Quarter.cnascene 300 '20 +W'
 play nowheels Scenes/Dev/NoWheels.cnascene 480 '90 +W'
 play green Scenes/Dev/Green.cnascene 1500 ''
 play hornaside Scenes/Dev/HornAside.cnascene 200 '90 +K'
-played unseen seen outrun push round wheel horn quarter nowheels green hornaside
+play outside Scenes/Dev/Outside.cnascene 300 ''
+played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside
+# Out of town: wind and birds and the music of the road; the town and its tunes are not heard.
+expect outside "by['Country Sound']['components']['CNA.AudioSource']['volume'] > 0.3 and by['Town Sound']['components']['CNA.AudioSource']['volume'] < 0.05 and by['Music']['components']['CNA.AudioSource']['volume'] > 0.2 and all(by[f'Quarter Music {k}']['components']['CNA.AudioSource']['volume'] == 0 for k in range(6))"
 # The horn is what it is for: somebody who stood before the car has stepped aside.
 expect hornaside "abs(by['Idler']['position'][2] - 289.72) > 1.2"
 # Where a street was never cut through, a car of the town goes another way: it has gone on, and it is not on the walk under the trees.

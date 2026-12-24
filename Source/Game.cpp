@@ -728,6 +728,19 @@ void Game::quarters(float elapsed)
         if (const Entity* tune = world().find("Quarter Music " + std::to_string(k))) { if (AudioSource* source = tune->get<AudioSource>()) { towards(*source, k == quarter_, true); } }
     }
     if (const Entity* road = world().find("Music")) { if (AudioSource* source = road->get<AudioSource>()) { towards(*source, quarter_ < 0, false); } }
+    // What one hears of the place: the town in the town, wind and birds out of it.
+    const Entity* town = world().find("Town Sound");
+    const Entity* country = world().find("Country Sound");
+    AudioSource* hum = town != nullptr ? town->get<AudioSource>() : nullptr;
+    AudioSource* birds = country != nullptr ? country->get<AudioSource>() : nullptr;
+    if (hum == nullptr || birds == nullptr) { return; }
+    if (townLoud_ < 0.0f) { townLoud_ = hum->volume; }
+    const bool out = quarter_ == -1;
+    if (out && birds->volume <= 0.0f) { birds->play(); }
+    hum->volume = out ? std::max(hum->volume - townLoud_ * 0.5f * elapsed, 0.0f) : std::min(hum->volume + townLoud_ * 0.5f * elapsed, townLoud_);
+    const float before = birds->volume;
+    birds->volume = out ? std::min(before + 0.2f * elapsed, 0.4f) : std::max(before - 0.2f * elapsed, 0.0f);
+    if (before > 0.0f && birds->volume <= 0.0f) { birds->stop(); }
 }
 
 void Game::law(float elapsed)

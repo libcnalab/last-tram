@@ -811,6 +811,8 @@ def trials():
     # Somebody of the street who stands before a car steps out of its way when its horn sounds.
     s, _ = scene('Dev/HornAside', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='seat Player Start wheel\n')
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); prefabs.person(s, 'Man2', (138.0, 0.2, 289.72), 90, title='Idler', mind='Stand'); s.write()
+    # Out of town one hears wind and birds and the music of the road, not the town and its tunes.
+    s, _ = scene('Dev/Outside', 'day', at=(city.street_x(5), 1.2, city.NORTH - 90.0), turn=0, cars=0, walkers=0, police=0.0); s.write()
     # A car with no wheels left goes nowhere, whatever the foot does.
     s, _ = scene('Dev/NoWheels', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='seat Player Start wheel\nwait 0.5\nunwheel Start\n')
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.write()
