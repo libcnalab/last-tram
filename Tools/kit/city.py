@@ -31,6 +31,12 @@ GREENS = {(8, 1), (13, 2), (14, 2), (16, 1), (13, 5), (16, 4), (17, 4)}      # N
 EXITS = (1, 5, 13, 16)                       # The streets, counted from the west, that go on northwards out of the town.
 PUMPS = {(5, 1): -1, (14, 2): 1}             # Blocks with petrol pumps at the kerb, on their north side or their south.
 COLUMNS, ROWS = len(LAYOUT[0]), len(LAYOUT)
+# How wide each column of blocks is, in bays of a house front. The old town, the waters and the island are as they
+# were laid out, twenty-eight bays every one; what was built beyond the East Channel was built by whoever bought the
+# land, and no two of its blocks are as wide as each other. Together they are as wide as seven of the old ones.
+WIDTHS = [28] * 12 + [22, 34, 26, 30, 20, 36, 28]
+assert len(WIDTHS) == COLUMNS and sum(WIDTHS) == 28 * COLUMNS
+def block_w(i): return WIDTHS[i] * BAY       # Of the houses of column i, from street to street.
 # The wards of the town, as its map letters them. Each has a tune of its own: Music/ward_NAME.wav.
 WARDS = [('Old Town', 'oldtown'), ('Downtown', 'downtown'), ('The Harbour', 'harbour'), ('The Island', 'island'), ('Ashgrove', 'ashgrove'), ('The Works', 'works')]
 def ward(i, j):
@@ -38,9 +44,9 @@ def ward(i, j):
     if i <= RIVERS[0]: return 2 if j >= 4 else 1 if j >= 2 else 0
     if i <= RIVERS[1]: return 3
     return 5 if j >= 3 else 4
-def street_x(i): return i * STEP_X           # The middle of the street west of column i.
+def street_x(i): return sum(block_w(k) + 2 * WALK + ROAD for k in range(i))      # The middle of the street west of column i.
 def street_z(j): return j * STEP_Z           # And of the one north of row j.
-SIZE_X, SIZE_Z = COLUMNS * STEP_X, ROWS * STEP_Z
+SIZE_X, SIZE_Z = street_x(COLUMNS), ROWS * STEP_Z
 LANE = 1.95                                  # From the middle of a street to that of a lane. One keeps right.
 MAIN_X, MAIN_Z = {2, 5, 9, 13, 16}, {2, 3, 5}     # Streets of asphalt; the others have setts.
 def walls(r): return street_x(r) + ROAD / 2 + WALK, street_x(r + 1) - ROAD / 2 - WALK      # The walls of a river, west and east.
@@ -216,7 +222,7 @@ class City:
         self.services = []  # Where money buys something: what, where, and how near one has to be.
         self.slabs = []     # What stops things and is no box: triangles, three corners each, solid from the side they go round anticlockwise.
         self.sign = 0
-    def origin(self, i, j): return i * STEP_X + ROAD / 2 + WALK, j * STEP_Z + ROAD / 2 + WALK
+    def origin(self, i, j): return street_x(i) + ROAD / 2 + WALK, j * STEP_Z + ROAD / 2 + WALK
     def solid(self, low, high): self.colliders.append(([round((a + b) / 2, 3) for a, b in zip(low, high)], [round(b - a, 3) for a, b in zip(low, high)]))
     def slab(self, a, b, c, d, both=False):
         """Four corners of something flat that stops things: a deck one stands on, a railing one cannot walk through."""
@@ -281,7 +287,7 @@ class City:
 
     def rim(self, s, i, j, kind, rng, skip=()):
         """Houses round a block, with a yard in the middle. @param skip Places along the south side, in bays, that stay empty."""
-        x, z = self.origin(i, j); deep = 5 * BAY; X, Z = x + BLOCK_W, z + BLOCK_D
+        x, z = self.origin(i, j); deep = 5 * BAY; X, Z = x + block_w(i), z + BLOCK_D
         def split(total):
             left, parts = total, []
             while left > 0:
@@ -289,7 +295,7 @@ class City:
                 n = left if left - n < 4 else n; parts.append(n); left -= n
             return parts
         for side, z0, z1 in (('n', z, z + deep), ('s', Z - deep, Z)):
-            at = 0; parts = split(28)
+            at = 0; parts = split(WIDTHS[i])
             for k, n in enumerate(parts):
                 a, b = x + at * BAY, x + (at + n) * BAY; at += n
                 if side == 's' and any(a < x + e * BAY - 0.1 and b > x + f * BAY + 0.1 for f, e in skip): continue
@@ -298,32 +304,34 @@ class City:
             at, room = 0, 10; gap = rng.random() < 0.7       # A lane into the yard.
             for n in ([4, 5] if gap else [5, 5]):
                 self.house(s, kind, x0, z + deep + at * BAY, x1, z + deep + (at + n) * BAY, side, rng); at += n + (1 if gap else 0)
-        self.yard(s, x, z, rng)
-    def yard(self, s, x, z, rng, stuff=True):
-        s.flat(M['yard'], x, z, x + BLOCK_W, z + BLOCK_D, KERB, 3.0)
+        self.yard(s, x, z, rng, wide=block_w(i))
+    def yard(self, s, x, z, rng, stuff=True, wide=BLOCK_W):
+        s.flat(M['yard'], x, z, x + wide, z + BLOCK_D, KERB, 3.0)
         if stuff:
             for _ in range(7):
-                a, b = x + rng.uniform(15, BLOCK_W - 15), z + rng.uniform(14.5, BLOCK_D - 14.5); self.prop(rng.choice(['crate', 'barrel', 'bin', 'crate2', 'barrels']), a, b, rng.uniform(0, 360))
+                a, b = x + rng.uniform(15, wide - 15), z + rng.uniform(14.5, BLOCK_D - 14.5); self.prop(rng.choice(['crate', 'barrel', 'bin', 'crate2', 'barrels']), a, b, rng.uniform(0, 360))
 
     def block(self, i, j):
-        kind, rng = LAYOUT[j][i], random.Random(i * 31 + j * 977 + 5); s = Shape(); x, z = self.origin(i, j); X, Z = x + BLOCK_W, z + BLOCK_D
+        kind, rng = LAYOUT[j][i], random.Random(i * 31 + j * 977 + 5); s = Shape(); x, z = self.origin(i, j); X, Z = x + block_w(i), z + BLOCK_D
         if kind in 'RSD': self.rim(s, i, j, kind, rng)
         elif kind == 'H':        # Houses that stand alone, with a garden each.
             s.flat(M['grass'], x, z, X, Z, KERB, 5.0)
             for row, (z0, side) in enumerate(((z + 5, 'n'), (Z - 5 - 4 * BAY, 's'))):
-                for k in range(4):
-                    x0 = x + 3.5 + k * 17.6; style = rng.choice(STYLES['H'][:3]); w = 4 * BAY; h = self.house(s, 'H', x0, z0, x0 + w, z0 + 4 * BAY, side, rng, rng.choice([1, 1, 2]), style, back='nsew')
+                wide = 4 * BAY; count = max(2, int((X - x - 7.0 - wide) // 17.0) + 1); pitch = (X - x - 7.0 - wide) / (count - 1)      # As many as the block is wide enough for, evenly along it.
+                for k in range(count):
+                    x0 = x + 3.5 + k * pitch; style = rng.choice(STYLES['H'][:3]); w = 4 * BAY; h = self.house(s, 'H', x0, z0, x0 + w, z0 + 4 * BAY, side, rng, rng.choice([1, 1, 2]), style, back='nsew')
                     self.gable(s, h); d = 1.5 * BAY + x0 if side == 's' else x0 + w - 1.5 * BAY; e = Z if side == 's' else z
                     s.flat(M['slabs'], d - 0.8, min(z0 + (4 * BAY if side == 's' else 0), e), d + 0.8, max(z0 + (4 * BAY if side == 's' else 0), e), KERB + 0.02, 2.0)
                     for _ in range(2): self.prop(rng.choice(['tree', 'tree2', 'bush']), x0 + w + rng.uniform(2, 5), z0 + rng.uniform(0, 10), rng.uniform(0, 360))
             for zz in (z + 0.4, Z - 0.4): self.fence(s, x + 0.3, zz, X - 0.3, zz)
         elif kind == 'W':
-            rows = [(x, 11), (x + 11 * BAY + 1.6, 8), (x + 19 * BAY + 3.2, 7.5)]; names = ['cannery', 'storage', 'rourke']
+            first, second = round(WIDTHS[i] * 11 / 28), round(WIDTHS[i] * 8 / 28)      # Three sheds side by side, as wide between them as the block.
+            rows = [(x, first), (x + first * BAY + 1.6, second), (x + (first + second) * BAY + 3.2, WIDTHS[i] - first - second)]; names = ['cannery', 'storage', 'rourke']
             for k, (x0, n) in enumerate(rows):
                 w = n * BAY; w = min(w, X - x0); h = self.house(s, 'W', x0, z, x0 + w, Z - (0 if k != 1 else 4 * BAY), 'ns' + ('w' if k == 0 else '') + ('e' if k == 2 else ''), rng); self.sawtooth(s, h, rng)
                 board(s, names[(k + i) % 3], (x0 + w / 2, h.box[3] + 0.02), STREET + 0.1, (0, 1), 12.0, 0.15); board(s, names[(k + i) % 3], (x0 + w / 2, z - 0.02), STREET + 0.1, (0, -1), 12.0, 0.15)
             s.flat(M['yard'], x, z, X, Z, KERB, 3.0)
-            for _ in range(10): self.prop(rng.choice(['crate', 'barrel', 'crate2', 'barrels', 'crate']), rng.uniform(x + 11 * BAY + 2, x + 18 * BAY), rng.uniform(Z - 9, Z - 1.5), rng.uniform(0, 360))
+            for _ in range(10): self.prop(rng.choice(['crate', 'barrel', 'crate2', 'barrels', 'crate']), rng.uniform(x + first * BAY + 2, x + (first + second - 1) * BAY), rng.uniform(Z - 9, Z - 1.5), rng.uniform(0, 360))
         elif kind == 'P': self.park(s, x, z, X, Z, rng, i, j)
         elif kind == 'C': self.church(s, x, z, X, Z, rng)
         elif kind == 'T': self.theatre(s, x, z, X, Z, rng, i, j)
@@ -531,9 +539,9 @@ class City:
                 s = Shape(); x, z = street_x(i), street_z(j); mainx, mainz = i in MAIN_X, j in MAIN_Z; surface = M['asphalt' if mainx or mainz else 'setts']
                 s.flat(surface, x - half, z - half, x + half, z + half, 0.0, 4.0)
                 def street(ax0, az0, ax1, az1, paved): s.flat(M['asphalt' if paved else 'setts'], ax0, az0, ax1, az1, 0.0, 4.0)
-                if i < COLUMNS and link(i, j) == '-': street(x + half, z - half, x + STEP_X - half, z + half, mainz)      # Over water there is a bridge or nothing, and Market Street goes under it: `river` and `tunnel` make those.
+                if i < COLUMNS and link(i, j) == '-': street(x + half, z - half, street_x(i + 1) - half, z + half, mainz)      # Over water there is a bridge or nothing, and Market Street goes under it: `river` and `tunnel` make those.
                 if j < ROWS: street(x - half, z + half, x + half, z + STEP_Z - half, mainx)
-                if i < COLUMNS and (i, j) in GREENS: self.green(s, x + half, z - half, x + STEP_X - half, z + half)
+                if i < COLUMNS and (i, j) in GREENS: self.green(s, x + half, z - half, street_x(i + 1) - half, z + half)
                 self.finish(s, f'Street{i:02d}{j:02d}')
         for j in range(ROWS):              # Pavements round each block, with rounded corners.
             for i in range(COLUMNS):
@@ -542,7 +550,7 @@ class City:
                 for cx, cz, a0 in ((x1 - r, z1 - r, 0), (x0 + r, z1 - r, 90), (x0 + r, z0 + r, 180), (x1 - r, z0 + r, 270)): ring += [(cx + r * math.cos(math.radians(a0 + a)), cz + r * math.sin(math.radians(a0 + a))) for a in range(0, 91, 18)]
                 stone = M['paving'] if LAYOUT[j][i] not in 'WRY' else M['slabs']; kerb = M['limestone']
                 # The ring between the kerb and the houses, as strips to the block's edge.
-                bx0, bz0 = self.origin(i, j); bx1, bz1 = bx0 + BLOCK_W, bz0 + BLOCK_D
+                bx0, bz0 = self.origin(i, j); bx1, bz1 = bx0 + block_w(i), bz0 + BLOCK_D
                 for (ax, az), (bx, bz) in zip(ring, ring[1:] + ring[:1]):
                     inside = lambda px, pz: (min(max(px, bx0), bx1), min(max(pz, bz0), bz1)); (cx, cz), (dx, dz) = inside(ax, az), inside(bx, bz)
                     p = [(ax, KERB, az), (bx, KERB, bz), (dx, KERB, dz), (cx, KERB, cz)]; uv = [(q[0] / 3, q[2] / 3) for q in p]

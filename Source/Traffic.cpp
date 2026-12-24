@@ -91,7 +91,8 @@ void Traffic::drive(const Vector3& centre, const Vector3& look)
         const int way = dice_.below(4);
         // On the level only: who is put on a bridge would be put inside it, and who is put over the tunnel falls into it.
         if (!Roads::leads(from, way) || !Roads::isLevel(from, way)) { continue; }
-        const float span = (way % 2 == 0 ? City::kStepX : City::kStepZ) - 28.0f, along = 14.0f + dice_.share() * span;
+        // As long as the stretch of street is: between two crossings that are not everywhere equally far apart.
+        const float span = (way % 2 == 0 ? Roads::columnWide(way == 0 ? from.i : from.i - 1) : City::kStepZ) - 28.0f, along = 14.0f + dice_.share() * span;
         const Vector3 place = from.at() + Roads::wayOf(way) * along + Roads::rightOf(way) * City::kLane;
         const float away = flatDistance(place, centre);
         // When the scene begins nobody has seen the street yet: it may be full at once, near too.
@@ -153,7 +154,7 @@ void Traffic::park(const Vector3& centre)
             {
                 const Roads::Crossing from{i, j};
                 if (!Roads::leads(from, way) || !Roads::isLevel(from, way)) { continue; }
-                const float span = way == 0 ? City::kStepX : City::kStepZ;
+                const float span = way == 0 ? Roads::columnWide(i) : City::kStepZ;
                 for (int side = 0; side < 2; ++side)
                 {
                     for (int k = 0; 18.0f + static_cast<float>(k) * 8.6f < span - 18.0f; ++k)
@@ -203,7 +204,7 @@ void Traffic::walk(const Vector3& centre, const Vector3& look)
         return false;
     });
     if (static_cast<int>(walking_.size()) >= walkers) { return; }
-    const int column = std::clamp(static_cast<int>(std::floor(centre.x / City::kStepX)), 0, City::kColumns - 1), row = std::clamp(static_cast<int>(std::floor(centre.z / City::kStepZ)), 0, City::kRows - 1);
+    const int column = std::clamp(Roads::columnOf(centre.x), 0, City::kColumns - 1), row = std::clamp(static_cast<int>(std::floor(centre.z / City::kStepZ)), 0, City::kRows - 1);
     for (int attempt = 0; attempt < 6; ++attempt)
     {
         const int c = column + dice_.below(3) - 1, r = row + dice_.below(3) - 1, side = dice_.below(4);

@@ -76,7 +76,8 @@ people walk.
 - **Out of town one hears it**: wind in the firs and birds, as the hum of the town dies away behind; and poles with
   their wire follow every road out there.
 - **Not every street goes through**: east of the Merrow seven stretches are walks under trees, with grass, benches
-  and lamps, where a car has to go round; the map shows them green.
+  and lamps, where a car has to go round; the map shows them green. And east of the East Channel no two blocks are
+  as wide as each other, from twenty bays of a house front to thirty-six.
 - **More country**: three more roads leave the road round the lake and come back to it, over the northern ridge,
   over the western hill and through the north-east, with the wireless mast on Signal Hill, St. Anne's chapel and a
   stone quarry beside them, all on the map.

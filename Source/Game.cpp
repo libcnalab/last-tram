@@ -494,7 +494,7 @@ void Game::settle(Person& one)
 {
     // From the place on the pavement that is nearest: nobody vanishes round a corner.
     const Vector3 here = one.transform().worldPosition();
-    const int column = std::clamp(static_cast<int>(std::floor(here.x / City::kStepX)), 0, City::kColumns - 1), row = std::clamp(static_cast<int>(std::floor(here.z / City::kStepZ)), 0, City::kRows - 1);
+    const int column = std::clamp(Roads::columnOf(here.x), 0, City::kColumns - 1), row = std::clamp(static_cast<int>(std::floor(here.z / City::kStepZ)), 0, City::kRows - 1);
     int side = 0;
     float along = 3.0f, best = 1.0e9f;
     for (int k = 0; k < 4 && Roads::hasPavement(column, row); ++k)
@@ -723,7 +723,7 @@ void Game::quarters(float elapsed)
     if (const Entity* body = playerBody(); body != nullptr && body->transform().worldPosition().y > -20.0f)
     {
         const Vector3 here = body->transform().worldPosition();
-        const int column = static_cast<int>(std::floor(here.x / City::kStepX)), row = static_cast<int>(std::floor(here.z / City::kStepZ));
+        const int column = Roads::columnOf(here.x), row = static_cast<int>(std::floor(here.z / City::kStepZ));
         const int found = column >= 0 && column < City::kColumns && row >= 0 && row < City::kRows ? City::kQuarters[row][column] - '0' : -1;
         quarterFor_ = found == quarterSeen_ ? quarterFor_ + elapsed : 0.0f;
         quarterSeen_ = found;
@@ -1289,9 +1289,11 @@ void Game::addLines()
         if (car == nullptr || fare_ == Fare::None || waits == nullptr) { return; }
         Vector3 to = fare_ == Fare::Hailed ? waits->transform().worldPosition() : fareTo_;
         // Out of the block it lies in, towards the street that is nearest.
-        const float middleX = (std::floor(to.x / City::kStepX) + 0.5f) * City::kStepX, middleZ = (std::floor(to.z / City::kStepZ) + 0.5f) * City::kStepZ;
-        const float aside = (to.x - middleX) / City::kStepX, along = (to.z - middleZ) / City::kStepZ;
-        if (std::fabs(aside) > std::fabs(along)) { to.x = middleX + (aside > 0.0f ? 1.0f : -1.0f) * (City::kStepX * 0.5f - 3.0f); }
+        const int column = Roads::columnOf(to.x);
+        const float wide = Roads::columnWide(column);
+        const float middleX = Roads::streetX(column) + wide * 0.5f, middleZ = (std::floor(to.z / City::kStepZ) + 0.5f) * City::kStepZ;
+        const float aside = (to.x - middleX) / wide, along = (to.z - middleZ) / City::kStepZ;
+        if (std::fabs(aside) > std::fabs(along)) { to.x = middleX + (aside > 0.0f ? 1.0f : -1.0f) * (wide * 0.5f - 3.0f); }
         else { to.z = middleZ + (along > 0.0f ? 1.0f : -1.0f) * (City::kStepZ * 0.5f - 3.0f); }
         to.y = 0.3f;
         car->entity().transform().setWorldPosition(to);

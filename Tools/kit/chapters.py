@@ -820,6 +820,8 @@ def trials():
     # A car that is shot at has its glass in stars before long.
     s, _ = scene('Dev/Glass', 'day', at=(124.6, 0.2, 288.4), turn=90, cars=0, walkers=0, police=0.0, story='wait 0.5\n' + 'hurt Start 2\n' * 16)
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.write()
+    # East of the channel no two blocks are as wide: the cars of the town and those on foot keep to the streets there all the same.
+    s, _ = scene('Dev/East', 'day', at=(city.street_x(15) + 10.0, 0.2, city.street_z(3) + 9.0), turn=90, cars=14, walkers=12, police=0.0); s.write()
     # A car with no wheels left goes nowhere, whatever the foot does.
     s, _ = scene('Dev/NoWheels', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='seat Player Start wheel\nwait 0.5\nunwheel Start\n')
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.write()

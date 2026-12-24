@@ -8,6 +8,8 @@ def header(town, info):
            '    /** @brief What leads east from each crossing, street by street from the north: - a street, B a bridge, T the way under the river, a blank open water. */',
            '    inline constexpr const char* kEast[] = {' + ', '.join('"' + ''.join(city.link(i, j) for i in range(city.COLUMNS)) + '"' for j in range(city.ROWS + 1)) + '};',
            f'    inline constexpr float kStepX = {city.STEP_X:.3f}f, kStepZ = {city.STEP_Z:.3f}f, kRoad = {city.ROAD:.2f}f, kWalk = {city.WALK:.2f}f, kKerb = {city.KERB:.2f}f, kLane = {city.LANE:.2f}f, kElDeck = {city.City.EL_DECK + 0.95:.2f}f;',
+           '    /** @brief Where the middle of each street that runs north and south lies, from the west: the blocks between them are not all as wide. One more than there are columns. */',
+           '    inline constexpr float kStreetX[] = {' + ', '.join(f'{city.street_x(i):.3f}f' for i in range(city.COLUMNS + 1)) + '};',
            '    /** @brief What stands in each block, row by row from the north: H homes, R tenements, S shops, D downtown, P park, C church, T theatre, L police, Y depot, B the Blue Heron, W warehouses, O the hospital, G the garage, V water. */',
            '    inline constexpr const char* kLayout[] = {' + ', '.join(f'"{row}"' for row in city.LAYOUT) + '};',
            '    /** @brief The wards of the town, and for each block, row by row from the north, the number of the one it is in. */',

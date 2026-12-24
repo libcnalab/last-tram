@@ -67,13 +67,16 @@ namespace Roads
 
     Crossing nearest(const Vector3& place)
     {
-        return {std::clamp(static_cast<int>(std::lround(place.x / City::kStepX)), 0, City::kColumns), std::clamp(static_cast<int>(std::lround(place.z / City::kStepZ)), 0, City::kRows)};
+        // The street nearest to it: the one west of its column, or the one east.
+        const int column = std::clamp(columnOf(place.x), 0, City::kColumns - 1);
+        const int street = place.x - streetX(column) < streetX(column + 1) - place.x ? column : column + 1;
+        return {std::clamp(street, 0, City::kColumns), std::clamp(static_cast<int>(std::lround(place.z / City::kStepZ)), 0, City::kRows)};
     }
 
     Vector3 corner(int column, int row, int which)
     {
         const float in = City::kRoad * 0.5f + City::kWalk * 0.5f;
-        const float west = static_cast<float>(column) * City::kStepX + in, east = static_cast<float>(column + 1) * City::kStepX - in;
+        const float west = streetX(column) + in, east = streetX(column + 1) - in;
         const float north = static_cast<float>(row) * City::kStepZ + in, south = static_cast<float>(row + 1) * City::kStepZ - in;
         switch (which & 3)
         {

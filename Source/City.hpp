@@ -7,6 +7,8 @@ namespace City
     /** @brief What leads east from each crossing, street by street from the north: - a street, B a bridge, T the way under the river, a blank open water. */
     inline constexpr const char* kEast[] = {"-------B--- -------", "-------  --B---- --", "-------B--- -  ----", "------TTT--B-------", "-------B--- ----  -", "------- ---B- -----", "------- --- -------"};
     inline constexpr float kStepX = 91.680f, kStepZ = 71.200f, kRoad = 12.00f, kWalk = 4.00f, kKerb = 0.15f, kLane = 1.95f, kElDeck = 7.35f;
+    /** @brief Where the middle of each street that runs north and south lies, from the west: the blocks between them are not all as wide. One more than there are columns. */
+    inline constexpr float kStreetX[] = {0.000f, 91.680f, 183.360f, 275.040f, 366.720f, 458.400f, 550.080f, 641.760f, 733.440f, 825.120f, 916.800f, 1008.480f, 1100.160f, 1176.480f, 1283.520f, 1370.080f, 1466.880f, 1538.080f, 1650.240f, 1741.920f};
     /** @brief What stands in each block, row by row from the north: H homes, R tenements, S shops, D downtown, P park, C church, T theatre, L police, Y depot, B the Blue Heron, W warehouses, O the hospital, G the garage, V water. */
     inline constexpr const char* kLayout[] = {"HHPCHHRVDODVHHPHHRH", "HSPPSRRVDDDVRSSRHHP", "RSDDSSRVSDSVSDSRRHH", "STDLDSYVDDDVSRWWRSR", "RBSSSRWVSGSVRWWWWRR", "WWWWWWWVWWWVWWWWWWW"};
     /** @brief The wards of the town, and for each block, row by row from the north, the number of the one it is in. */
@@ -38,7 +40,7 @@ namespace City
         {"park", 229.20f, 47.60f},
         {"precinct", 320.88f, 273.80f},
         {"pumps", 504.24f, 74.60f},
-        {"pumpsEast", 1329.36f, 210.20f},
+        {"pumpsEast", 1326.80f, 210.20f},
         {"yard", 138.48f, 315.60f},
     };
     inline constexpr float kTram[][2] = {{539.13f, 215.55f}, {540.69f, 215.69f}, {542.21f, 216.09f}, {543.63f, 216.76f}, {544.92f, 217.66f}, {546.02f, 218.76f}, {546.92f, 220.05f}, {547.59f, 221.47f}, {547.99f, 222.99f}, {548.13f, 224.55f}, {548.13f, 345.05f}, {547.99f, 346.61f}, {547.59f, 348.13f}, {546.92f, 349.55f}, {546.02f, 350.84f}, {544.92f, 351.94f}, {543.63f, 352.84f}, {542.21f, 353.51f}, {540.69f, 353.91f}, {539.13f, 354.05f}, {194.31f, 354.05f}, {192.75f, 353.91f}, {191.23f, 353.51f}, {189.81f, 352.84f}, {188.52f, 351.94f}, {187.42f, 350.84f}, {186.52f, 349.55f}, {185.85f, 348.13f}, {185.45f, 346.61f}, {185.31f, 345.05f}, {185.31f, 224.55f}, {185.45f, 222.99f}, {185.85f, 221.47f}, {186.52f, 220.05f}, {187.42f, 218.76f}, {188.52f, 217.66f}, {189.81f, 216.76f}, {191.23f, 216.09f}, {192.75f, 215.69f}, {194.31f, 215.55f}};
