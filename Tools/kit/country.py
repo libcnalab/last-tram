@@ -328,7 +328,11 @@ class Country:
         else: x, y, z, heading = self.spot(*where)
         at = (x, y, z, heading - 90.0); heading = at[3]      # Turned so that what is built looks at the road: its own +z goes towards it.
         self.marks[name] = (x + OX, y, z + OZ); s = Shape(); c = city.City(); rng = random.Random(sum(map(ord, name)))
-        more = build(s, c, rng, at) or []; title = name.capitalize(); self.save(s, title); self.things.append(('#' + title, x, y, z, heading, 1.0, False)); self.sites[name] = (at, list(c.colliders) + more)
+        more = build(s, c, rng, at) or []; title = name.capitalize()
+        # A lane of trodden earth from the road to what is built: one does not drive over the grass to a chapel.
+        aside = BYSITES[where][2] if isinstance(where, str) else where[1]
+        if aside > ROAD / 2 + 12.0: s.flat(Material('dirt', 'Ground/dirt', rough=1.0), -3.0, 9.0, 3.0, aside - ROAD / 2 + 0.4, 0.06, 4.0)
+        pass; self.save(s, title); self.things.append(('#' + title, x, y, z, heading, 1.0, False)); self.sites[name] = (at, list(c.colliders) + more)
     def village(self):
         """Loon Corners: a row of houses that look at the road over a green, a chapel, and the store that sells everything, petrol too."""
         def build(s, c, rng, at):
