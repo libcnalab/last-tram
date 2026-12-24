@@ -67,6 +67,8 @@ people walk.
   has left him behind; none steps into the street at one's back. Nobody pushes a car along by walking into it.
 - **Glass**: a shot goes through a car's glass as often as not, and the glass shows it, in stars round the holes,
   until a garage puts new in.
+- **By night every street lamp has its pool of light on the ground**, as far down the street as one sees, on every
+  level of graphics.
 - **Wheels**: a shot at a wheel lets the air out, a second takes it off and it rolls away; the car does not go up
   for it, drags on what is gone, and with three or four off lies where it is.
 - **The horn** sounds while the key is held, and those on foot before the car step out of its way; so do those a

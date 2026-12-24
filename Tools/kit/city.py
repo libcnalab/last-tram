@@ -237,6 +237,29 @@ class City:
             if name.startswith(kind) and name != kind + 's': self.joined.setdefault(kind + 's', Shape()).add(shape); return
         if name.startswith(('Block', 'Edge')): self.held.append((shape, name)); return
         shape.save('City/' + name); self.models.append(name)
+    def pools(self):
+        """The light each street lamp throws on the ground, as a picture laid under it: all of them one mesh, one draw.
+
+        The renderer gives a mesh the one or two lamps nearest the eye, and the pavement of the whole town is one mesh:
+        without these the ground under every other lamp down the street would be dark. Where a pool reaches over the
+        kerb it goes down with it."""
+        from PIL import Image
+        n = 128; y, x = np.mgrid[0:n, 0:n]; far = np.hypot(x - n / 2 + 0.5, y - n / 2 + 0.5) / (n / 2); fall = np.clip(1 - far, 0, 1) ** 1.6
+        rgba = np.zeros((n, n, 4)); rgba[..., :3] = (1.0, 0.72, 0.4); rgba[..., 3] = fall * 0.62
+        from .pictures import store
+        store('Sprites3D/pool.png', rgba, wrapMode='Clamp')
+        light = Material('pool', 'Sprites3D/pool', colour=(0.0, 0.0, 0.0), rough=1.0, glow=(0.52, 0.32, 0.135), alpha='BLEND', ext='.png'); s = Shape(); half, reach = ROAD / 2, 6.8
+        cuts_x = [e for i in range(COLUMNS + 1) for e in (street_x(i) - half, street_x(i) + half)]; cuts_z = [e for j in range(ROWS + 1) for e in (street_z(j) - half, street_z(j) + half)]
+        for lx, lz in self.lamps:
+            if wet(lx, 1.0): continue      # On a bridge the ground is not where these think it is.
+            xs = [lx - reach] + [e for e in cuts_x if lx - reach < e < lx + reach] + [lx + reach]; zs = [lz - reach] + [e for e in cuts_z if lz - reach < e < lz + reach] + [lz + reach]
+            for a, b in zip(xs, xs[1:]):
+                for c, d in zip(zs, zs[1:]):
+                    mx, mz = (a + b) / 2, (c + d) / 2; road = min(abs(mx - street_x(i)) for i in range(COLUMNS + 1)) < half or min(abs(mz - street_z(j)) for j in range(ROWS + 1)) < half; h = 0.025 if road else KERB + 0.025
+                    if any(street_x(gi) + half < mx < street_x(gi + 1) - half and abs(mz - street_z(gj)) < half for gi, gj in GREENS): h = KERB + 0.045      # A walk under trees is as high as the pavement, and its grass a little higher.
+                    uv = lambda px, pz: ((px - lx) / (2 * reach) + 0.5, (pz - lz) / (2 * reach) + 0.5)
+                    s.quad(light, (a, h, d), (b, h, d), (b, h, c), (a, h, c), (uv(a, d), uv(b, d), uv(b, c), uv(a, c)), (0, 1, 0))
+        s.save('City/Pools')
     def settle(self):
         """Saves what `finish` held back. A block is some twenty materials and most of them a few triangles: an awning,
         a sign, a strip of slate. Of each such material the whole town has less than one house has of brick, so all
@@ -477,7 +500,8 @@ class City:
             for b in range(5): s.box(bulbs, (cx - 8.6 + a * 0.95, y0 - 0.09, Z + 0.4 + b * 0.85), (cx - 8.48 + a * 0.95, y0, Z + 0.52 + b * 0.85), 1.0, 't')
         for k in range(37): a = cx - 9 + k * 0.5; s.box(bulbs, (a - 0.05, y0 + 0.05, Z + d + 0.06), (a + 0.05, y0 + 0.15, Z + d + 0.14), 1.0); s.box(bulbs, (a - 0.05, y1 - 0.15, Z + d + 0.06), (a + 0.05, y1 - 0.05, Z + d + 0.14), 1.0)
         blade(s, 'orpheum', (cx - 9.6, Z + 0.3), 7.0, (0, 1), 10.0, 0.4)
-        for k in range(4): a = cx - 5.4 + k * 3.6; s.box(M['panel'], (a - 1.2, KERB, Z), (a + 1.2, 3.3, Z + 0.08), 2.0, 'nb'); s.box(GILT, (a - 1.3, 3.3, Z), (a + 1.3, 3.45, Z + 0.14), 1.0, 'n'); s.box(LAMPGLASS, (a - 0.95, 0.9, Z + 0.08), (a - 0.12, 3.0, Z + 0.1), 1.0, 'n'); s.box(LAMPGLASS, (a + 0.12, 0.9, Z + 0.08), (a + 0.95, 3.0, Z + 0.1), 1.0, 'n')
+        foyer = Material('foyer', colour=(0.55, 0.42, 0.26), rough=0.25, glow=(0.3, 0.19, 0.085))      # The light of the foyer behind its doors: warm, and no lamp to look into.
+        for k in range(4): a = cx - 5.4 + k * 3.6; s.box(M['panel'], (a - 1.2, KERB, Z), (a + 1.2, 3.3, Z + 0.08), 2.0, 'nb'); s.box(GILT, (a - 1.3, 3.3, Z), (a + 1.3, 3.45, Z + 0.14), 1.0, 'n'); s.box(foyer, (a - 0.95, 0.9, Z + 0.08), (a - 0.12, 3.0, Z + 0.1), 1.0, 'n'); s.box(foyer, (a + 0.12, 0.9, Z + 0.08), (a + 0.95, 3.0, Z + 0.1), 1.0, 'n')
         for k, name in enumerate(('poster1', 'poster3', 'poster1', 'poster2')): board(s, name, ((cx - 13.6, cx - 11.6, cx + 11.6, cx + 13.6)[k], Z), 1.9, (0, 1), 1.3, 0.06)
         self.marks['orpheum'] = (cx, Z + 2.5)
 
@@ -868,5 +892,5 @@ class City:
     def build(self):
         for j in range(ROWS):
             for i in range(COLUMNS): self.block(i, j)
-        self.streets(); self.river(); self.tunnel(); self.tram(); self.elevated(); self.around(); self.settle()
+        self.streets(); self.river(); self.tunnel(); self.tram(); self.elevated(); self.around(); self.pools(); self.settle()
         return self

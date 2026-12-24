@@ -65,6 +65,7 @@ def city_scene(town):
     shops = s.add('Services')
     for k, (kind, x, z, reach) in enumerate(town.services): s.add(f'{kind} {k}', (x, city.KERB, z), parent=shops, G_Service={'kind': kind, 'reach': reach})
     things, lamps = s.add('Things'), s.add('Street Lamps')      # Not "Lamps": every car has a child of that name, and the game puts these out by day by theirs.
+    s.add('Pools', parent=lamps, ModelRenderer={'model': Asset('Models/City/Pools.glb'), 'castShadows': False, 'receiveShadows': False})      # What each lamp throws on the ground: goes out with them.
     for k, (kind, x, y, z, turn) in enumerate(town.props):
         model, box, far = props.KINDS[kind]; more = {}
         s.add(f'{kind} {k}', (x, y, z), parent=things, turn=turn, ModelRenderer={'model': Asset(model), 'drawDistance': far, 'castShadows': kind in ('lamp', 'tree', 'tree2', 'streettree', 'streettree2', 'newsstand', 'pine', 'pine2')}, **more)      # Small things throw no shadow worth what it costs to draw one.
