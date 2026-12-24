@@ -402,6 +402,7 @@ void Car::steer(float step)
         }
     }
     if (const int off = wheelsOff(); off > 0) { wanted = off > 2 ? 0.0f : std::min(wanted, off > 1 ? 2.5f : 7.0f); }
+    if (shaken_ > 0.0f) { shaken_ -= step; wanted = 0.0f; }
     const float room = roomAhead(8.0f + now * 2.2f);
     const float meant = wanted;
     wanted = std::min(wanted, std::max(room - 2.5f, 0.0f) * 0.8f);
@@ -479,6 +480,8 @@ void Car::onFixedUpdate(float step)
         const Quaternion turned = transform().world().rotation;
         dent(rotate(Quaternion{-turned.x, -turned.y, -turned.z, turned.w}, blow_), lost);
         if (Game* game = theOnly<Game>(world()); game != nullptr && driver == Driver::Player && lost > 4.0f) { game->crashed(lost); }
+        // Somebody of the town who is knocked lets it be heard, and after a hard knock sits for a moment before he drives on.
+        if (driver == Driver::Traffic && atWheel() != nullptr) { playSound(entity(), "Horn"); if (lost > 5.0f) { shaken_ = 3.5f; } }
     }
     noise_ = std::max(noise_ - step, 0.0f);
     knockDown();
