@@ -222,7 +222,10 @@ play nowheels Scenes/Dev/NoWheels.cnascene 480 '90 +W'
 play green Scenes/Dev/Green.cnascene 1500 ''
 play hornaside Scenes/Dev/HornAside.cnascene 200 '90 +K'
 play outside Scenes/Dev/Outside.cnascene 300 ''
-played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside
+play redlight Scenes/Dev/RedLight.cnascene 900 '420 +W'
+played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight
+# Over a crossing against the light where an officer sees it: a fine.
+expect redlight "text('HudWanted') == 'POLICE:  A FINE' and by['Start']['position'][0] > 178"
 # Out of town: wind and birds and the music of the road; the town and its tunes are not heard.
 expect outside "by['Country Sound']['components']['CNA.AudioSource']['volume'] > 0.3 and by['Town Sound']['components']['CNA.AudioSource']['volume'] < 0.05 and by['Music']['components']['CNA.AudioSource']['volume'] > 0.2 and all(by[f'Quarter Music {k}']['components']['CNA.AudioSource']['volume'] == 0 for k in range(6))"
 # The horn is what it is for: somebody who stood before the car has stepped aside.

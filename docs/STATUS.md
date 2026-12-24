@@ -61,6 +61,7 @@ people walk.
   the fare aboard by stopping beside them, is told where to, and is paid by the distance when he stops there.
 - **On the road round the lake** a few cars are about, each keeping to the right, one way or the other.
 - **Cheats**, typed while one plays: see the README.
+- **A red light** driven through where an officer sees it is a fine, as speeding is.
 - **The law is where its officers are**: what is not heard, as a shot is, has to be seen by an officer who is near,
   does not have his back to it and has no house in between. One on foot runs as a man runs and gives up a car that
   has left him behind; none steps into the street at one's back. Nobody pushes a car along by walking into it.

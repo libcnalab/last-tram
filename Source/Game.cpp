@@ -833,6 +833,23 @@ void Game::law(float elapsed)
     else { arresting_ = 0.0f; }
     if (wanted_ == 0 && wasWanted_ > 0) { standDown(); }
     wasWanted_ = wanted_;
+    // Over a crossing against the light, where they can see it: a fine, as for any other liberty taken with the rules.
+    if (car != nullptr && here.y > -1.0f)
+    {
+        const Roads::Crossing at = Roads::nearest(here);
+        const Vector3 middle = at.at();
+        const bool inside = std::fabs(here.x - middle.x) < City::kRoad * 0.5f && std::fabs(here.z - middle.z) < City::kRoad * 0.5f;
+        if (inside && !inCrossing_ && std::fabs(car->speed()) > 3.0f && seen_)
+        {
+            const Vector3 way = car->ahead();
+            int streets = 0;
+            for (int out = 0; out < 4; ++out) { streets += Roads::leads(at, out) ? 1 : 0; }
+            // Where only two streets meet there is nothing to wait for.
+            if (streets >= 3 && !Roads::isGreen(at, std::fabs(way.x) > std::fabs(way.z), world().time())) { crime(1, here, "a red light"); }
+        }
+        inCrossing_ = inside;
+    }
+    else { inCrossing_ = false; }
     // Faster than forty miles an hour in town, where they can see it.
     speeding_ = car != nullptr && std::fabs(car->speed()) > 18.0f && seen_ ? speeding_ + elapsed : 0.0f;
     if (speeding_ > 2.0f) { speeding_ = 0.0f; crime(std::fabs(car->speed()) > 35.8f ? 2 : 1, here, std::fabs(car->speed()) > 35.8f ? "driving at twice the limit" : "speeding"); }

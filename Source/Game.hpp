@@ -95,6 +95,7 @@ private:
     int quarter_ = -2;          // The ward one is in: -1 out of town, -2 not looked yet.
     int quarterSeen_ = -2;      // The one last found, which becomes that when it has stayed for a moment.
     float quarterFor_ = 0.0f, quarterShown_ = 0.0f;
+    bool inCrossing_ = false;   // Whether one's car is in the middle of a crossing: coming into it is what counts.
     float townLoud_ = -1.0f;    // How loud the scene has the sound of the town: what it comes back to.
     float arresting_ = 0.0f;    // Seconds an officer has stood by somebody who is to be arrested and does not run.
     float fast_ = 0.0f;         // Dollars that fast driving has earned in a free ride, not paid out yet.
