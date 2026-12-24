@@ -30,6 +30,8 @@ public:
     bool quarterMusic = true;  ///< Whether each ward of the town plays its own tune here; not where the scene has music of its own to keep.
 
     [[nodiscard]] int wanted() const { return wanted_; }
+    /** @brief Whom one is talking to in the street at the moment, or nobody: the camera shows them both. */
+    [[nodiscard]] const Entity* talksWith() const { return chatLeft_ > 0.0f || answerIn_ > 0.0f ? world().find(answerer_) : nullptr; }
     /** @brief Something the police mind, if they are near: 1 a fine, 2 an arrest, 3 they shoot. */
     /** @param heard Whether it is heard, as a shot is: then an officer round the corner knows of it too. What is only
         seen, as a car taken, needs one who is near, looks that way and has nothing between him and it. */

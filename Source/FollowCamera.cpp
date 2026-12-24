@@ -73,6 +73,17 @@ void FollowCamera::onLateUpdate(float elapsed)
         else { feet = rail->transform().worldPosition(); wanted = 11.0f; high = 3.2f; }
     }
     else if (aims) { wanted = 2.2f; high = person->isCrouched() ? 1.05f : 1.5f; side = 0.45f; }
+    else if (const Entity* other = game != nullptr && person != nullptr ? game->talksWith() : nullptr; other != nullptr && length(flat(other->transform().worldPosition() - feet)) < 5.0f)
+    {
+        // Over the shoulder of the one who talks: he is at the left of the picture, whom he talks to at the right.
+        // From behind him one would see nobody but him. The mouse has the first word, as always.
+        wanted = 1.55f; high = 1.56f; side = 0.62f;
+        if (idle_ > 0.25f)
+        {
+            heading_ = turnTowards(heading_, headingOf(flat(other->transform().worldPosition() - feet)) + 0.16f, real * 3.2f);
+            down_ += (0.04f - down_) * std::min(real * 3.0f, 1.0f);
+        }
+    }
     else if (person != nullptr && person->isCrouched()) { high = 1.05f; }
     far_ += (wanted - far_) * std::min(real * 6.0f, 1.0f);
     aside_ += (side - aside_) * std::min(real * 8.0f, 1.0f);

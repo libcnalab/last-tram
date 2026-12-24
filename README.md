@@ -21,6 +21,8 @@ it, only slower. More of them are in [`docs/pictures`](docs/pictures).
 | The menu | A crossing in the old town |
 | ![At the wheel](docs/pictures/at-the-wheel.jpg) | ![The plan of Port Merrow](docs/pictures/map-of-the-town.jpg) |
 | At the wheel: the radar, speed, petrol, health, money | The plan one unfolds with Tab: police in blue, the mob in red |
+| ![A talk in the street](docs/pictures/talking-in-the-street.jpg) | ![Downtown by night](docs/pictures/street-by-night.jpg) |
+| Anybody in the street has something to say | Downtown by night, under the elevated |
 | ![Market Street goes under the river](docs/pictures/tunnel.jpg) | ![The iron bridge](docs/pictures/iron-bridge.jpg) |
 | Market Street goes under the Merrow | The iron bridge, and a tug below it |
 | ![St. Bride's Hospital](docs/pictures/hospital.jpg) | ![Voss's garage](docs/pictures/garage.jpg) |
