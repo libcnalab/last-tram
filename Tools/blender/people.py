@@ -164,7 +164,7 @@ def make(person):
     for obj in meshes: reduce(obj, 0.45 if obj == body else 0.62 if len(obj.data.polygons) > 3000 else 1.0)
     near = export(person, rig, meshes, person['name'], looks)
     small = [m for m in meshes if not any(w in m.name for w in ('eyebrow', 'eyelash', 'low-poly'))]
-    for obj in small: reduce(obj, 0.22)
+    for obj in small: reduce(obj, 0.08)      # A fifth of the faces it had the first time: at ten metres and more nobody counts them, and a street has sixty of these.
     far = export(person, rig, small, person['name'] + 'Far', looks)
     log(person['name'], near, 'and', far, 'faces')
 

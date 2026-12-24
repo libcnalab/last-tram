@@ -209,4 +209,26 @@ expect roomout "-1 < by['Emil']['position'][1] < 2"
 # Two officers to a car of the police.
 expect patrols "sum(1 for e in world['entities'] if e['components'].get('LastTram.Car', {}).get('driver') == 'Police') >= 1"
 expect patrols "sum(1 for e in world['entities'] if e['components'].get('LastTram.Person', {}).get('faction') == 'Police') == 2 * sum(1 for e in world['entities'] if e['components'].get('LastTram.Car', {}).get('driver') == 'Police')"
+# The law is where its officers are: a car taken behind an officer's back is nobody's business, before his eyes it is.
+play unseen Scenes/Dev/Unseen.cnascene 420 '30 +U'
+play seen Scenes/Dev/Seen.cnascene 420 '30 +U'
+play outrun Scenes/Dev/Outrun.cnascene 600 '40 +W'
+play push Scenes/Dev/Push.cnascene 480 ''
+play round Scenes/Dev/Round.cnascene 1500 ''
+play wheel Scenes/Dev/Wheel.cnascene 400 ''
+play horn Scenes/Dev/Gears.cnascene 70 '60 +K'
+played unseen seen outrun push round wheel horn
+# The horn of one's own car sounds as at the wheel, for as long as it is held down.
+expect horn "sum(1 for e in world['entities'] if e['name'] == 'Horn' and not e['components']['CNA.AudioSource']['is3D'] and e['components']['CNA.AudioSource']['loop']) == 1"
+# A shot at a wheel lets the air out of it, a second one takes it off and sends it down the street; the car is none the worse.
+expect wheel "part('Start', 'Car')['health'] == 100 and sum(1 for e in world['entities'] if e['name'] == 'Loose Wheel') == 1"
+expect wheel "sorted(round(e['components']['CNA.Wheel']['grip'], 2) for e in world['entities'] if e['name'].startswith('Wheel ') and abs(e['position'][0] - 129.5) < 3 and abs(e['position'][2] - 289.72) < 2) == [0.08, 0.35, 0.95, 1.0]"
+expect unseen "text('HudWanted') == '' and part('Start', 'Car')['driver'] == 'Player'"
+expect seen "text('HudWanted') == 'POLICE:  ARREST'"
+# An officer on foot runs as a man does: a car leaves him behind, and he is not brought to its door.
+expect outrun "by['Start']['position'][0] - by['Officer']['position'][0] > 15 and by['Officer']['position'][0] < 170"
+# Nor does he push the car he has come up to.
+expect push "abs(by['Start']['position'][0] - 129.5) < 0.2 and by['Officer']['position'][0] < 134"
+# A car of the town goes round one that was left in its lane, and does not touch it.
+expect round "by['Mover']['position'][0] > 135 and abs(by['Left']['position'][0] - 120.0) < 0.3"
 echo "Last Tram: a free ride, the tutorial, all seven chapters by themselves, what is told between them, the Blue Heron, the race and the country are right"

@@ -46,6 +46,29 @@ def newsstand():
         x = -1.1 + k * 0.26; s.box(paper, (x, 1.0, d + 0.02), (x + 0.2, 1.0 + rng.uniform(0.02, 0.07), d + 0.3), 1.0, 'b'); s.box(paper, (x, 1.3 + (k % 2) * 0.36, -d + 0.06), (x + 0.2, 1.58 + (k % 2) * 0.36, -d + 0.08), 1.0, 'n')
     s.save('Props/Newsstand')
 
+# What lies about in yards. These were scans once, of ten thousand triangles a barrel; thirty of them in sight were
+# more than all the houses of the street. A barrel is staves and hoops, and from across a yard that is what one sees.
+def crate(name, wide, high, tint=(1.0, 1.0, 1.0)):
+    s, wood = Shape(), Material('crate' + name, 'Ground/planks', colour=tint); dark = Material('batten', 'Ground/planks', colour=(tint[0] * 0.6, tint[1] * 0.55, tint[2] * 0.5)); h = wide / 2
+    s.box(wood, (-h, 0, -h), (h, high, h), 0.9)
+    for x in (-h, h - 0.07):      # Battens round the edges, as a crate has them.
+        for z in (-h - 0.012, h - 0.058): s.box(dark, (x, 0, z), (x + 0.07, high, z + 0.07), 0.9, 'b')
+    for y in (0.0, high - 0.07):
+        for z, skip in ((-h - 0.012, 's'), (h - 0.03, 'n')): s.box(dark, (-h, y, z), (h, y + 0.07, z + 0.042), 0.9, skip)
+    s.save('Props/' + name)
+def barrel():
+    s, staves, hoop = Shape(), Material('staves', 'Ground/planks', colour=(0.75, 0.6, 0.45)), Material('hoop', colour=(0.06, 0.06, 0.065), rough=0.5, metal=0.7)
+    s.lathe(staves, [(0.0, 0.0), (0.0, 0.27), (0.25, 0.325), (0.5, 0.345), (0.75, 0.325), (1.0, 0.27), (0.96, 0.25), (0.96, 0.0)], 12, metres=0.9)
+    for y in (0.08, 0.3, 0.7, 0.92): r = 0.283 + 0.07 * math.sin(math.pi * y); s.lathe(hoop, [(y - 0.025, r), (y + 0.025, r)], 12)
+    s.save('Props/Barrel')
+def tyre():
+    s = Shape(); s.lathe(Material('rubber', colour=(0.03, 0.03, 0.032), rough=0.9), [(0.0, 0.2), (0.0, 0.33), (0.05, 0.38), (0.15, 0.38), (0.2, 0.33), (0.2, 0.2), (0.0, 0.2)], 12); s.save('Props/Tyre')
+def hanging_lamp():
+    """A lamp of tin on a wire, hung by its top: under a station's roof, in a yard."""
+    s, tin = Shape(), Material('lampshade', colour=(0.07, 0.13, 0.1), rough=0.45, metal=0.4, two_sided=True)
+    s.rod(IRON, (0, 0, 0), (0, -0.42, 0), 0.012, 4); s.lathe(tin, [(-0.62, 0.27), (-0.5, 0.11), (-0.42, 0.04)], 10); s.lathe(LAMPGLASS, [(-0.62, 0.07), (-0.55, 0.085), (-0.5, 0.0)], 8)
+    s.save('Props/HangingLamp')
+
 def signal():
     """A traffic signal of two lamps on a post, and the two lamps, which the game lights in turn."""
     s = Shape(); s.lathe(IRON, [(0, 0.16), (0.12, 0.15), (0.2, 0.07), (2.75, 0.055)], 8); s.box(IRON, (-0.15, 2.6, -0.1), (0.15, 3.28, 0.1), 1.0)
@@ -102,11 +125,11 @@ KINDS = {}
 def make():
     from .ground import surface
     surface('bark', 'bark_brown_02', 512, (0.7, 0.66, 0.6), small=256); leaves()
-    lamp(); hydrant(); mailbox(); bin(); newsstand(); signal()
+    lamp(); hydrant(); mailbox(); bin(); newsstand(); signal(); crate('Crate', 0.9, 0.9); crate('Crate2', 0.9, 0.7, (0.8, 0.85, 0.75)); barrel(); tyre(); hanging_lamp()
     tree('StreetTree', 1, 6.5, 3.4, trunk=0.14); tree('StreetTree2', 2, 7.5, 3.8, 'leaves2', 0.16); tree('Tree', 3, 11, 5.4, trunk=0.3); tree('Tree2', 4, 9.5, 5.0, 'leaves2', 0.26); tree('Bush', 5, 1.6, 1.5, trunk=0.04)
     own = lambda n: f'Models/Props/{n}.glb'
     KINDS.update(lamp=(own('Lamp'), (0.4, 4.6, 0.4), 220), hydrant=(own('Hydrant'), (0.4, 0.75, 0.4), 70), mailbox=(own('Mailbox'), (0.5, 1.3, 0.45), 80), bin=(own('Bin'), (0.6, 0.82, 0.6), 70), newsstand=(own('Newsstand'), (2.6, 2.4, 1.6), 160),
                  streettree=(own('StreetTree'), (0.4, 3, 0.4), 260), streettree2=(own('StreetTree2'), (0.4, 3, 0.4), 260), tree=(own('Tree'), (0.7, 4, 0.7), 320), tree2=(own('Tree2'), (0.6, 4, 0.6), 320), bush=(own('Bush'), None, 120),
-                 bench=(haven.model('painted_wooden_bench'), (1.8, 0.9, 0.6), 90), crate=(haven.model('wooden_crate_01'), (0.9, 0.9, 0.9), 90), crate2=(haven.model('wooden_crate_02'), (0.9, 0.7, 0.9), 90),
-                 barrel=(haven.model('wine_barrel_01'), (0.7, 1.0, 0.7), 90), barrels=(haven.model('wine_barrel_01'), (0.7, 1.0, 0.7), 90), tyre=(haven.model('old_tyre'), None, 60), hanginglamp=(haven.model('hanging_industrial_lamp'), None, 120))
+                 bench=(haven.model('painted_wooden_bench'), (1.8, 0.9, 0.6), 90), crate=(own('Crate'), (0.9, 0.9, 0.9), 90), crate2=(own('Crate2'), (0.9, 0.7, 0.9), 90),
+                 barrel=(own('Barrel'), (0.7, 1.0, 0.7), 90), barrels=(own('Barrel'), (0.7, 1.0, 0.7), 90), tyre=(own('Tyre'), None, 60), hanginglamp=(own('HangingLamp'), None, 120))
     for name, source in (('Day', 'kloofendal_48d_partly_cloudy_puresky'), ('Overcast', 'overcast_soil_puresky'), ('Evening', 'evening_road_01_puresky'), ('Dusk', 'belfast_sunset_puresky'), ('Night', 'satara_night_no_lamps'), ('Morning', 'kloppenheim_06_puresky')): haven.sky(name, source)

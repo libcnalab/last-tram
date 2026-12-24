@@ -45,6 +45,7 @@ void Game::describe(ComponentType<Game>& type)
     type.field("map", &Game::map).tooltip("Whether there is a map of where this scene is.");
     type.field("scene", &Game::scene).tooltip("The path of this scene, to come back to when it is tried again.");
     type.field("startAt", &Game::startAt).tooltip("A label of the story to begin at: for trying a part of it alone.");
+    type.field("skipTo", &Game::skipTo).tooltip("A scene that Enter or Escape leads to at once: for what is only to be watched.");
 }
 
 Player* Game::player() const { return theOnly<Player>(world()); }
@@ -87,7 +88,7 @@ void Game::onStart()
     world().setTimeScale(1.0f);
     for (const char* menu : {"PauseMenu", "FailedMenu", "DoneMenu", "HudCross", "MapScreen"}) { enable(menu, false); }
     // Lamps burn from dusk on.
-    enable("Lamps", isDark());
+    enable("Street Lamps", isDark());
     titleLeft_ = title.empty() ? 0.0f : 5.0f;
     write("HudTitle", title);
     Progress& progress = world().progress();
@@ -109,9 +110,26 @@ void Game::onStart()
         }
         else { lines->run(); }
     }
-    // How far one sees is the player's to say: from half a kilometre to all of it.
-    const float view = std::clamp(static_cast<float>(world().settings().number("view", 1.0)), 0.0f, 1.0f);
-    world().each<Camera>([view](Camera& camera) { camera.farPlane = std::min(camera.farPlane, 500.0f + 2000.0f * view); });
+    // What the picture costs is the player's to say, in the options: how far one sees, how far shadows are thrown,
+    // how many lamps light one surface. Nothing is drawn beyond where the haze has taken everything anyway.
+    {
+        Progress& asked = world().settings();
+        // The host draws the scene as large as the window unless it is told otherwise: whoever has never chosen gets four fifths.
+        if (!asked.has("renderScale")) { asked.set("renderScale", Studio::JsonValue{0.8}); }
+        const float view = std::clamp(static_cast<float>(asked.number("view", 0.5)), 0.0f, 1.0f);
+        const int shadows = std::clamp(static_cast<int>(asked.number("shadows", 1.0)), 0, 2), lamps = std::clamp(static_cast<int>(asked.number("lamps", 2.0)), 1, 3);
+        Studio::SceneEnvironment air = world().environment();
+        if (air.fogEnabled)
+        {
+            const float far = air.fogEnd * (0.3f + 0.7f * view);
+            air.fogStart = std::min(air.fogStart, far * 0.45f);
+            air.fogEnd = far;
+            world().each<Camera>([far](Camera& camera) { camera.farPlane = std::min(camera.farPlane, far + 20.0f); });
+        }
+        air.shadowDistance = shadows == 0 ? -1.0f : shadows == 1 ? std::min(air.shadowDistance > 0.0f ? air.shadowDistance : 30.0f, 30.0f) : air.shadowDistance;
+        air.lightsPerSurface = std::min<std::int64_t>(air.lightsPerSurface, lamps);
+        world().setEnvironment(air);
+    }
     if (Traffic* town = theOnly<Traffic>(world()); freeRide && town != nullptr)
     {
         const Progress& asked = world().settings();
@@ -375,7 +393,7 @@ void Game::blast(const Vector3& at, Entity* by, const Entity* source, float boun
     if (const Person* who = by != nullptr ? by->get<Person>() : nullptr; who != nullptr && who->faction == Faction::Player)
     {
         if (bounty > 0.0f && freeRide) { earn(bounty, "for a car of the mob"); count("mob", 1.0); }
-        else { crime(2, at, "a car blown up"); }
+        else { crime(2, at, "a car blown up", true); }
     }
 }
 
@@ -601,13 +619,25 @@ void Game::arrested()
     playSound(entity(), "WhistleSound");
 }
 
-void Game::crime(int level, const Vector3& where, const char* what)
+void Game::crime(int level, const Vector3& where, const char* what, bool heard)
 {
     if (lawless_) { return; }
     if (level <= wanted_) { if (level == wanted_) { lost_ = 0.0f; } return; }
-    // Only what the police see or hear.
+    // Only what an officer sees or hears: there is no law where there is nobody of it. A shot is heard down the
+    // street and round the corner. Anything else has to be seen: by one who is near, who does not have his back to
+    // it, and who has no house between him and it. From a patrol car they see what is close to it.
     bool near = false;
-    world().each<Person>([&](const Person& one) { near = near || (one.faction == Faction::Police && !one.isDead() && length(one.transform().worldPosition() - where) < (level >= 2 ? 70.0f : 45.0f)); });
+    const Entity* body = playerBody();
+    world().each<Person>([&](const Person& cop) {
+        if (near || cop.faction != Faction::Police || cop.isDead()) { return; }
+        const Vector3 at = cop.transform().worldPosition();
+        const float away = length(at - where);
+        if (heard) { near = away < 70.0f; return; }
+        if (cop.isSeated()) { near = away < 28.0f; return; }
+        if (away > 45.0f) { return; }
+        if (away > 6.0f && dot(normalize(flat(where - at)), aheadOf(cop.heading())) < -0.25f) { return; }
+        near = cop.sees(where + Vector3{0.0f, 1.0f, 0.0f}, body);
+    });
     if (!near) { return; }
     // What costs a fine three times costs more the fourth.
     if (level == 1 && ++offences_ >= 4) { level = 2; what = "one offence too many"; offences_ = 0; }
@@ -628,7 +658,7 @@ void Game::crashed(float lost)
 void Game::shotFired(const Vector3& from, Entity& by)
 {
     world().each<Person>([&](Person& one) { one.hear(from, &by); });
-    if (const Person* who = by.get<Person>(); who != nullptr && who->faction == Faction::Player) { crime(wanted_ >= 2 ? 3 : 2, from, "gunfire"); }
+    if (const Person* who = by.get<Person>(); who != nullptr && who->faction == Faction::Player) { crime(wanted_ >= 2 ? 3 : 2, from, "gunfire", true); }
 }
 
 void Game::died(Person& who)
@@ -677,6 +707,8 @@ void Game::law(float elapsed)
         world().each<Person>([&](Person& cop) {
             if (cop.faction != Faction::Police || cop.isDead()) { return; }
             const float away = length(cop.transform().worldPosition() - here);
+            // On foot nobody catches a car: an officer left far behind goes back to his beat, and the cars take it up.
+            if (away > 80.0f && !cop.isSeated() && !cop.keep && (cop.mind == Mind::Follow || cop.mind == Mind::Guard)) { cop.take(Arm::Fists); settle(cop); }
             if (away > 60.0f) { return; }
             const auto wall = raycast(world(), cop.chest(), normalize(here + Vector3{0.0f, 1.0f, 0.0f} - cop.chest()), away, &cop.entity());
             bool clear = !wall || wall->distance > away - 2.5f;
@@ -864,7 +896,11 @@ void Game::show(float elapsed)
             double own = 0.0;
             for (const auto& [type, cost] : spent.behaviours) { own += cost.seconds; }
             const auto each = [this](double seconds) { char text[16]; std::snprintf(text, sizeof text, "%.1f", seconds * 1000.0 / frames_); return std::string{text}; };
-            write("HudFps", std::to_string(static_cast<int>(std::lround(frames_ / counted_))) + " FPS   " + each(counted_) + " ms a picture:  game " + each(own) + "  physics " + each(spent.physics) + "  moves " + each(spent.effects));
+            // What is left of a picture's time once the game, physics, moving and drawing have had theirs was spent waiting
+            // for the graphics card or for the screen: a large "card" says a smaller picture helps, a large "drawing" fewer things.
+            const double card = std::max(0.0, static_cast<double>(counted_) - own - spent.physics - spent.effects - spent.drawing);
+            write("HudFps", std::to_string(static_cast<int>(std::lround(frames_ / counted_))) + " FPS   " + each(counted_) + " ms a picture:  game " + each(own) + "  physics " + each(spent.physics) + "  moves " + each(spent.effects)
+                                + "  drawing " + each(spent.drawing) + "  card " + each(card) + "   " + std::to_string(spent.draws) + " draws  " + std::to_string(spent.triangles / 1000) + "k triangles");
             counted_ = 0.0f;
             frames_ = 0;
         }
@@ -1041,6 +1077,7 @@ void Game::onUpdate(float elapsed)
         }
     }
     show(world().realElapsed());
+    if (!skipTo.empty() && !leaving_ && (input().wasPressed("Skip") || input().wasPressed("Pause"))) { leaving_ = true; world().loadScene(skipTo, 0.4f); return; }
     if (held_ && input().wasPressed("Skip")) { world().each<Sequence>([](Sequence& lines) { lines.skip(); }); }
 }
 
@@ -1117,8 +1154,8 @@ void Game::addLines()
     });
     now("unmark", [this](const Words&) { marked_ = false; });
     // Scenes of the story: the player only watches.
-    now("hold", [this](const Words&) { held_ = true; enable("HudBars", true); });
-    now("free", [this](const Words&) { held_ = false; enable("HudBars", false); });
+    now("hold", [this](const Words&) { held_ = true; enable("HudBars", true); enable("HudPlay", false); });
+    now("free", [this](const Words&) { held_ = false; enable("HudBars", false); enable("HudPlay", true); });
     // Waiting for what the player does.
     until("near", [this](const Words& words) { return words.size() < 2 || flatDistance(placeOf(words[0]), placeOf(words[1])) < (words.size() > 2 ? numberOf(words[2], 5.0f) : 5.0f); });
     until("incar", [this, carOf](const Words& words) { const Player* one = player(); return one == nullptr || (one->car() != nullptr && (words.empty() || one->car() == carOf(words[0]))); });
@@ -1175,6 +1212,12 @@ void Game::addLines()
     // What is done to those in the scene.
     now("give", [this](const Words& words) { if (Player* one = player(); one != nullptr && !words.empty()) { one->give(armOf(words[0]), words.size() > 1 ? static_cast<int>(numberOf(words[1])) : 0); } });
     now("kill", [personOf](const Words& words) { for (const std::string& name : words) { if (Person* one = personOf(name)) { one->hurt(100000.0f, nullptr, one->transform().worldPosition() + Vector3{0.0f, 0.0f, 1.0f}); } } });
+    // shoot Who At: somebody fires what he holds at where something is, as exactly as he can: for trying what a shot does.
+    now("shoot", [this, personOf](const Words& words) {
+        Person* who = words.size() > 1 ? personOf(words[0]) : nullptr;
+        const Entity* at = who != nullptr ? named(words[1]) : nullptr;
+        if (at != nullptr) { who->accuracy = 1.0f; who->fire(at->transform().worldPosition()); }
+    });
     now("hurt", [this, personOf, carOf](const Words& words) {
         // hurt Name Amount: as if whoever plays had done it, to somebody or to a car.
         const Player* one = player();

@@ -125,7 +125,7 @@ def hud(s, **game):
     for name, anchor in (('BarTop', 'Top'), ('BarBottom', 'Bottom')): s.add(name, parent=bars, UiElement=element(100, 86, anchor, stretch='Width'), UiImage={'texture': Asset('Sprites/white.png'), 'color': [0, 0, 0, 255]})
     label(s, root, 'HudGoal', (24, 18), 760, 30, 'TopLeft', '', 22, 'Left', font=BOLD)
     label(s, root, 'HudNote', (24, 52), 900, 26, 'TopLeft', '', 19, 'Left', color=GOLD)
-    label(s, root, 'HudFps', (-24, 54), 620, 22, 'TopRight', '', 15, 'Right', font=TALL, color=DIM)
+    label(s, root, 'HudFps', (-24, 54), 980, 22, 'TopRight', '', 15, 'Right', font=TALL, color=DIM)
     label(s, root, 'HudWanted', (-24, 18), 460, 30, 'TopRight', '', 24, 'Right', font=TALL, color=RED)
     label(s, root, 'HudWatch', (-24, 84), 300, 34, 'TopRight', '', 30, 'Right', font=TALL, color=GOLD)      # The watch: what is left of the time one was given.
     arrow = s.add('HudArrow', up((0, 16)), parent=root, enabled=False, UiElement=element(56, 56, 'Top'))
@@ -171,6 +171,12 @@ def hud(s, **game):
     label(s, root, 'HudFriends', (24, -128), 420, 22, 'BottomLeft', '', 18, 'Left', font=TALL, color=CREAM)
     label(s, root, 'Subtitle', (0, -92), 1100, 56, 'Bottom', '', 24, font=BODY, width=1080.0)
     s.add('HudCross', parent=root, enabled=False, UiElement=element(40, 40), UiImage={'texture': Asset('Sprites/cross.png')})
+    # What one reads while one plays, in one group: while something is only watched, a cutscene or the intro, the game
+    # puts all of it away at once and the picture is the picture.
+    play = s.add('HudPlay', parent=root, UiElement=element(100, 100, stretch='Both'))
+    for e in s.entities:
+        if e['name'] in ('HudGoal', 'HudWanted', 'HudWatch', 'HudArrow', 'HudDistance', 'HudHealthText', 'HudHealthWord', 'HudHealth', 'HudMoney', 'HudSpeed', 'HudAmmo', 'HudDial', 'HudRadar', 'HudLimiter',
+                         'HudPrompt', 'HudBar', 'HudFriends', 'HudCross') and e.get('parent') == root: e['parent'] = play
     for name, clip in (('GoalSound', 'goal'), ('FailedSound', 'failed'), ('CoinSound', 'coin'), ('WhistleSound', 'whistle')): sound(s, root, name, clip, volume=0.7)
     # What people in the street say, and what one says to them first: a sound for each line.
     from . import voices
@@ -238,9 +244,15 @@ def menu(s):
     audio = page('Audio', 'AUDIO', 380)
     for k, (name, words) in enumerate((('Sound', 'All sound'), ('Music', 'Music'), ('Cars', 'Cars'), ('Voices', 'Speech'))): slider(s, audio, name, words, k == 0)
     button(s, audio, 'BackAudio', 'Back', False, 200)
-    video = page('Video', 'VIDEO', 380)
+    video = page('Video', 'VIDEO', 680)
     toggle(video, 'Fullscreen', 'Whole screen', False); s.add('Keys', parent=video, UiElement=element(420, 22), Text=text('F11 does the same at any time', 15, color=DIM))
-    slider(s, video, 'View', 'Draw distance'); toggle(video, 'Fps', 'Frames a second', False); button(s, video, 'BackVideo', 'Back', False, 200)
+    # The level of detail sets all that follows it at once; each can be set by itself too. Lower is faster.
+    button(s, video, 'Detail', 'Graphics:  MEDIUM', False, 420)
+    slider(s, video, 'View', 'Draw distance'); button(s, video, 'Shadows', 'Shadows:  NEAR', False, 420); button(s, video, 'LampsEach', 'Lamps a surface:  2', False, 420); button(s, video, 'Scale', 'Picture:  80 %', False, 420)
+    s.add('Video Hint', parent=video, UiElement=element(420, 40), Text={**text('A slow machine gains most from a smaller picture and from fewer lamps by night.', 15, color=DIM), 'width': 410.0})
+    toggle(video, 'Fps', 'Frames a second', False)
+    # Which driver draws the game: one named llvmpipe draws on the processor, and no setting here makes that fast.
+    s.add('Drawn By', parent=video, UiElement=element(420, 22), Text=text('', 14, color=DIM)); button(s, video, 'BackVideo', 'Back', False, 200)
     game = page('Game', 'GAME', 300)
     toggle(game, 'Metric', 'Speed in km/h', False); toggle(game, 'Subtitles', 'Subtitles', True); button(s, game, 'BackGame', 'Back', False, 200)
     controls = s.add('ControlsPage', up((70, 0)), parent=root, enabled=False, UiElement=element(900, 700, 'Left'), UiImage=PANEL, UiLayout={'gather': 'Middle', 'spacing': 6})

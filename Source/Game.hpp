@@ -26,10 +26,13 @@ public:
     bool map = true;           ///< Whether there is a map of where this scene is.
     std::string scene;         ///< Its own path, to come back to when it is tried again.
     std::string startAt;       ///< A label of the story to begin at, for trying a part of it alone.
+    std::string skipTo;        ///< A scene that Enter or Escape leads to at once: for what is only to be watched, as the intro.
 
     [[nodiscard]] int wanted() const { return wanted_; }
     /** @brief Something the police mind, if they are near: 1 a fine, 2 an arrest, 3 they shoot. */
-    void crime(int level, const Vector3& where, const char* what);
+    /** @param heard Whether it is heard, as a shot is: then an officer round the corner knows of it too. What is only
+        seen, as a car taken, needs one who is near, looks that way and has nothing between him and it. */
+    void crime(int level, const Vector3& where, const char* what, bool heard = false);
     void spark(const Vector3& at, const Vector3& normal, bool flesh);
     void shotFired(const Vector3& from, Entity& by);
     void died(Person& who);
@@ -85,6 +88,7 @@ private:
     bool seen_ = false, held_ = false, paused_ = false, over_ = false, marked_ = false, mapOpen_ = false;
     std::string reason_, note_, goal_, markName_, race_, typed_;
     bool lawless_ = false;      // A cheat: the police see nothing.
+    bool leaving_ = false;      // Whether whoever watches has asked to go on to the scene `skipTo` names.
     float arresting_ = 0.0f;    // Seconds an officer has stood by somebody who is to be arrested and does not run.
     float fast_ = 0.0f;         // Dollars that fast driving has earned in a free ride, not paid out yet.
     int wasWanted_ = 0, offences_ = 0;  // How many times one has been fined or was to be: the fourth is an arrest.

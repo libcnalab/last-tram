@@ -45,6 +45,15 @@ public:
     [[nodiscard]] bool hasBlown() const { return blown_; }
     /** @brief As it left the works: whole, its tank tight, its tyres round. */
     void mend();
+    /**
+     * @brief A shot from @p from along @p way that goes @p reach at most: whether it finds one of the wheels.
+     *
+     * A wheel has nothing about it that stops a shot but itself, so this is asked before the shot is given to the
+     * car. The first one lets the air out of the tyre; the second takes the wheel off. Neither hurts the car: one
+     * does not blow a car up by shooting at its tyres. @param where Where it struck. */
+    bool shotAtWheel(const Vector3& from, const Vector3& way, float reach, Vector3& where);
+    /** @brief How many of its wheels are gone. */
+    [[nodiscard]] int wheelsOff() const { return static_cast<int>(std::ranges::count(tyres_, 2)); }
     /** @brief Whether whoever plays changes its gears himself, and which he is in: -1 backwards, 0 none, 1 to 5. */
     [[nodiscard]] bool isManual() const { return manual_; }
     [[nodiscard]] int gear() const;
@@ -92,6 +101,10 @@ private:
     Vector3 goal_, lastVelocity_, blow_;  // blow_: what the last step changed about its speed.
     EntityHandle chased_, wheel_;
     float stuck_ = 0.0f, noise_ = 0.0f, horn_ = 0.0f, length_ = 4.4f, volley_ = 0.0f;
+    float held_ = 0.0f;       // Seconds it has stood where it did not mean to: before something that does not move, or against a wall.
+    float evade_ = 0.0f;      // Seconds left of getting round it: first back, then forward and aside.
+    float evadeTo_ = 1.0f;    // To which side: -1 left, 1 right; the other one each time, and to the left the first.
+    bool atLight_ = false;    // Whether it waits because a light is red: that is no reason to go round anybody.
     std::vector<Vector3> trail_;
     std::size_t trailAt_ = 0;
     int passed_ = 0;
@@ -103,6 +116,9 @@ private:
     bool manual_ = false;        // Gears by hand, for whoever plays.
     int gear_ = 1;
     std::vector<float> grips_;   // What each tyre held before one of them was shot flat.
+    std::vector<float> radii_;   // How large each wheel was before it came off.
+    std::vector<int> tyres_;     // Of each wheel: 0 round, 1 flat, 2 gone.
+    bool honking_ = false;       // Whether whoever plays has the horn down.
     float dents_[4] = {0.0f, 0.0f, 0.0f, 0.0f};  // How far its front, its tail, its left and its right side are pushed in: 0 not, 1 as far as tin goes.
     /** @brief A knock that took so much speed, from that side of the car: it shows. */
     void dent(const Vector3& lostHere, float lost);

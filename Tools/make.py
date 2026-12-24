@@ -64,12 +64,12 @@ def city_scene(town):
         s.add(name + ' Way In', (x, city.KERB + 1.0, z), G_Door={'to': name + ' Inside', 'prompt': 'Go in', 'reach': 1.9}); s.add(name + ' Way Out', (room.door[0], 1.0, room.door[1]), parent=here, G_Door={'to': name + ' Outside', 'prompt': 'Go out', 'reach': 1.5})
     shops = s.add('Services')
     for k, (kind, x, z, reach) in enumerate(town.services): s.add(f'{kind} {k}', (x, city.KERB, z), parent=shops, G_Service={'kind': kind, 'reach': reach})
-    things, lamps = s.add('Things'), s.add('Lamps')
+    things, lamps = s.add('Things'), s.add('Street Lamps')      # Not "Lamps": every car has a child of that name, and the game puts these out by day by theirs.
     for k, (kind, x, y, z, turn) in enumerate(town.props):
         model, box, far = props.KINDS[kind]; more = {}
-        s.add(f'{kind} {k}', (x, y, z), parent=things, turn=turn, ModelRenderer={'model': Asset(model), 'drawDistance': far, 'castShadows': kind not in ('hanginglamp', 'tyre')}, **more)
-        if kind == 'lamp': s.add(f'Light {k}', (x, y + props.LAMP_HEIGHT, z), parent=lamps, Light={'kind': 'Point', 'color': [255, 196, 120, 255], 'intensity': 2.2, 'range': 15.0, 'drawDistance': 110.0})
-        if kind == 'hanginglamp': s.add(f'Light {k}', (x, y - 0.5, z), parent=lamps, Light={'kind': 'Point', 'color': [255, 210, 150, 255], 'intensity': 2.0, 'range': 11.0, 'drawDistance': 80.0})
+        s.add(f'{kind} {k}', (x, y, z), parent=things, turn=turn, ModelRenderer={'model': Asset(model), 'drawDistance': far, 'castShadows': kind in ('lamp', 'tree', 'tree2', 'streettree', 'streettree2', 'newsstand', 'pine', 'pine2')}, **more)      # Small things throw no shadow worth what it costs to draw one.
+        if kind == 'lamp': s.add(f'Light {k}', (x, y + props.LAMP_HEIGHT, z), parent=lamps, Light={'kind': 'Point', 'color': [255, 196, 120, 255], 'intensity': 2.2, 'range': 15.0, 'drawDistance': 80.0})
+        if kind == 'hanginglamp': s.add(f'Light {k}', (x, y - 0.5, z), parent=lamps, Light={'kind': 'Point', 'color': [255, 210, 150, 255], 'intensity': 2.0, 'range': 11.0, 'drawDistance': 60.0})
     # What runs on rails: two streetcars of line 6, and a train of two cars on the elevated.
     rails = s.add('Rails')
     def railcar(name, model, line, at, size, height, floor=0.72, **more):

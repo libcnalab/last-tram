@@ -75,6 +75,11 @@ The keys are those of the game it takes after, as far as they could be found out
 | Esc | pause |
 | F11 | the whole screen |
 
+**If the game is slow**: Options, Video, and set Graphics to LOW; a smaller Picture and fewer Lamps a surface gain
+most. Turn Frames a second on to see where the time of a picture goes. The same page names the driver that draws the
+game: if it says the game is drawn on the processor, the machine's graphics driver is not in use, and that is the
+thing to mend.
+
 Every one of them can be changed in the game, under Options and Controls; what the game comes with is in
 `Settings/Input.json`. Gears change by themselves unless one takes them over.
 

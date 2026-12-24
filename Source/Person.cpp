@@ -212,6 +212,7 @@ bool Person::fire(const Vector3& at)
         const Vector3 shot = normalize(way + side * dice().between(-wide, wide) + up * dice().between(-wide, wide));
         // Out of a car or a streetcar the shot goes through what one sits in: glass, and an open window.
         auto hit = raycast(world(), from, shot, info.reach, &entity());
+        float before = 0.0f;  // How far from the muzzle the last cast began.
         if (seated_)
         {
             Vector3 origin = from;
@@ -224,9 +225,23 @@ bool Person::fire(const Vector3& at)
             {
                 const float skip = hit->distance + 0.6f;
                 origin = origin + shot * skip;
+                before += skip;
                 left -= skip;
                 hit = left > 0.0f ? raycast(world(), origin, shot, left, &entity()) : std::nullopt;
             }
+        }
+        // A wheel has no collider that would stop a shot: whether one is in the way, before whatever was struck, is
+        // asked of every car. A shot that finds a wheel does that and nothing else.
+        {
+            const float reach = hit ? before + hit->distance + 0.35f : info.reach;
+            bool wheel = false;
+            Vector3 where;
+            world().each<Car>([&](Car& car) {
+                if (wheel) { return; }
+                for (const Entity* own = entity().parent(); own != nullptr; own = own->parent()) { if (own == &car.entity()) { return; } }
+                wheel = car.shotAtWheel(from, shot, reach, where);
+            });
+            if (wheel) { if (game != nullptr) { game->spark(where, shot * -1.0f, false); } continue; }
         }
         if (!hit) { continue; }
         Person* struck = nullptr;
@@ -417,6 +432,17 @@ void Person::walkRound(float elapsed)
     }
     if (dodge_ > 0.0f) { dodge_ -= elapsed; to_ = normalize(to_ * 0.45f + Vector3{-to_.z, 0.0f, to_.x} * aside_); }
     go(to_ * pace_);
+    // Who has not got on for a while, before a car left on the pavement or in a corner, does what people do: turns
+    // round and goes the other way.
+    still_ = speed_ < 0.3f ? still_ + elapsed : 0.0f;
+    if (still_ > 4.0f && !crossing_)
+    {
+        still_ = 0.0f;
+        direction_ = -direction_;
+        along_ = std::max(far - along_, 0.0f);
+        lane_ = -lane_;
+        dodge_ = 0.0f;
+    }
 }
 
 void Person::fight(float elapsed)
@@ -504,7 +530,9 @@ void Person::think(float elapsed)
             const float away = length(to);
             // Stairs are narrow, and one who follows may miss them: who has stayed below for long is let come up.
             apart_ = std::fabs(leader->transform().worldPosition().y - transform().worldPosition().y) > 1.8f && away < 9.0f ? apart_ + elapsed : 0.0f;
-            if ((away > 40.0f || apart_ > 3.0f) && !seated_) { transform().setWorldPosition(leader->transform().worldPosition() - (away > 0.2f ? normalize(to) : aheadOf(heading_)) * 1.2f); before_ = transform().worldPosition(); apart_ = 0.0f; }
+            // A friend who has fallen behind is brought along, as a story needs them where the player is. An officer is
+            // not: one who is after somebody runs as fast as a man runs, and a car leaves him standing.
+            if (faction != Faction::Police && (away > 40.0f || apart_ > 3.0f) && !seated_) { transform().setWorldPosition(leader->transform().worldPosition() - (away > 0.2f ? normalize(to) : aheadOf(heading_)) * 1.2f); before_ = transform().worldPosition(); apart_ = 0.0f; }
             go(away > 2.6f ? normalize(to) * (away > 7.0f ? 4.0f : 1.6f) : Vector3{});
             break;
         }
@@ -566,7 +594,20 @@ void Person::move(float elapsed)
     if (body != nullptr && body->isEnabled()) { body->walk = wish_; }
     else if (!seated_)
     {
-        Vector3 next = here + wish_ * elapsed;
+        Vector3 stride = wish_ * elapsed;
+        // Nobody walks a car out of its way. A figure is moved to where it wishes to be, and what moves so pushes
+        // whatever has a body before it with all the strength there is: so before a car or a tram it stops.
+        if (wanted > 0.05f)
+        {
+            if (const auto hit = raycast(world(), here + Vector3{0.0f, 0.55f, 0.0f}, wish_ * (1.0f / wanted), 0.8f, &entity()))
+            {
+                for (const Entity* at = hit->entity; at != nullptr; at = at->parent())
+                {
+                    if (at->get<Car>() != nullptr || at->get<RailCar>() != nullptr) { stride = {}; break; }
+                }
+            }
+        }
+        Vector3 next = here + stride;
         // The ground below: a kerb, a stair, the floor of a tram.
         const auto ground = raycast(world(), next + Vector3{0.0f, 0.7f, 0.0f}, {0.0f, -1.0f, 0.0f}, 2.2f, &entity());
         if (ground) { next.y = here.y + std::clamp(ground->point.y - here.y, -4.0f * elapsed, 6.0f * elapsed); }

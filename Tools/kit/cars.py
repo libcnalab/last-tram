@@ -2,7 +2,7 @@
 import math
 import numpy as np
 from . import signs
-from .shapes import Material, Shape
+from .shapes import Material, Palette, Shape
 from .city import SIGNS
 
 CHROME = Material('chrome', colour=(0.78, 0.78, 0.8), rough=0.14, metal=1.0)
@@ -42,7 +42,7 @@ def wheel(name, colour, radius=0.38, wide=0.14, white=False, spokes=True):
         s.lathe(UNDER, [(0.0, r - 0.12), (0.0, 0.0)], 12, axis='x')
     else: s.lathe(rim, [(0.02, r - 0.13), (0.035, 0.2), (0.03, 0.12)], 20, axis='x')
     s.lathe(CHROME, [(0.03, 0.105), (0.07, 0.09), (0.095, 0.05), (0.1, 0.0)], 12, axis='x')
-    s.save('Cars/' + name); return s
+    return s      # Saved by whoever asked: its plain materials become one first.
 
 def strip(s, material, path, x0, x1, crown=0.05, lip=0.07, n=5, flip=False):
     """A mudguard: a band that follows (z, y) points, from x0 to x1, higher in its middle, with its outer edge turned down."""
@@ -263,16 +263,19 @@ def dents(front, rear, half):
 
 def make():
     """@return For each model what a scene needs to put it together."""
-    made = {}
+    # The plain materials of all cars are one, by a palette: see `Palette`. So the models are saved last, when it is written.
+    made, palette, later = {}, Palette('Palettes/Cars'), []
     for name, (what, colours, speed, pull, mass) in MODELS.items():
         for tint, colour in colours.items():
             car = Car(**{**what, 'colour': colour}); kind = 'truck' if car.kind == 'van' else car.kind; van = car.kind == 'van'; car.kind = 'truck' if van else car.kind
             if van: car.load_kind = 'van'
             body = car.body(True) if not van else van_body(car, True)
-            body.shapes = dents(car.zf - car.nose - 0.25, (car.zr + car.bed + 0.15) if car.kind == 'truck' else car.tail + 0.4, car.half); body.save(f'Cars/{name}{tint}'); far = car.body(False) if not van else van_body(car, False); far.save(f'Cars/{name}{tint}Far')
-        wheel(f'{name}Wheel', car.wheels, car.radius, 0.14 if car.kind != 'truck' else 0.2, car.white, car.kind != 'truck')
+            body.shapes = dents(car.zf - car.nose - 0.25, (car.zr + car.bed + 0.15) if car.kind == 'truck' else car.tail + 0.4, car.half); later.append((palette.flatten(body), f'Cars/{name}{tint}')); far = car.body(False) if not van else van_body(car, False); later.append((palette.flatten(far, True), f'Cars/{name}{tint}Far'))
+        later.append((palette.flatten(wheel(f'{name}Wheel', car.wheels, car.radius, 0.14 if car.kind != 'truck' else 0.2, car.white, car.kind != 'truck')), f'Cars/{name}Wheel'))
         made[name] = dict(colours=list(colours), speed=speed, pull=pull, mass=mass, wheelbase=car.wheelbase, track=car.track, radius=car.radius, front=car.zf - car.nose - 0.25, rear=(car.zr + car.bed + 0.15) if car.kind == 'truck' else car.tail + 0.4,
                           half=car.half, sill=car.sill, belt=car.belt, top=car.top if car.kind not in ('roadster',) else car.belt + 0.4, cowl=car.cowl, seat=(-0.33, car.sill + 0.05, car.cowl + 0.72), triangles=body.triangles(), far=far.triangles())
+    palette.write()
+    for shape, name in later: shape.save(name)
     return made
 def van_body(car, fine):
     car.kind = 'truck'; original = car.load

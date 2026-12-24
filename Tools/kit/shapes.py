@@ -24,6 +24,49 @@ class Material:
         if self.two_sided: made['doubleSided'] = True
         return made
 
+class Palette:
+    """Many materials without a picture made one: each keeps its colour, its roughness, its metal and its glow as a
+    square of three small pictures, and every point of it looks at the middle of its square. To the eye nothing
+    changes; to the machine a car is two draws where it was fourteen, and a draw is what a frame is made of."""
+    SIDE, CELL = 16, 8
+    def __init__(self, name):
+        self.name, self.cells = name, {}
+        self.material = Material(name.split('/')[-1].lower(), name, ext='.png', glow=(1.0, 1.0, 1.0))
+    def cell(self, material):
+        colour = tuple(material.colour[:3])
+        if material.maps:      # A picture seen from afar is its middling colour.
+            from PIL import Image
+            pixels = (np.asarray(Image.open(ASSETS / 'Textures' / (material.maps + material.ext)).convert('RGB').resize((16, 16)), float) / 255.0) ** 2.2
+            colour = tuple(float(c) for c in pixels.reshape(-1, 3).mean(0) * np.asarray(colour))
+        key = (tuple(round(float(c), 4) for c in colour), round(material.rough, 3), round(material.metal, 3), tuple(round(float(c), 3) for c in (material.glow or (0, 0, 0))))
+        index = self.cells.setdefault(key, len(self.cells))
+        assert index < self.SIDE * self.SIDE, 'the palette is full'
+        return ((index % self.SIDE + 0.5) / self.SIDE, (index // self.SIDE + 0.5) / self.SIDE)
+    def flatten(self, shape, pictures=False):
+        """@return The shape with its plain materials as this palette's one. @param pictures Those with a picture too,
+        as their middling colour: for what is only seen from afar. What one sees through stays what it was."""
+        out = Shape(); out.shapes = shape.shapes
+        for material, soups in shape.parts.items():
+            if material.alpha or material.opacity < 1.0 or (material.maps and not pictures): out.parts.setdefault(material, []).extend(soups); continue
+            uv = self.cell(material)
+            for points, normals, _ in soups:
+                flat = np.tile(uv, (len(points), 1))
+                out.parts.setdefault(self.material, []).append((points, normals, flat))
+                if material.two_sided:      # The palette's material has one side: what had two gets its back as triangles of its own.
+                    back = np.arange(len(points)).reshape(-1, 3)[:, [0, 2, 1]].reshape(-1)
+                    out.parts[self.material].append((points[back], -normals[back], flat))
+        return out
+    def write(self):
+        """The three pictures. Before any model that uses them is saved: a material looks which of them exist."""
+        from .pictures import store
+        n = self.SIDE * self.CELL; base, orm, glow = np.full((n, n, 3), 0.5), np.full((n, n, 3), (1.0, 0.8, 0.0)), np.zeros((n, n, 3))
+        srgb = lambda c: np.where(np.asarray(c) <= 0.0031308, np.asarray(c) * 12.92, 1.055 * np.clip(c, 0, 1) ** (1 / 2.4) - 0.055)
+        for (colour, rough, metal, shine), index in self.cells.items():
+            y, x = index // self.SIDE * self.CELL, index % self.SIDE * self.CELL
+            base[y:y + self.CELL, x:x + self.CELL] = srgb(colour); orm[y:y + self.CELL, x:x + self.CELL] = (1.0, rough, metal); glow[y:y + self.CELL, x:x + self.CELL] = srgb(shine)
+        how = dict(wrapMode='Clamp', filterMode='Nearest', generateMipmaps=False)
+        store(self.name + '.png', base, **how); store(self.name + '_orm.jpg', orm, quality=98, **how); store(self.name + '_e.jpg', glow, quality=98, **how)
+
 def rot_y(degrees):
     a = math.radians(degrees); c, s = math.cos(a), math.sin(a)
     return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])

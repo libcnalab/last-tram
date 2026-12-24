@@ -198,7 +198,8 @@ void Traffic::walk(const Vector3& centre, const Vector3& look)
         const Person* person = entity != nullptr ? entity->get<Person>() : nullptr;
         if (person == nullptr) { return true; }
         const float away = flatDistance(entity->transform().worldPosition(), centre);
-        if (away > reach * 0.75f || (person->isDead() && person->deadFor() > 30.0f && away > 25.0f)) { world().destroy(*entity); return true; }
+        // Nobody on foot is drawn beyond ninety metres, so nobody needs to be there: a street is full as far as one sees people.
+        if (away > std::min(reach * 0.75f, 100.0f) || (person->isDead() && person->deadFor() > 30.0f && away > 25.0f)) { world().destroy(*entity); return true; }
         return false;
     });
     if (static_cast<int>(walking_.size()) >= walkers) { return; }
@@ -212,8 +213,10 @@ void Traffic::walk(const Vector3& centre, const Vector3& look)
         const Vector3 place = from + normalize(to - from) * along;
         const float away = flatDistance(place, centre);
         const bool fresh = age_ < 3.0f;
-        if (away < (fresh ? 7.0f : 30.0f) || away > reach * 0.7f || (!fresh && away < 85.0f && dot(normalize(flat(place - centre)), look) > 0.3f)) { continue; }
+        if (away < (fresh ? 7.0f : 30.0f) || away > std::min(reach * 0.7f, 88.0f) || (!fresh && away < 85.0f && dot(normalize(flat(place - centre)), look) > 0.3f)) { continue; }
         const bool cop = dice_.chance(police), mobster = !cop && dice_.chance(gang);
+        // An officer does not step out of the air at one's back: those who come into the street do it a good way off.
+        if (cop && !fresh && away < 60.0f) { continue; }
         constexpr const char* kMobsters[] = {"Gunman1", "Gunman2", "Gunman3"};
         const char* figure = prefabOf(cop ? (dice_.chance(0.5f) ? "Cop1" : "Cop2") : mobster ? kMobsters[dice_.below(3)] : kPassers[dice_.below(14)]);
         Entity* made = figure != nullptr ? world().instantiate(AssetRef{Uuid::parse(figure)}) : nullptr;

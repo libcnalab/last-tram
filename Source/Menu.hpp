@@ -26,6 +26,8 @@ private:
     void chooseRideCrowd(const char* which);
     /** @brief Writes who plays; `step` goes on to the next of the three, each of whom has a game of their own. */
     void choosePlayer(int step);
+    /** @brief Writes what the picture is set to; `which` of its settings goes on to the next. "Detail" sets all of them at once. */
+    void choosePicture(const char* which);
     /** @brief Writes on the page of keys which key does what, and which line waits for one. */
     void showKeys();
     int asking_ = -1;      // The line of that page that waits for a key, or none.

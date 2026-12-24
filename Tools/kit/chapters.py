@@ -514,7 +514,7 @@ done 6
     for title, who, x, z, arm in (('W5', 'Gunman2', 344.0, 421.5, 'Tommy'), ('W6', 'Gunman3', 346.5, 423.5, 'Pistol'), ('W7', 'Gunman1', 349.0, 421.0, 'Pistol')):
         off(s, someone(s, who, title, (x, 0.05, z), 90, faction='Rivals', arm=arm, accuracy=0.28, mind='Stand'))
     car(s, 'Regent', 'Black', 'Theirs', (352.0, 422.28), 90)
-    s.add('Ledger', (330.0, 0.6, 412.5), ModelRenderer={'model': Asset('Models/Props/wooden_crate_02/wooden_crate_02.gltf')}, G_Usable={'prompt': 'Take the ledger', 'signal': 'ledger', 'reach': 2.4, 'once': True})
+    s.add('Ledger', (330.0, 0.6, 412.5), ModelRenderer={'model': Asset('Models/Props/Crate2.glb')}, G_Usable={'prompt': 'Take the ledger', 'signal': 'ledger', 'reach': 2.4, 'once': True})
     for name, cop, at, heading in (('Law1', 'Cop A', (262.0, 429.15), -90), ('Law2', 'Cop B', (385.0, 425.25), 90)):
         off(s, car(s, 'Patrol', 'Black', name, at, heading)); off(s, figure(s, 'Cop1' if cop == 'Cop A' else 'Cop2', cop, at[0], at[1] - 3.0, 0, faction='Police', arm='Fists'))
     mark(s, 'HeronYard', 150.0, 318.5); mark(s, 'E yard', 136.2, 317.4, 75); figure(s, 'Marchetti', 'Marchetti', 132.6, 316.4, -100, idle='Talk'); camera(s, 'Cam Yard', (138.6, 1.6, 320.2), (133.2, 1.45, 315.6), 40)
@@ -793,6 +793,23 @@ def trials():
     s, _ = scene('Dev/Rooms', 'day', at=(hx, 0.3, hz + 1.7), turn=180, cars=0, walkers=0, police=0.0); s.write()
     # A car of the police has two officers in it.
     s, _ = scene('Dev/Patrols', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=8, walkers=0, police=1.0); s.write()
+    # The law is where its officers are. A car taken behind an officer's back is not his business; before his eyes it is.
+    for name, heading in (('Unseen', 90), ('Seen', -90)):      # Somebody turned by 90 looks east, by -90 west: the car is to the west of him.
+        s, _ = scene('Dev/' + name, 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0)
+        one = car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.entities[[e['id'] for e in s.entities].index(str(one))]['components']['LastTram.Car']['locked'] = True
+        someone(s, 'Cop1', 'Officer', (150.0, 0.05, 291.9), heading, faction='Police', mind='Stand'); s.write()
+    # An officer on foot runs as a man runs: who drives away leaves him behind, and he is not suddenly at the door.
+    s, _ = scene('Dev/Outrun', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='seat Player Start wheel\nwait 0.5\nwanted 2\n')
+    car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); someone(s, 'Cop1', 'Officer', (122.0, 0.05, 291.9), -90, faction='Police', mind='Stand'); s.write()
+    # Nor does he push a car along the street: he comes up to it and that is where he stops.
+    s, _ = scene('Dev/Push', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='seat Player Start wheel\nwait 0.5\nwanted 2\n')
+    car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); someone(s, 'Cop1', 'Officer', (140.0, 0.05, 289.72), 90, faction='Police', mind='Stand'); s.write()
+    # A shot at a wheel lets the air out, a second takes the wheel off, and the car is none the worse for either.
+    s, _ = scene('Dev/Wheel', 'day', at=(129.5, 0.2, 285.5), turn=-90, cars=0, walkers=0, police=0.0, story='give Pistol 14\nwait 0.5\nshoot Emil "Wheel RL"\nwait 1.0\nshoot Emil "Wheel RL"\nwait 1.0\nshoot Emil "Wheel FL"\n')
+    car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.write()
+    # A car of the town that finds another left in its lane does not stand behind it for good: it backs off and goes round.
+    s, _ = scene('Dev/Round', 'day', at=(96.0, 0.2, 296.5), turn=-90, cars=0, walkers=0, police=0.0, story='seat Driver Mover wheel\nwait 0.3\ntown Mover\n')
+    car(s, 'Calder', 'Grey', 'Mover', (100.0, 289.72), -90); car(s, 'Marlow', 'Blue', 'Left', (120.0, 289.72), -90); someone(s, 'Man1', 'Driver', (100.0, 0.05, 293.0), 90); s.write()
 
 def make():
     trials()

@@ -21,7 +21,72 @@ void Car::describe(ComponentType<Car>& type)
 void Car::onStart()
 {
     for (const Stock::CarModel& known : Stock::kCars) { if (model == known.name) { length_ = known.length; } }
-    for (const Entity* child : entity().children()) { if (const Wheel* wheel = child->get<Wheel>()) { grips_.push_back(wheel->grip); } }
+    for (const Entity* child : entity().children()) { if (const Wheel* wheel = child->get<Wheel>()) { grips_.push_back(wheel->grip); radii_.push_back(wheel->radius); tyres_.push_back(0); } }
+}
+
+bool Car::shotAtWheel(const Vector3& from, const Vector3& way, float reach, Vector3& where)
+{
+    if (blown_ || flatDistance(transform().worldPosition(), from) > reach + 4.0f) { return false; }
+    std::size_t at = 0, found = tyres_.size();
+    float best = reach;
+    Entity* node = nullptr;
+    for (Entity* child : entity().children())
+    {
+        if (child->get<Wheel>() == nullptr) { continue; }
+        const std::size_t index = at++;
+        if (index >= tyres_.size() || tyres_[index] >= 2) { continue; }
+        const Vector3 centre = child->transform().worldPosition();
+        const float along = dot(centre - from, way);
+        if (along <= 0.0f || along >= best || length(centre - (from + way * along)) > std::fabs(radii_[index]) + 0.03f) { continue; }
+        best = along;
+        found = index;
+        node = child;
+    }
+    if (node == nullptr) { return false; }
+    where = from + way * best;
+    Wheel& wheel = *node->get<Wheel>();
+    Game* told = driver == Driver::Player ? theOnly<Game>(world()) : nullptr;
+    if (tyres_[found] == 0)
+    {
+        // Flat, it holds a third of what it held, and the car pulls to that side.
+        tyres_[found] = 1;
+        wheel.grip = grips_[found] * 0.35f;
+        if (told != nullptr) { told->note("A tyre is shot flat. A garage puts a new one on.", 5.0f); }
+        return true;
+    }
+    // Off: the car comes down on its brake drum, which holds nothing, and the wheel goes its own way down the street.
+    tyres_[found] = 2;
+    wheel.grip = grips_[found] * 0.08f;
+    wheel.radius = radii_[found] * 0.55f;
+    const Vector3 centre = node->transform().worldPosition(), out = normalize(flat(centre - transform().worldPosition()));
+    for (Entity* rim : node->children())
+    {
+        const ModelRenderer* shown = rim->get<ModelRenderer>();
+        if (shown == nullptr || !rim->isEnabled()) { continue; }
+        Entity& loose = world().createEntity("Loose Wheel");
+        loose.transform().position = centre + out * 0.25f;
+        loose.transform().rotation = rim->transform().world().rotation;
+        ModelRenderer& copy = loose.add<ModelRenderer>();
+        copy.model = shown->model;
+        copy.drawDistance = 120.0f;
+        loose.add<SphereCollider>().radius = std::fabs(radii_[found]) * 0.92f;
+        RigidBody& body = loose.add<RigidBody>();
+        body.mass = 18.0f;
+        const RigidBody* own = entity().get<RigidBody>();
+        body.velocity = (own != nullptr ? own->velocity : Vector3{}) + out * 2.6f + Vector3{0.0f, 2.2f, 0.0f};
+        // It lies about for half a minute and is then cleared away, as what a spark leaves is.
+        ParticleEmitter& gone = loose.add<ParticleEmitter>();
+        gone.rate = 0.0f;
+        gone.burst = 1;
+        gone.startSize = gone.endSize = 0.001f;
+        gone.lifetime = 30.0f;
+        gone.duration = 0.05f;
+        gone.removeWhenDone = true;
+        rim->setEnabled(false);
+    }
+    playSound(entity(), "Crash");
+    if (told != nullptr) { told->note("A wheel is shot off. A garage puts a new one on.", 5.0f); }
+    return true;
 }
 
 void Car::mend()
@@ -31,7 +96,15 @@ void Car::mend()
     for (float& one : dents_) { one = 0.0f; }
     showDents();
     std::size_t at = 0;
-    for (Entity* child : entity().children()) { if (Wheel* wheel = child->get<Wheel>(); wheel != nullptr && at < grips_.size()) { wheel->grip = grips_[at++]; } }
+    for (Entity* child : entity().children())
+    {
+        Wheel* wheel = child->get<Wheel>();
+        if (wheel == nullptr || at >= grips_.size()) { continue; }
+        wheel->grip = grips_[at];
+        wheel->radius = radii_[at];
+        tyres_[at++] = 0;
+        for (Entity* rim : child->children()) { if (rim->get<ModelRenderer>() != nullptr) { rim->setEnabled(true); } }
+    }
 }
 
 void Car::dent(const Vector3& lostHere, float lost)
@@ -136,17 +209,6 @@ void Car::hurt(float amount, Entity* by)
             else if (by != nullptr && one->mind != Mind::None) { if (const Person* shooter = by->get<Person>(); shooter != nullptr && one->isFoeOf(*shooter)) { one->attack(*by); } }
         }
     }
-    // Or a tyre: flat, it holds a third of what it held, and the car pulls to that side.
-    if (by != nullptr && !isWreck() && dice().chance(0.1f))
-    {
-        std::vector<Wheel*> round;
-        for (Entity* child : entity().children()) { if (Wheel* wheel = child->get<Wheel>(); wheel != nullptr && wheel->grip > 0.5f) { round.push_back(wheel); } }
-        if (!round.empty())
-        {
-            round[static_cast<std::size_t>(dice().below(static_cast<int>(round.size())))]->grip *= 0.35f;
-            if (Game* told = theOnly<Game>(world()); told != nullptr && driver == Driver::Player) { told->note("A tyre is shot flat. A garage puts a new one on.", 5.0f); }
-        }
-    }
     // A shot now and then finds the tank, and what is in it runs out on the road.
     if (by != nullptr && !leaking_ && !isWreck() && dice().chance(0.12f))
     {
@@ -246,6 +308,7 @@ void Car::steer(float step)
     const Game* game = theOnly<Game>(world());
 
     float wanted = cruise;
+    atLight_ = false;
     Vector3 target = here + f * 10.0f;
     // After somebody who is near: straight at them. Otherwise by the streets.
     const bool direct = prey != nullptr && flatDistance(prey->transform().worldPosition(), here) < 30.0f;
@@ -307,14 +370,36 @@ void Car::steer(float step)
         if (prey != nullptr || hasGoal_) { wanted = hasGoal_ ? cruise : 21.0f; }
         if (turning || (next_ == line_ && way_ != then_ && flatDistance(points_[line_], here) < 12.0f)) { wanted = std::min(wanted, 5.0f); }
         // A red light, for those who are not in a hurry.
+        atLight_ = false;
         if (next_ <= line_ && prey == nullptr && game != nullptr && !Roads::isGreen(Roads::next(from_, way_), way_ % 2 == 0, world().time()))
         {
             const float line = dot(points_[line_] - here, f) - length_ * 0.5f;
             if (line < 30.0f) { wanted = std::min(wanted, std::max(line - 0.5f, 0.0f) * 0.75f); }
+            atLight_ = line < 45.0f;
         }
     }
+    if (const int off = wheelsOff(); off > 0) { wanted = std::min(wanted, off > 1 ? 2.5f : 7.0f); }
     const float room = roomAhead(8.0f + now * 2.2f);
+    const float meant = wanted;
     wanted = std::min(wanted, std::max(room - 2.5f, 0.0f) * 0.8f);
+    // A car that stands where it meant to drive, behind a wreck, a car left in the road, another that waits for it, or
+    // with its nose against a wall, would stand there for good. After some seconds it does what a driver does: backs
+    // off a little with the wheel turned, and goes round. Not at a red light, where standing is what one does.
+    const bool standing = std::fabs(now) < 0.4f && meant > 2.0f && !arrived_ && !atLight_;
+    held_ = standing ? held_ + step : std::max(held_ - step * 2.0f, 0.0f);
+    if (held_ > 5.0f && evade_ <= 0.0f) { held_ = 0.0f; evade_ = 3.8f; evadeTo_ = -evadeTo_; }
+    if (evade_ > 0.0f)
+    {
+        evade_ -= step;
+        const bool back = evade_ > 2.4f;
+        // Backwards with the wheel one way brings the nose round to the other; then out beside what stood in the way,
+        // and straight again beside it. The streets take it from there.
+        vehicle.steering = back ? -evadeTo_ : evade_ > 1.2f ? 0.0f : -evadeTo_ * 0.5f;
+        vehicle.throttle = back ? -0.7f : (room > 1.2f ? 0.6f : 0.0f);
+        vehicle.brake = !back && room <= 1.2f ? 0.6f : 0.0f;
+        vehicle.handBrake = 0.0f;
+        return;
+    }
 
     const Vector3 to = flat(target - here);
     const float aside = dot(to, r), before = dot(to, f);
@@ -399,10 +484,20 @@ void Car::onUpdate(float elapsed)
         // The limiter keeps it under what the police of Port Merrow let pass: no more gas from there on.
         if (free && input().wasPressed("Limiter")) { limited_ = !limited_; }
         if (limited_ && vehicle->throttle > 0.0f) { vehicle->throttle *= std::clamp((kLimit - vehicle->speed()) / 1.5f, 0.0f, 1.0f); }
+        // On three wheels nobody goes fast, and on two hardly at all.
+        if (const int off = wheelsOff(); off > 0 && vehicle->throttle > 0.0f) { vehicle->throttle *= std::clamp(((off > 1 ? 4.0f : 10.0f) - vehicle->speed()) / 1.5f, 0.0f, 1.0f); }
         vehicle->steering = free ? input().axis("MoveX") : 0.0f;
         vehicle->handBrake = !free || input().isDown("HandBrake") ? 1.0f : 0.0f;
         vehicle->brake = manual_ && free ? std::max(-input().axis("MoveY"), 0.0f) : 0.0f;
-        if (free && input().wasPressed("Horn")) { playSound(entity(), "Horn"); }
+        // The horn sounds for as long as it is held down, and is heard as at the wheel, not from where the picture is taken.
+        if (const bool held = free && input().isDown("Horn"); held != honking_)
+        {
+            honking_ = held;
+            if (const Entity* child = childOf(entity(), "Horn"))
+            {
+                if (AudioSource* horn = child->get<AudioSource>()) { horn->is3D = false; horn->loop = true; if (held) { horn->play(); } else { horn->stop(); } }
+            }
+        }
         // Petrol: a little while the engine turns, much more with the foot down. A full tank is a quarter of an hour of hard driving.
         fuel = std::max(fuel - elapsed * (0.012f + 0.05f * std::fabs(vehicle->throttle)), 0.0f);
         if (fuel <= 0.0f)

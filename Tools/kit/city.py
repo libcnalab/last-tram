@@ -198,6 +198,7 @@ SIDES = {'red': 'brick', 'brown': 'brick2', 'dark': 'brick', 'yellow': 'brick2',
 class City:
     def __init__(self):
         self.models, self.colliders, self.props, self.lamps, self.marks, self.signals = [], [], [], [], {}, []
+        self.held, self.joined = [], {}      # Models that `settle` saves: see `finish`.
         self.tunnel_lamps = []   # Lamps that burn by day too: where each hangs.
         self.doors = []          # Rooms one walks into: which, where its door is in the street, and which way one looks who comes out of it (0 south, 180 north).
         self.services = []  # Where money buys something: what, where, and how near one has to be.
@@ -211,7 +212,30 @@ class City:
         if both: self.slabs += [(a, c, b), (a, d, c)]
     def service(self, kind, x, z, reach=5.0): self.services.append((kind, round(x, 2), round(z, 2), reach))
     def prop(self, kind, x, z, turn=0, y=KERB): self.props.append((kind, round(x, 3), round(y, 3), round(z, 3), round(turn, 1)))
-    def finish(self, shape, name): shape.save('City/' + name); self.models.append(name)
+    def finish(self, shape, name):
+        """A model of the town. The pieces of road and of pavement become one model each, and the blocks wait for
+        `settle`: every material of every model is a draw of its own in every frame it is in sight."""
+        for kind in ('Street', 'Walk'):
+            if name.startswith(kind) and name != kind + 's': self.joined.setdefault(kind + 's', Shape()).add(shape); return
+        if name.startswith(('Block', 'Edge')): self.held.append((shape, name)); return
+        shape.save('City/' + name); self.models.append(name)
+    def settle(self):
+        """Saves what `finish` held back. A block is some twenty materials and most of them a few triangles: an awning,
+        a sign, a strip of slate. Of each such material the whole town has less than one house has of brick, so all
+        of it is one mesh, `Details`, drawn whole: forty draws for the town where every block in sight had fifteen."""
+        key = lambda m: (m.name, m.maps, tuple(m.colour), m.rough, m.metal, tuple(m.glow) if m.glow else None, m.alpha, m.two_sided, m.opacity)
+        total = {}
+        for shape, _ in self.held:
+            for material, soups in shape.parts.items(): total[key(material)] = total.get(key(material), 0) + sum(len(p[0]) for p in soups) // 3
+        details, one = Shape(), {}
+        for shape, name in self.held:
+            for material in list(shape.parts):
+                if total[key(material)] > 10000 or material.alpha: continue
+                details.parts.setdefault(one.setdefault(key(material), material), []).extend(shape.parts.pop(material))
+            if shape.parts: shape.save('City/' + name); self.models.append(name)
+        self.held = []
+        for name, shape in [('Details', details), *self.joined.items()]: shape.save('City/' + name); self.models.append(name)
+        self.joined = {}
 
     # --- houses -----------------------------------------------------------------------------------
     def next_sign(self): self.sign += 1; return SHOP_SIGNS[(self.sign * 7) % len(SHOP_SIGNS)]
@@ -808,5 +832,5 @@ class City:
     def build(self):
         for j in range(ROWS):
             for i in range(COLUMNS): self.block(i, j)
-        self.streets(); self.river(); self.tunnel(); self.tram(); self.elevated(); self.around()
+        self.streets(); self.river(); self.tunnel(); self.tram(); self.elevated(); self.around(); self.settle()
         return self

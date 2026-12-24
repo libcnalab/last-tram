@@ -30,6 +30,7 @@ public:
     float accuracy = 0.45f;  ///< 0 hits nothing, 1 hits what it aims at.
     float sight = 38.0f;     ///< Metres.
     float apart_ = 0.0f;        // Seconds its leader has been on another floor than it.
+    float still_ = 0.0f;        // Seconds a stroller has not got on.
     EntityRef follows;       ///< Whom it goes after, when its mind is to follow.
     bool keep = false;       ///< Stays in the scene when it is far away or dead: somebody of a mission.
     Vector3 paceTo;          ///< Where it goes to and comes back from, when its mind is to pace: so far from where it stands.
@@ -42,6 +43,8 @@ public:
     void face(float heading) { facing_ = heading; }
     [[nodiscard]] float heading() const { return heading_; }
     [[nodiscard]] Vector3 chest() const;
+    /** @brief Whether nothing stands between its eyes and @p point, as far as it sees; @p whom, and a car they sit in, are not in the way. */
+    [[nodiscard]] bool sees(const Vector3& point, const Entity* whom) const;
     [[nodiscard]] float speed() const { return speed_; }
 
     void hurt(float amount, Entity* by, const Vector3& from);
@@ -106,7 +109,6 @@ private:
     void move(float elapsed);
     void show(float elapsed);
     [[nodiscard]] Person* findFoe();
-    [[nodiscard]] bool sees(const Vector3& point, const Entity* whom) const;
     void die(const Vector3& from);
 
     Vector3 wish_;

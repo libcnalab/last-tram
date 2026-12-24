@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "name": "LastTram",
   "kind": "CnaGameplay",
-  "startupScene": "Scenes/Menu.cnascene",
+  "startupScene": "Scenes/Intro.cnascene",
   "assetDirectory": "Assets",
   "sceneDirectory": "Scenes",
   "defaultGraphicsBackend": "OPENGLES3",

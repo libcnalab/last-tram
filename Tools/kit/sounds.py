@@ -74,8 +74,8 @@ def make():
     rng = np.random.default_rng(62); bits = np.zeros(len(x))
     for _ in range(26): i = rng.integers(int(0.25 * RATE), len(x) - 900); m = 800; bits[i:i + m] += np.exp(-np.arange(m) / 90.0) * rng.uniform(0.1, 0.5) * np.sin(np.arange(m) * rng.uniform(0.3, 1.2))
     save('boom', fade(np.tanh((thump * 1.6 + roar * 1.3 + bits * 0.5) * 2.2), 0.0005, 0.5), 0.98)
-    x = t(0.9); horn = (signal.sawtooth(2 * np.pi * 349 * x) + signal.sawtooth(2 * np.pi * 440 * x) * 0.8); save('horn', fade(band(horn, 200, 2600), 0.02, 0.08), 0.6)
-    x = t(1.1); f = np.where(x < 0.45, 260 + 500 * x, 480 - 300 * (x - 0.45)); save('klaxon', fade(band(signal.sawtooth(2 * np.pi * np.cumsum(f) / RATE) * (1 + 0.5 * signal.square(2 * np.pi * 60 * x)), 250, 3000), 0.02, 0.1), 0.6)
+    x = t(0.9); horn = (signal.sawtooth(2 * np.pi * 349 * x) + signal.sawtooth(2 * np.pi * 440 * x) * 0.8); save('horn', fade(band(horn, 200, 2600), 0.02, 0.08), 0.95)      # As loud as anything in the game: a horn is to be heard over one's own engine.
+    x = t(1.1); f = np.where(x < 0.45, 260 + 500 * x, 480 - 300 * (x - 0.45)); save('klaxon', fade(band(signal.sawtooth(2 * np.pi * np.cumsum(f) / RATE) * (1 + 0.5 * signal.square(2 * np.pi * 60 * x)), 250, 3000), 0.02, 0.1), 0.95)
     x = t(1.4); save('skid', loop(band(noise(1.4, 5), 900, 2600) * (0.7 + 0.3 * np.sin(2 * np.pi * 9 * x)) + 0.25 * np.sin(2 * np.pi * (1300 + 80 * np.sin(2 * np.pi * 5 * x)) * x)), 0.5)
     x = t(0.9); save('crash', fade(band(noise(0.9, 6), 60, 5000) * np.exp(-x * 7) + 0.8 * np.sin(2 * np.pi * 70 * x) * np.exp(-x * 14) + 0.3 * band(noise(0.9, 7), 3000, 9000) * np.exp(-((x - 0.12) ** 2) * 900), 0.001, 0.2))
     x = t(0.5); save('bump', fade(np.sin(2 * np.pi * 85 * x) * np.exp(-x * 22) + band(noise(0.5, 8), 100, 1500) * np.exp(-x * 30) * 0.6, 0.001, 0.1))

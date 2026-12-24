@@ -61,7 +61,20 @@ people walk.
   the fare aboard by stopping beside them, is told where to, and is paid by the distance when he stops there.
 - **On the road round the lake** a few cars are about, each keeping to the right, one way or the other.
 - **Cheats**, typed while one plays: see the README.
-- **Frames a second** and where the time of one goes, on the window, for whoever asks in the options.
+- **The law is where its officers are**: what is not heard, as a shot is, has to be seen by an officer who is near,
+  does not have his back to it and has no house in between. One on foot runs as a man runs and gives up a car that
+  has left him behind; none steps into the street at one's back. Nobody pushes a car along by walking into it.
+- **Nothing stands for good**: a car of the town that finds its way barred backs off and goes round; somebody on the
+  pavement who cannot get on turns round.
+- **Frames a second** and where the time of one goes, on the window, for whoever asks in the options: the game,
+  physics, moving, drawing (the processor's part), the wait for the graphics card, and how many draws and triangles.
+- **Three levels of graphics**, Low, Medium and High, in the options for what one sees; each is a draw distance, how
+  far shadows are thrown (none, near, far), how many street lamps light one surface by night (one to three) and how
+  large the scene is drawn before it is stretched over the screen (60, 80 or 100 %; the map, the dials and all text
+  stay sharp). Each of the four can be set by itself. Whoever has never chosen has Medium. The page names the driver
+  that draws the game and says so when it is one that draws on the processor.
+  Measured once on a Radeon 780M at 1920 by 1200, off the screen, a free ride with all its crowds on MANY: 63 to 78
+  frames a second on Low, 45 to 51 on Medium, 30 to 41 on High.
 - **Twenty-six people**, eleven of them with a name, and forty animations they share.
 - **On foot**: running, walking, jumping, going down on one's heels (smaller to hit, steadier, slower), getting into
   any car and putting its driver out, fists, a pistol, a shotgun and a tommy gun, a weapon put away, drawn again or
@@ -146,7 +159,8 @@ people walk.
 - **The menu**, in the order one knows: new game, load game by chapter, a tutorial, free ride, the car encyclopedia,
   options, credits, quit. **Options** have a page each for the controls (every key can be changed and all of them put
   back; the speed of the mouse; up for down), for what one hears (all sound, music, cars, speech), for what one sees
-  (the whole screen, the draw distance, frames a second) and for the rest (miles or kilometres, subtitles).
+  (the whole screen, the level of graphics and its four parts, frames a second) and for the rest (miles or kilometres,
+  subtitles).
 - **A free ride** is set up before it begins: the city by day or by night or the countryside, the car, and how many
   cars, people, police and gangsters are about: none, few, the usual or many. It pays for fast driving, a dollar for
   every second above sixty miles an hour and two above eighty, and for what one does to the mob.

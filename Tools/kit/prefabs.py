@@ -43,7 +43,7 @@ def car(s, name, tint, info, at=(0, 0, 0), turn=0, parent=None, title=None, **mo
 
 def person(s, name, at=(0, 0, 0), turn=0, parent=None, player=False, title=None, usable=None, **more):
     """Somebody: the figure and its animations, what stops others, the voice, and what the right hand holds."""
-    clothes = {'ModelRenderer': {'model': Asset(f'Models/People/{name}.glb'), 'farModel': Asset(f'Models/People/{name}Far.glb'), 'farDistance': 16.0, 'drawDistance': 150.0},
+    clothes = {'ModelRenderer': {'model': Asset(f'Models/People/{name}.glb'), 'farModel': Asset(f'Models/People/{name}Far.glb'), 'farDistance': 10.0, 'drawDistance': 90.0},      # Beyond ten metres the simpler figure; beyond ninety none: people are most of what a street costs to draw.
                'ModelAnimation': {'clip': 'Idle', 'movesFrom': Asset('Models/People/Moves.glb'), 'blend': 0.22},
                'CapsuleCollider': {'radius': 0.27, 'height': 1.78, 'center': [0, 0.89, 0]}, 'G_Person': {'walk': WALKS.get(name, 'Walk'), **more}}
     if usable: clothes['G_Usable'] = usable

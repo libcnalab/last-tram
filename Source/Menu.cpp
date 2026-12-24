@@ -45,6 +45,7 @@ void Menu::open(const char* page)
         if (Entity* button = world().find("RideExtreme")) { if (UiButton* one = button->get<UiButton>()) { one->interactable = std::max(world().settings().number("chapter"), world().progress().number("chapter")) >= 7.0; } }
     }
     if (page_ == "Main") { choosePlayer(0); }
+    if (page_ == "Video") { choosePicture(nullptr); }
     asking_ = -1;
     if (page_ == "Controls") { showKeys(); }
 }
@@ -110,6 +111,48 @@ void Menu::choosePlayer(int step)
     if (Entity* line = world().find("Who")) { if (Text* text = line->get<Text>()) { text->text = std::string{"   PLAYER:  "} + kNames[who]; } }
 }
 
+void Menu::choosePicture(const char* which)
+{
+    // Three levels, as such games have them: each is a draw distance, how far shadows are thrown, how many lamps light
+    // one surface by night, and how large the scene is drawn before it is stretched over the screen.
+    struct Level { const char* name; double view, shadows, lamps, scale; };
+    constexpr Level kLevels[] = {{"LOW", 0.25, 0.0, 1.0, 0.6}, {"MEDIUM", 0.5, 1.0, 2.0, 0.8}, {"HIGH", 1.0, 2.0, 3.0, 1.0}};
+    constexpr const char* kShadows[] = {"NONE", "NEAR", "FAR"};
+    constexpr double kScales[] = {0.5, 0.6, 0.8, 1.0};
+    Progress& settings = world().settings();
+    const auto number = [&settings](const char* key, double otherwise) { return settings.number(key, otherwise); };
+    const std::string_view asked = which != nullptr ? which : "";
+    if (asked == "Detail")
+    {
+        const int next = (std::clamp(static_cast<int>(number("detail", 1.0)), 0, 2) + 1) % 3;
+        settings.set("detail", Studio::JsonValue{static_cast<double>(next)});
+        settings.set("view", Studio::JsonValue{kLevels[next].view});
+        settings.set("shadows", Studio::JsonValue{kLevels[next].shadows});
+        settings.set("lamps", Studio::JsonValue{kLevels[next].lamps});
+        settings.set("renderScale", Studio::JsonValue{kLevels[next].scale});
+        if (Entity* entity = world().find("View")) { if (UiSlider* slider = entity->get<UiSlider>()) { slider->value = static_cast<float>(kLevels[next].view); } }
+    }
+    else if (asked == "Shadows") { settings.set("shadows", Studio::JsonValue{static_cast<double>((std::clamp(static_cast<int>(number("shadows", 1.0)), 0, 2) + 1) % 3)}); }
+    else if (asked == "LampsEach") { settings.set("lamps", Studio::JsonValue{static_cast<double>(std::clamp(static_cast<int>(number("lamps", 2.0)), 1, 3) % 3 + 1)}); }
+    else if (asked == "Scale")
+    {
+        std::size_t at = 0;
+        for (std::size_t k = 0; k < std::size(kScales); ++k) { if (std::fabs(kScales[k] - number("renderScale", 0.8)) < 0.05) { at = k; } }
+        settings.set("renderScale", Studio::JsonValue{kScales[(at + 1) % std::size(kScales)]});
+    }
+    // Whoever has never chosen gets the middle of everything: the host draws the scene at full size unless it is told otherwise.
+    if (!settings.has("renderScale")) { settings.set("renderScale", Studio::JsonValue{kLevels[1].scale}); }
+    if (!asked.empty() || !settings.has("detail")) { if (!settings.has("detail")) { settings.set("detail", Studio::JsonValue{1.0}); } (void)settings.save(); }
+    const auto write = [this](const char* name, const std::string& words) { if (Entity* line = world().find(name)) { if (Text* text = line->get<Text>()) { text->text = words; } } };
+    write("Detail", std::string{"Graphics:  "} + kLevels[std::clamp(static_cast<int>(number("detail", 1.0)), 0, 2)].name);
+    write("Shadows", std::string{"Shadows:  "} + kShadows[std::clamp(static_cast<int>(number("shadows", 1.0)), 0, 2)]);
+    write("LampsEach", "Lamps a surface:  " + std::to_string(std::clamp(static_cast<int>(number("lamps", 2.0)), 1, 3)));
+    const std::string& by = world().drawnBy();
+    const bool slow = by.find("llvmpipe") != std::string::npos || by.find("softpipe") != std::string::npos || by.find("SOFTWARE") != std::string::npos;
+    write("Drawn By", by.empty() ? std::string{} : slow ? "Drawn on the processor, by no graphics card: " + by : "Drawn by " + by);
+    write("Scale", "Picture:  " + std::to_string(static_cast<int>(std::lround(number("renderScale", 0.8) * 100.0))) + " %");
+}
+
 void Menu::showKeys()
 {
     for (std::size_t i = 0; i < std::size(kBinds); ++i)
@@ -164,8 +207,9 @@ void Menu::onStart()
     for (const char* name : {"Sound", "Music", "Voices", "Cars", "Look", "View"})
     {
         const std::string key = std::string{name} == "Sound" ? "volume" : std::string{name} == "Look" ? "look" : std::string{name} == "View" ? "view" : std::string{"volume."} + name;
-        if (Entity* entity = world().find(name)) { if (UiSlider* slider = entity->get<UiSlider>()) { slider->value = static_cast<float>(world().settings().number(key, std::string{name} == "Look" ? 0.4 : std::string{name} == "View" ? 1.0 : 0.8)); } }
+        if (Entity* entity = world().find(name)) { if (UiSlider* slider = entity->get<UiSlider>()) { slider->value = static_cast<float>(world().settings().number(key, std::string{name} == "Look" ? 0.4 : std::string{name} == "View" ? 0.5 : 0.8)); } }
     }
+    choosePicture(nullptr);  // And whoever has never chosen a level for the picture has the middle one from now on.
     if (Entity* entity = world().find("Invert")) { if (UiToggle* toggle = entity->get<UiToggle>()) { toggle->on = world().settings().flag("invertY"); } }
     if (Entity* entity = world().find("Fullscreen")) { if (UiToggle* toggle = entity->get<UiToggle>()) { toggle->on = world().settings().flag("fullscreen"); } }
     if (Entity* entity = world().find("Metric")) { if (UiToggle* toggle = entity->get<UiToggle>()) { toggle->on = world().settings().flag("kmh"); } }
@@ -245,6 +289,7 @@ void Menu::onUi(const UiEvent& event)
     else if (name == "Cars") { open("Album"); }
     else if (name == "Settings") { open("Options"); }
     else if (name == "Makers") { open("Credits"); }
+    else if (name == "Detail" || name == "Shadows" || name == "LampsEach" || name == "Scale") { choosePicture(name.c_str()); }
     else if (name == "OptControls") { open("Controls"); }
     else if (name == "OptAudio") { open("Audio"); }
     else if (name == "OptVideo") { open("Video"); }

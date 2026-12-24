@@ -371,30 +371,45 @@ note "No police. Three fares, two cars of the mob, a hundred miles an hour: each
     car(s, 'Marlow', 'Maroon', 'Start', (123.0, 289.72), -90); s.write()
 
 def intro():
-    """What the menu shows to whoever asks for it again: the town at dusk from over the water, along the river, under the
-    elevated, and the name of the game."""
-    s, _ = scene('Intro', 'dusk', at=(60.0, 0.2, 300.0), cars=18, walkers=30, police=0.05, title='', story='''
+    """What the game begins with, and what the menu shows to whoever asks for it again: the town at dusk from over the
+    water, along the river, over its roofs, under the elevated, and up over all of it; the menu's own music under it,
+    which goes on into the menu. Enter or Escape goes there at once."""
+    s, _ = scene('Intro', 'dusk', at=(60.0, 0.2, 300.0), cars=18, walkers=30, police=0.05, title='', skipTo='Scenes/Menu.cnascene', story='''
 hold
 fade out 0
 camera "Cam Fly"
 fade in 2.5
 title "Port Merrow, 1931"
-move "Cam Fly" to "Fly 1" in 13
+move "Cam Fly" to "Fly 1" in 14
 fade out 0.8
 camera "Cam River"
 fade in 0.8
 move "Cam River" to "River 1" in 12
 fade out 0.8
+camera "Cam Roofs"
+fade in 0.8
+move "Cam Roofs" to "Roofs 1" in 13
+fade out 0.8
 camera "Cam Street"
 fade in 0.8
-title "Last Tram"
 move "Cam Street" to "Street 1" in 11
+fade out 0.8
+camera "Cam Rise"
+fade in 0.8
+title "Last Tram"
+move "Cam Rise" to "Rise 1" in 12
 fade out 2
 scene Scenes/Menu.cnascene 0.5
 ''')
+    # The music of the menu, and as loud as there: the same voice goes on when the menu comes.
+    from .scenes import asset
+    for e in s.entities:
+        if e['name'] == 'Music': e['components']['CNA.AudioSource'].update(clip=asset(Asset('Music/theme.wav')), volume=0.6)
     half = city.walls(city.RIVER); mid = sum(half) / 2; quay = city.SIZE_Z + city.ROAD / 2 + 16
     for name, at, towards, end, end_towards in (('Fly', (mid - 230.0, 46.0, quay + 250.0), (mid, 6.0, quay - 60.0), (mid - 60.0, 20.0, quay + 60.0), (mid, 4.0, quay - 140.0)),
                                                ('River', (mid, 7.0, city.street_z(5) + 20.0), (mid, 3.0, city.street_z(4)), (mid, 6.0, city.street_z(3) + 30.0), (mid, 4.0, city.street_z(2))),
+                                               ('Roofs', (city.street_x(2), 44.0, city.street_z(3) + 30.0), (city.street_x(5), 18.0, city.street_z(3)), (city.street_x(7), 40.0, city.street_z(3) + 20.0), (city.street_x(10), 16.0, city.street_z(3) - 10.0)),
+                                               ('Rise', (city.street_x(6) + 20.0, 6.0, city.street_z(2) + 4.0), (city.street_x(8), 8.0, city.street_z(2)), (city.street_x(6) - 40.0, 92.0, city.street_z(2) + 60.0), (city.street_x(9), 10.0, city.street_z(3))),
                                                ('Street', (city.street_x(4) + 40.0, 2.2, city.street_z(4) + 3.0), (city.street_x(3), 3.5, city.street_z(4)), (city.street_x(2) + 50.0, 2.6, city.street_z(4) + 3.0), (city.street_x(1), 4.0, city.street_z(4)))):
         camera(s, 'Cam ' + name, at, towards, 50); one = camera(s, name + ' 1', end, end_towards, 50)
         del s.entities[[e['id'] for e in s.entities].index(str(one))]['components']['CNA.Camera']      # Where the camera comes to: a place, not a second camera.
