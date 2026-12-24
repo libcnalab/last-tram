@@ -70,6 +70,10 @@ def make():
     for a, b in ((city.street_x(r - 1) + edge, city.street_x(r) - edge), (city.street_x(r + 1) + edge, city.street_x(r + 2) - edge)):
         d.rectangle((*px(a, z - half), *px(b, z + half)), fill=(206, 198, 180), outline=INK, width=2)
         for x in np.arange(a + 6, b, 9.0): d.line((*px(x, z - half), *px(x, z + half)), fill=(120, 104, 86), width=2)
+    # Where a street was never cut through there is a walk under trees: green, as the parks are.
+    for i, j in sorted(city.GREENS):
+        a, b = px(city.street_x(i) + edge, city.street_z(j) - edge), px(city.street_x(i + 1) - edge, city.street_z(j) + edge); d.rectangle((*a, *b), fill=GREEN, outline=(96, 120, 70), width=2)
+        for x in np.arange(a[0] + 14, b[0] - 8, 22.0): d.ellipse((x - 5, (a[1] + b[1]) / 2 - 5, x + 5, (a[1] + b[1]) / 2 + 5), fill=(132, 162, 104), outline=(96, 126, 76))
     # Every block, with what stands on it.
     for j, row in enumerate(city.LAYOUT):
         for i, kind in enumerate(row):

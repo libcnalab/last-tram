@@ -24,6 +24,10 @@ RIVERS = [i for i, kind in enumerate(LAYOUT[0]) if kind == 'V']      # The colum
 RIVER = RIVERS[0]
 BRIDGES = {RIVERS[0]: {0, 2, 4}, RIVERS[1]: {1, 3, 5}}                # The streets, counted from the north, that cross each of them,
 TUNNEL = (RIVERS[0], 3)                                               # and the one that goes under the Merrow: Market Street.
+# Streets that were never cut through: between the crossing named and the one east of it there is a walk under trees
+# and no road, so that the blocks north and south of it are one long block and a car has to go round. The town is not
+# a sheet of squared paper everywhere. Only east of the Merrow: the old town is where the story is told.
+GREENS = {(8, 1), (13, 2), (14, 2), (16, 1), (13, 5), (16, 4), (17, 4)}      # Not where a garage or a pump stands at the kerb.
 EXITS = (1, 5, 13, 16)                       # The streets, counted from the west, that go on northwards out of the town.
 PUMPS = {(5, 1): -1, (14, 2): 1}             # Blocks with petrol pumps at the kerb, on their north side or their south.
 COLUMNS, ROWS = len(LAYOUT[0]), len(LAYOUT)
@@ -45,6 +49,7 @@ NORTH = -ROAD / 2 - WALK - 2                 # Where the town ends and the count
 def link(i, j):
     """What leads east from the crossing of street i with street j: - a street, B a bridge, T the way under the river, nothing over open water."""
     if i in RIVERS: return 'B' if j in BRIDGES[i] else 'T' if (i, j) == TUNNEL else ' '
+    if (i, j) in GREENS: return ' '
     return 'T' if j == TUNNEL[1] and i in (TUNNEL[0] - 1, TUNNEL[0] + 1) else '-'
 def above(i, j): return j == TUNNEL[1] and i in (TUNNEL[0], TUNNEL[0] + 1)      # A crossing that the tunnel passes under: nobody turns there into it or out of it.
 def lands(west, east):
@@ -528,6 +533,7 @@ class City:
                 def street(ax0, az0, ax1, az1, paved): s.flat(M['asphalt' if paved else 'setts'], ax0, az0, ax1, az1, 0.0, 4.0)
                 if i < COLUMNS and link(i, j) == '-': street(x + half, z - half, x + STEP_X - half, z + half, mainz)      # Over water there is a bridge or nothing, and Market Street goes under it: `river` and `tunnel` make those.
                 if j < ROWS: street(x - half, z + half, x + half, z + STEP_Z - half, mainx)
+                if i < COLUMNS and (i, j) in GREENS: self.green(s, x + half, z - half, x + STEP_X - half, z + half)
                 self.finish(s, f'Street{i:02d}{j:02d}')
         for j in range(ROWS):              # Pavements round each block, with rounded corners.
             for i in range(COLUMNS):
@@ -567,6 +573,21 @@ class City:
                 if c > at: self.solid((at, -1, zc - half), (c, 0, zc + half))
                 at = d
             if at < b: self.solid((at, -1, zc - half), (b, 0, zc + half))
+    def green(self, s, x0, z0, x1, z1):
+        """Where a street was never cut through: paving as high as the pavements on both sides of it, a strip of grass down
+        the middle, trees along the grass, benches and lamps. One walks here; nobody drives."""
+        rng = random.Random(int(x0) * 7 + int(z0)); mid = (z0 + z1) / 2; lawn = 3.2
+        s.flat(M['paving'], x0, z0, x1, mid - lawn, KERB, 3.0); s.flat(M['paving'], x0, mid + lawn, x1, z1, KERB, 3.0); s.flat(M['grass'], x0 + 3.0, mid - lawn, x1 - 3.0, mid + lawn, KERB + 0.02, 4.0)
+        for x in (x0, x1 - 3.0): s.flat(M['paving'], x, mid - lawn, x + 3.0, mid + lawn, KERB, 3.0)
+        for x, out in ((x0, -1), (x1, 1)):      # The kerb where it meets the crossing, seen from the road.
+            a, b = ((x, 0, z1), (x, 0, z0)) if out < 0 else ((x, 0, z0), (x, 0, z1)); s.quad(M['paving'], a, b, (b[0], KERB, b[2]), (a[0], KERB, a[2]), 2.0)
+        self.solid((x0, -1, z0), (x1, KERB, z1))
+        for k, x in enumerate(np.arange(x0 + 9.0, x1 - 8.0, 10.5)):
+            self.prop('streettree' if k % 2 else 'streettree2', x, mid + (lawn - 0.9) * (1 if k % 2 else -1), rng.uniform(0, 360))
+        for x, turn in ((x0 + (x1 - x0) * 0.3, 0), (x0 + (x1 - x0) * 0.7, 180)):
+            z = mid - lawn - 0.7 if turn == 0 else mid + lawn + 0.7; self.prop('bench', x, z, turn)
+        for x in (x0 + (x1 - x0) * 0.25, x0 + (x1 - x0) * 0.75): self.prop('lamp', x, mid, 0); self.lamps.append((x, mid))
+
     def furniture(self, i, j, x0, z0, x1, z1):
         """What stands at the kerb: lamps, hydrants, letter boxes, trees, benches."""
         rng = random.Random(i * 17 + j * 3 + 1); edge = 0.55; kind = LAYOUT[j][i]

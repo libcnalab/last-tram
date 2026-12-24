@@ -804,6 +804,10 @@ def trials():
     # Nor does he push a car along the street: he comes up to it and that is where he stops.
     s, _ = scene('Dev/Push', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='seat Player Start wheel\nwait 0.5\nwanted 2\n')
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); someone(s, 'Cop1', 'Officer', (140.0, 0.05, 289.72), 90, faction='Police', mind='Stand'); s.write()
+    # Where a street was never cut through, a car of the town turns off before the walk under the trees.
+    gx, gz = city.street_x(12) + 30.0, city.street_z(2) + city.LANE
+    s, _ = scene('Dev/Green', 'day', at=(gx - 6.0, 0.2, gz + 9.0), turn=-90, cars=0, walkers=0, police=0.0, story='seat Driver Mover wheel\nwait 0.3\ntown Mover\n')
+    car(s, 'Calder', 'Grey', 'Mover', (gx, gz), -90); someone(s, 'Man1', 'Driver', (gx, 0.05, gz + 3.3), 90); s.write()
     # A car with no wheels left goes nowhere, whatever the foot does.
     s, _ = scene('Dev/NoWheels', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='seat Player Start wheel\nwait 0.5\nunwheel Start\n')
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.write()

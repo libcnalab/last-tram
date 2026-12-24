@@ -69,6 +69,8 @@ people walk.
 - **The horn** sounds while the key is held.
 - **Six wards**, Old Town, Downtown, The Harbour, The Island, Ashgrove and The Works, each with a tune of its own
   that comes up as one comes into it, and its name on the screen; out of town the music of the road.
+- **Not every street goes through**: east of the Merrow seven stretches are walks under trees, with grass, benches
+  and lamps, where a car has to go round; the map shows them green.
 - **More country**: three more roads leave the road round the lake and come back to it, over the northern ridge,
   over the western hill and through the north-east, with the wireless mast on Signal Hill, St. Anne's chapel and a
   stone quarry beside them, all on the map.

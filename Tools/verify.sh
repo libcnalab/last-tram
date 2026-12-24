@@ -219,7 +219,10 @@ play wheel Scenes/Dev/Wheel.cnascene 400 ''
 play horn Scenes/Dev/Gears.cnascene 70 '60 +K'
 play quarter Scenes/Dev/Quarter.cnascene 300 '20 +W'
 play nowheels Scenes/Dev/NoWheels.cnascene 480 '90 +W'
-played unseen seen outrun push round wheel horn quarter nowheels
+play green Scenes/Dev/Green.cnascene 1500 ''
+played unseen seen outrun push round wheel horn quarter nowheels green
+# Where a street was never cut through, a car of the town goes another way: it has gone on, and it is not on the walk under the trees.
+expect green "$(python3 -c "import sys; sys.path.insert(0, '$root/Tools'); from kit import city; print(f\"abs(by['Mover']['position'][0] - {city.street_x(12) + 30.0}) + abs(by['Mover']['position'][2] - {city.street_z(2)}) > 60 and not ({city.street_x(13) + 7.0} < by['Mover']['position'][0] < {city.street_x(15) - 7.0} and abs(by['Mover']['position'][2] - {city.street_z(2)}) < 7.0)\")")"
 # With every wheel shot off the car lies where it is, foot down or not.
 expect nowheels "abs(by['Start']['position'][0] - 129.5) < 1.0 and sum(1 for e in world['entities'] if e['name'] == 'Loose Wheel') == 4"
 # Out of the Old Town into Downtown: its name is on the screen and its tune comes up as the other dies away.
