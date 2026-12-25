@@ -1,7 +1,7 @@
 """The scenes one plays in: the town, somebody to be, the hour of the day, and the story's lines."""
 import math
 import numpy as np
-from . import city, country as lands, fringe, prefabs, props, story as tales, ui
+from . import cards, city, country as lands, fringe, prefabs, props, story as tales, ui
 from .scenes import Asset, Ref, Scene
 
 HOURS = {
@@ -232,7 +232,7 @@ def land_scene():
     for k, (kind, tx, ty, tz, turn, size, solid) in enumerate(land.things):
         if kind.startswith('#'): s.add(kind[1:], (tx, ty, tz), parent=things, turn=turn, ModelRenderer={'model': Asset(f'Models/Country/{kind[1:]}.glb'), 'drawDistance': 900.0}); continue
         model, box, far = props.KINDS[kind]
-        s.add(f'{kind} {k}', (tx, ty, tz), parent=things, turn=turn, scale=size, ModelRenderer={'model': Asset(model), 'drawDistance': far, 'castShadows': far < 400 or solid})
+        s.add(f'{kind} {k}', (tx, ty, tz), parent=things, turn=turn, scale=size, ModelRenderer={'model': Asset(model), 'drawDistance': far, 'castShadows': far < 400 or solid, **cards.afar(model)})
     s.add('Solid', parent=ground, ModelCollider={'model': Asset('Models/Country/Solid.glb')})
     # Where petrol is sold out there, who stands about, and the light on the point of the lake. In the world's own measure.
     shops = s.add('Country Services')

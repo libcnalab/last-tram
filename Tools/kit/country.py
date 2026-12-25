@@ -6,7 +6,7 @@ the camera are drawn; the road lies on it and the ground is laid up to the road.
 import math, random
 import numpy as np
 from scipy import ndimage
-from . import city, fringe, props, railway, signs
+from . import cards, city, fringe, props, railway, signs
 from .city import BLACK, M, SIGNS, board
 from .shapes import Material, Shape
 
@@ -236,7 +236,7 @@ class Country:
 
     def woods_and_fields(self):
         """Trees: near the road each is a thing of its own, which one can run into; the woods beyond stand in one model
-        for each piece of land, plain firs of a few dozen triangles, thousands of them."""
+        for each piece of land, two cards each, thousands of them."""
         rng = random.Random(12); count = 0; far = {}
         for _ in range(60000):
             x, z = rng.uniform(30, SIZE - 30), rng.uniform(30, SIZE - 30); i, j = int(x / CELL), int(z / CELL); y = self.height(x, z); near = self.near[j, i]
@@ -251,19 +251,19 @@ class Country:
                 if self.rails.away(x, z) > 10.0: self.things.append(one)      # None on the railway; the others stand where they would without it.
             else:
                 one = (x, y - 0.2, z, rng.uniform(0, 2 * math.pi), rng.uniform(8.0, 17.0), rng.random())
-                if self.rails.away(x, z) > 10.0: far.setdefault((int(x // (CELL * PIECE)), int(z // (CELL * PIECE))), []).append(one)
-        # One fir, a unit high; then all of a piece at once.
-        one = Shape(); bark, green, pale = Material('bark', 'Ground/bark'), Material('needles', 'Ground/needles', rough=0.9), Material('needles2', 'Ground/needles', colour=(1.5, 1.6, 0.9), rough=0.9)
-        one.lathe(bark, [(0.0, 0.022), (0.5, 0.012)], 4, metres=0.1); one.lathe(green, [(0.14, 0.2), (0.4, 0.08), (0.4, 0.15), (0.68, 0.05), (0.68, 0.1), (1.0, 0.004)], 6, metres=0.16)
-        parts = {m: [np.vstack([p[k] for p in soups]) for k in range(3)] for m, soups in one.parts.items()}; total = 0
+                along = self.rails.away(x, z)
+                if 10.0 < along < 45.0: self.things.append((('pine', 'pine2', 'tree', 'tree2')[int(one[5] * 3.99)], x, y, z, math.degrees(one[3]), 0.7 + (one[4] - 8.0) / 15.0, along < 20.0))      # By the railway one walks too.
+                elif along > 10.0: far.setdefault((int(x // (CELL * PIECE)), int(z // (CELL * PIECE))), []).append(one)
+        # Every tree a pair of cards; all of a piece at once.
+        parts = {name: cards.soup(name) for name in cards.TREES}; total = 0
         for (pi, pj), trees in sorted(far.items()):
-            s = Shape(); t = np.array(trees); c, sn = np.cos(t[:, 3])[:, None], np.sin(t[:, 3])[:, None]; tall = t[:, 4][:, None]; total += len(trees)
-            for group, light in ((t[:, 5] < 0.7, False), (t[:, 5] >= 0.7, True)):
-                if not group.any(): continue
-                for m, (P, N, U) in parts.items():
-                    turn = lambda V: np.stack([V[None, :, 0] * c[group] + V[None, :, 2] * sn[group], np.broadcast_to(V[None, :, 1], (int(group.sum()), len(V))), -V[None, :, 0] * sn[group] + V[None, :, 2] * c[group]], 2)
-                    points = turn(P) * tall[group][:, :, None] * np.array((1.25, 1.0, 1.25)) + t[group][:, None, :3]
-                    s.soup(pale if light and m is green else m, points.reshape(-1, 3), turn(N).reshape(-1, 3), np.tile(U, (int(group.sum()), 1)))
+            s = Shape(); t = np.array(trees); c, sn = np.cos(t[:, 3])[:, None], np.sin(t[:, 3])[:, None]; total += len(trees)
+            for name, low, high in (('Pine', 0.0, 0.42), ('Pine2', 0.42, 0.72), ('Tree', 0.72, 0.87), ('Tree2', 0.87, 1.01)):
+                group = (t[:, 5] >= low) & (t[:, 5] < high); count = int(group.sum())
+                if not count: continue
+                P, N, U = parts[name]; size = t[group, 4] / 13.0 if name.startswith('Pine') else 0.75 + t[group, 4] / 30.0
+                turn = lambda V: np.stack([V[None, :, 0] * c[group] + V[None, :, 2] * sn[group], np.broadcast_to(V[None, :, 1], (count, len(V))), -V[None, :, 0] * sn[group] + V[None, :, 2] * c[group]], 2)
+                s.soup(cards.CARD, (turn(P) * size[:, None, None] + t[group][:, None, :3]).reshape(-1, 3), turn(N).reshape(-1, 3), np.tile(U, (count, 1)))
             self.save(s, f'Woods{pi:02d}{pj:02d}')
         self.trees = total
         # Fences along the road where fields lie beside it, and hay in the fields.
@@ -546,18 +546,50 @@ def ground(name):
     if name not in _ground: _ground[name] = Material(name, 'Ground/' + name)
     return _ground[name]
 
-def pines():
-    """Firs: a trunk and five rings of boughs that hang, darker than the leaves of the town."""
+def bough():
+    """A bough of a fir on nothing, from the trunk at the left to its tip: twigs to both sides, and needles on all of them."""
+    from PIL import Image, ImageDraw
     from .pictures import store
-    rng = np.random.default_rng(2); a = np.zeros((256, 256, 3), np.float32) + np.array((0.07, 0.16, 0.09)); streak = ndimage.gaussian_filter(rng.standard_normal((256, 256)), (6, 0.7)); streak /= streak.std()
-    store('Ground/needles.jpg', a * (1 + 0.45 * streak)[..., None])
-    for name, seed, tall in (('Pine', 1, 13.0), ('Pine2', 2, 17.0)):
-        s = Shape(); r = random.Random(seed); bark = Material('bark', 'Ground/bark'); green = Material('needles', 'Ground/needles', rough=0.9, two_sided=True)
-        s.lathe(bark, [(0, 0.26), (tall * 0.5, 0.14), (tall * 0.96, 0.03)], 7, metres=1.0)
-        for k in range(6):
-            low = tall * (0.2 + k * 0.13); wide = (tall * 0.24) * (1 - k / 7.5) * r.uniform(0.9, 1.1)
-            s.lathe(green, [(low - wide * 0.25, wide), (low + wide * 0.35, wide * 0.45), (low + wide * 1.0, 0.05)], 9, (r.uniform(-0.1, 0.1), 0, r.uniform(-0.1, 0.1)), metres=1.6)
-        s.save('Props/' + name)
+    side = 1024; rng = random.Random(7); image = Image.new('RGBA', (side, side), (38, 62, 34, 0)); draw = ImageDraw.Draw(image); middle = side / 2
+    def needles(x, y, a, long, fresh):
+        """A twig from a point, needles all along it; fresh ones, at its end, are paler."""
+        steps = max(3, int(long / 5)); size = 26 + 0.05 * long
+        for k in range(steps):
+            t = k / steps; px, py = x + math.cos(a) * long * t, y + math.sin(a) * long * t
+            for sgn in (-1, 1):
+                b = a + sgn * rng.uniform(0.45, 1.05); reach = size * rng.uniform(0.7, 1.15) * (1 - 0.45 * t); light = rng.uniform(0.62, 1.0) + 0.5 * fresh * t; draw.line((px, py, px + math.cos(b) * reach, py + math.sin(b) * reach), (int(40 * light), int(74 * light), int(38 * light), 255), 4)
+        draw.line((x, y, x + math.cos(a) * long, y + math.sin(a) * long), (62, 48, 34, 255), 5)
+    for k in range(17):      # From the trunk outwards, so that the outer twigs lie on the inner ones.
+        t = k / 17; x = 14 + t * (side - 130); long = (side * 0.43) * math.sin(math.pi * min(1.0, 0.22 + 0.8 * t) ** 0.8) ** 0.8 + 18
+        for sgn in (-1, 1): needles(x + rng.uniform(-9, 9), middle, sgn * rng.uniform(0.85, 1.1), long * rng.uniform(0.82, 1.08), 0.7)
+    needles(0, middle, 0.0, side - 44, 1.0); draw.line((0, middle, side * 0.8, middle), (66, 50, 35, 255), 9)
+    store('Ground/bough.png', np.asarray(image.resize((side // 2, side // 2), Image.LANCZOS), np.float32) / 255)
+
+def pines():
+    """Firs: a trunk with whorls of boughs that hang, each folded along its middle. From farther off they are cards."""
+    bough(); bark = Material('bark', 'Ground/bark'); leaf = Material('bough', 'Ground/bough', ext='.png', alpha='MASK', rough=1.0, shine=0.0)
+    for name, seed, tall, whorls in (('Pine', 1, 13.0, 17), ('Pine2', 2, 17.0, 20)):
+        r = random.Random(seed); low, high = tall * 0.12, tall * 0.955; reach = lambda y: tall * 0.235 * (1 - (y - low) / (tall - low)) ** 0.8 + 0.16
+        s = Shape(); s.lathe(bark, [(0, 0.26), (tall * 0.5, 0.14), (tall * 0.99, 0.02)], 7, metres=1.0)
+        for k in range(whorls):
+            t = k / (whorls - 1); y = low + (high - low) * t ** 0.8; count = 7 if t < 0.4 else 6 if t < 0.7 else 4; first = r.uniform(0, 6.28)
+            for m in range(count):
+                around = first + (m + r.uniform(-0.18, 0.18)) * 2 * math.pi / count; long = reach(y) * r.uniform(0.86, 1.12); wide = long * r.uniform(0.42, 0.5) + 0.08; droop = 0.42 - 0.35 * t + r.uniform(-0.1, 0.1); at = y + r.uniform(-0.15, 0.15)
+                out = np.array((math.cos(around), 0.0, math.sin(around))); across = np.array((-out[2], 0.0, out[0])); base = np.array((0.0, at, 0.0))
+                # Its middle: out and down, and the tip up again a little. Its two sides hang from that.
+                spine = [base + out * 0.04, base + out * long * 0.55 - np.array((0, long * 0.55 * droop, 0)), base + out * long - np.array((0, long * droop * 0.78, 0))]; hang = wide * 0.72; steps = (0, 1, 2) if t < 0.5 else (0, 2); us = (0.0, 0.55, 1.0)
+                for sgn in (-1, 1):
+                    for one, two in zip(steps, steps[1:]):
+                        p = [spine[one], spine[two], spine[two] + across * sgn * wide - np.array((0, hang, 0)), spine[one] + across * sgn * wide - np.array((0, hang, 0))]; uv = [(us[one], 0.5), (us[two], 0.5), (us[two], 0.5 + 0.5 * sgn), (us[one], 0.5 + 0.5 * sgn)]
+                        face = np.cross(p[1] - p[0], p[3] - p[0])
+                        if face[1] < 0: p, uv, face = p[::-1], uv[::-1], -face
+                        face /= np.linalg.norm(face)
+                        # A front and a back of its own: one card with two sides is lit from below as if it looked away, and is grey as the sky.
+                        for up, order in ((1, (0, 1, 2, 0, 2, 3)), (-1, (0, 2, 1, 0, 3, 2))):
+                            n = face * 0.6 * up + out * 0.5 + np.array((0, 0.3 if up > 0 else 0.0, 0)); n /= np.linalg.norm(n); s.soup(leaf, [p[i] for i in order], [n] * 6, [uv[i] for i in order])
+        s.save('Props/' + name); props.TREES[name] = s
+    if 'Tree' not in props.TREES: props.trees()
+    cards.picture(props.TREES); cards.far()
 
 def beside(land, which, lx, lz, turn=0.0):
     """A place given as the farm or the station has it, in the land. @return x, y, z and a heading turned as much as it."""

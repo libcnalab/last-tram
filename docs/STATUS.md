@@ -99,6 +99,12 @@ people walk.
   struck. No train runs while the race is on.
 - **Fields and woods have ragged edges**: grass grows over the border of a field, the wood over the meadow and both up
   to the wheels on the road, where all of it used to end along a ruled line in steps of eight metres.
+- **Trees that look like trees.** Firs have whorls of boughs with needles, where they were rings of cones. From
+  seventy metres on, a tree is two cards that cross, with its own likeness on them; so are the woods, which are mixed
+  now and take a fifth of the space on disk they took.
+- **The night has a sky of its own**: a moon where the light of the night comes from, stars, the Milky Way, thin
+  clouds. There was a photograph, with trees taller than the houses round its horizon.
+- **Matt things are matt.** A grey film lay on everything rough, most of all on roads and leaves seen at a low angle.
 - **More country**: three more roads leave the road round the lake and come back to it, over the northern ridge,
   over the western hill and through the north-east, with the wireless mast on Signal Hill, St. Anne's chapel and a
   stone quarry beside them, all on the map.

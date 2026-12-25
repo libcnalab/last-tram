@@ -2,7 +2,7 @@
 import math, random
 import numpy as np
 from PIL import Image, ImageDraw
-from . import haven, signs
+from . import haven, signs, sky
 from .city import BLACK, LAMPGLASS, M, SIGNS, board
 from .pictures import store
 from .shapes import Material, Shape
@@ -96,8 +96,9 @@ def leaves():
                 x, y, a = x2, y2, a + rng.uniform(-0.5, 0.5)
         store(f'Ground/{name}.png', np.asarray(image, np.float32) / 255)
 
+TREES = {}      # The trees that have been made, for those who draw them from afar.
 def tree(name, seed, height, crown, cloth='leaves', trunk=0.22):
-    s, rng = Shape(), random.Random(seed); bark = Material('bark', 'Ground/bark'); leaf = Material(cloth, 'Ground/' + cloth, ext='.png', alpha='MASK', two_sided=True, rough=1.0)
+    s, rng = Shape(), random.Random(seed); bark = Material('bark', 'Ground/bark'); leaf = Material(cloth, 'Ground/' + cloth, ext='.png', alpha='MASK', rough=1.0, shine=0.0)
     tips = []
     def grow(at, way, long, radius, depth):
         end = at + way * long; s.rod(bark, at, end, radius, 7 if depth == 0 else 5, 1.2)
@@ -120,10 +121,15 @@ def tree(name, seed, height, crown, cloth='leaves', trunk=0.22):
             corners = [at - u - v, at + u - v, at + u + v, at - u + v]
             # Lit as part of a round crown, but not so far from the way the card really looks that it is seen edge on by its light.
             face = np.cross(u, v); face = face / np.linalg.norm(face)
-            normals = [(c - middle) / (np.linalg.norm(c - middle) or 1) * 0.45 + np.array((0, 0.3, 0)) + face * 0.75 for c in corners]; normals = [n / np.linalg.norm(n) for n in normals]
             flip = rng.random() < 0.5; uv = [(1, 1), (0, 1), (0, 0), (1, 0)] if flip else [(0, 1), (1, 1), (1, 0), (0, 0)]
-            s.soup(leaf, [corners[i] for i in (0, 1, 2, 0, 2, 3)], [normals[i] for i in (0, 1, 2, 0, 2, 3)], [uv[i] for i in (0, 1, 2, 0, 2, 3)])
-    s.save('Props/' + name)
+            # Its back is a card of its own, for the same reason.
+            for sgn, order in ((1, (0, 1, 2, 0, 2, 3)), (-1, (0, 2, 1, 0, 3, 2))):
+                normals = [(c - middle) / (np.linalg.norm(c - middle) or 1) * 0.45 + np.array((0, 0.3, 0)) + face * sgn * 0.75 for c in corners]; normals = [n / np.linalg.norm(n) for n in normals]
+                s.soup(leaf, [corners[i] for i in order], [normals[i] for i in order], [uv[i] for i in order])
+    s.save('Props/' + name); TREES[name] = s
+
+def trees():
+    tree('StreetTree', 1, 6.5, 3.4, trunk=0.14); tree('StreetTree2', 2, 7.5, 3.8, 'leaves2', 0.16); tree('Tree', 3, 11, 5.4, trunk=0.3); tree('Tree2', 4, 9.5, 5.0, 'leaves2', 0.26); tree('Bush', 5, 1.6, 1.5, trunk=0.04)
 
 # What a kind of prop is: the model, a box that stops things (width, height, depth) or none, and how far it is seen.
 KINDS = {}
@@ -131,10 +137,11 @@ def make():
     from .ground import surface
     surface('bark', 'bark_brown_02', 512, (0.7, 0.66, 0.6), small=256); leaves()
     lamp(); hydrant(); mailbox(); bin(); newsstand(); signal(); crate('Crate', 0.9, 0.9); crate('Crate2', 0.9, 0.7, (0.8, 0.85, 0.75)); barrel(); tyre(); hanging_lamp()
-    tree('StreetTree', 1, 6.5, 3.4, trunk=0.14); tree('StreetTree2', 2, 7.5, 3.8, 'leaves2', 0.16); tree('Tree', 3, 11, 5.4, trunk=0.3); tree('Tree2', 4, 9.5, 5.0, 'leaves2', 0.26); tree('Bush', 5, 1.6, 1.5, trunk=0.04)
+    trees()
     own = lambda n: f'Models/Props/{n}.glb'
     KINDS.update(lamp=(own('Lamp'), (0.4, 4.6, 0.4), 220), hydrant=(own('Hydrant'), (0.4, 0.75, 0.4), 70), mailbox=(own('Mailbox'), (0.5, 1.3, 0.45), 80), bin=(own('Bin'), (0.6, 0.82, 0.6), 70), newsstand=(own('Newsstand'), (2.6, 2.4, 1.6), 160),
                  streettree=(own('StreetTree'), (0.4, 3, 0.4), 260), streettree2=(own('StreetTree2'), (0.4, 3, 0.4), 260), tree=(own('Tree'), (0.7, 4, 0.7), 320), tree2=(own('Tree2'), (0.6, 4, 0.6), 320), bush=(own('Bush'), None, 120),
                  bench=(haven.model('painted_wooden_bench'), (1.8, 0.9, 0.6), 90), crate=(own('Crate'), (0.9, 0.9, 0.9), 90), crate2=(own('Crate2'), (0.9, 0.7, 0.9), 90),
                  barrel=(own('Barrel'), (0.7, 1.0, 0.7), 90), barrels=(own('Barrel'), (0.7, 1.0, 0.7), 90), tyre=(own('Tyre'), None, 60), hanginglamp=(own('HangingLamp'), None, 120))
-    for name, source in (('Day', 'kloofendal_48d_partly_cloudy_puresky'), ('Overcast', 'overcast_soil_puresky'), ('Evening', 'evening_road_01_puresky'), ('Dusk', 'belfast_sunset_puresky'), ('Night', 'satara_night_no_lamps'), ('Morning', 'kloppenheim_06_puresky')): haven.sky(name, source)
+    for name, source in (('Day', 'kloofendal_48d_partly_cloudy_puresky'), ('Overcast', 'overcast_soil_puresky'), ('Evening', 'evening_road_01_puresky'), ('Dusk', 'belfast_sunset_puresky'), ('Morning', 'kloppenheim_06_puresky')): haven.sky(name, source)
+    sky.night((-30, -50)); haven.sky('Night', None)      # The angles of the night in play.HOURS.

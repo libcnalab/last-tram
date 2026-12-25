@@ -5,8 +5,9 @@ from .project import ASSETS, sidecar, write_if_new
 
 class Material:
     """@param maps The name of a set below Assets/Textures: NAME.jpg, and NAME_n, _orm and _e where they exist."""
-    def __init__(self, name, maps=None, colour=(1, 1, 1), rough=0.8, metal=0.0, glow=None, alpha=None, two_sided=False, ext='.jpg', opacity=1.0):
+    def __init__(self, name, maps=None, colour=(1, 1, 1), rough=0.8, metal=0.0, glow=None, alpha=None, two_sided=False, ext='.jpg', opacity=1.0, shine=1.0):
         self.name, self.maps, self.colour, self.rough, self.metal, self.glow, self.alpha, self.two_sided, self.ext, self.opacity = name, maps, colour, rough, metal, glow, alpha, two_sided, ext, opacity
+        self.shine = shine      # Nought for leaves: even chalk reflects the sky where it is seen nearly edge on, and a tree of cards would be grey.
     def json(self, picture):
         pbr = {'baseColorFactor': [*self.colour, self.opacity], 'metallicFactor': self.metal, 'roughnessFactor': self.rough}
         made = {'name': self.name, 'pbrMetallicRoughness': pbr}
@@ -22,6 +23,7 @@ class Material:
         if self.alpha: made['alphaMode'] = self.alpha
         if self.alpha == 'MASK': made['alphaCutoff'] = 0.45
         if self.two_sided: made['doubleSided'] = True
+        if self.shine != 1.0: made['extensions'] = {'KHR_materials_specular': {'specularFactor': self.shine}}
         return made
 
 class Palette:
@@ -245,6 +247,7 @@ class Shape:
         doc = {'asset': {'version': '2.0', 'generator': 'Last Tram'}, 'scene': 0, 'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': nodes, 'meshes': meshes, 'materials': materials,
                'accessors': accessors, 'bufferViews': views, 'buffers': [{'byteLength': len(blob)}]}
         if pictures: doc['images'] = [{'uri': p} for p in pictures]; doc['textures'] = [{'source': i} for i in range(len(pictures))]
+        if any('extensions' in m for m in materials): doc['extensionsUsed'] = ['KHR_materials_specular']
         text = json.dumps(doc, separators=(',', ':')).encode(); text += b' ' * (-len(text) % 4); blob += b'\0' * (-len(blob) % 4)
         path = ASSETS / folder / (name + '.glb')
         write_if_new(path, struct.pack('<III', 0x46546C67, 2, 28 + len(text) + len(blob)) + struct.pack('<II', len(text), 0x4E4F534A) + text + struct.pack('<II', len(blob), 0x004E4942) + bytes(blob))

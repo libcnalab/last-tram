@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kit import boats, cars, city, export, facades, fringe, ground, maps, music, play, prefabs, props, rail, railway, scenes, signs, sounds, weapons
+from kit import boats, cards, cars, city, export, facades, fringe, ground, maps, music, play, prefabs, props, rail, railway, scenes, signs, sounds, weapons
 from kit.scenes import Asset, Scene
 
 def city_scene(town):
@@ -70,7 +70,7 @@ def city_scene(town):
     s.add('Pools', parent=lamps, ModelRenderer={'model': Asset('Models/City/Pools.glb'), 'castShadows': False, 'receiveShadows': False})      # What each lamp throws on the ground: goes out with them.
     for k, (kind, x, y, z, turn) in enumerate(town.props):
         model, box, far = props.KINDS[kind]; more = {}; x, z, turn = city.laid(x, z, turn)
-        s.add(f'{kind} {k}', (x, y, z), parent=things, turn=turn, ModelRenderer={'model': Asset(model), 'drawDistance': far, 'castShadows': kind in ('lamp', 'tree', 'tree2', 'streettree', 'streettree2', 'newsstand', 'pine', 'pine2')}, **more)      # Small things throw no shadow worth what it costs to draw one.
+        s.add(f'{kind} {k}', (x, y, z), parent=things, turn=turn, ModelRenderer={'model': Asset(model), 'drawDistance': far, 'castShadows': kind in ('lamp', 'tree', 'tree2', 'streettree', 'streettree2', 'newsstand', 'pine', 'pine2'), **cards.afar(model)}, **more)      # Small things throw no shadow worth what it costs to draw one.
         if kind == 'lamp': s.add(f'Light {k}', (x, y + props.LAMP_HEIGHT, z), parent=lamps, Light={'kind': 'Point', 'color': [255, 196, 120, 255], 'intensity': 2.2, 'range': 15.0, 'drawDistance': 80.0})
         if kind == 'hanginglamp': s.add(f'Light {k}', (x, y - 0.5, z), parent=lamps, Light={'kind': 'Point', 'color': [255, 210, 150, 255], 'intensity': 2.0, 'range': 11.0, 'drawDistance': 60.0})
     # What runs on rails: two streetcars of line 6, and a train of two cars on the elevated.

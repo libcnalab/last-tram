@@ -1,0 +1,66 @@
+"""Trees seen from afar: each tree of the kit is drawn from two sides into one picture, and stands in a wood as two
+cards that cross in its trunk. Eight triangles instead of six hundred, and the outline is that of the tree itself."""
+import math
+import numpy as np
+from PIL import Image
+from .pictures import store
+from .project import ASSETS
+from .scenes import Asset
+from .shapes import Material, Shape
+
+TREES = ('Pine', 'Pine2', 'Tree', 'Tree2', 'StreetTree', 'StreetTree2')
+COLUMNS, ROWS, W, H, FINER = 4, 3, 256, 512, 2      # Two sides of each tree beside each other, two trees a row; drawn finer and made small.
+CARD = Material('trees', 'Ground/trees', ext='.png', alpha='MASK', rough=1.0, shine=0.0)
+SIZES = {}                                          # How wide to each side and how tall what is in the picture is, in metres.
+
+def _texture(material):
+    a = np.asarray(Image.open(ASSETS / 'Textures' / (material.maps + material.ext)).convert('RGBA'), np.float32) / 255; a = a.copy(); a[..., :3] = a[..., :3] ** 2.2 * np.asarray(material.colour[:3], np.float32); return a
+
+def _draw(shape, turn, wide, tall):
+    """A tree from one side, without perspective and without a sun: only darker inside and below, where less of the sky comes in."""
+    w, h = W * FINER, H * FINER; out = np.zeros((h, w, 4), np.float32); depth = np.full((h, w), -1e9, np.float32); c, s = math.cos(turn), math.sin(turn); reach = max(np.hypot(p[0][:, 0], p[0][:, 2]).max() for soups in shape.parts.values() for p in soups)
+    for material, soups in shape.parts.items():
+        picture = _texture(material); th, tw = picture.shape[:2]
+        for P, N, U in soups:
+            P, N, U = (np.asarray(a, np.float32).reshape(-1, 3, n) for a, n in ((P, 3), (N, 3), (U, 2)))
+            X, Z = P[..., 0] * c - P[..., 2] * s, P[..., 0] * s + P[..., 2] * c; sx, sy = (X / wide * 0.5 + 0.5) * w, (1 - P[..., 1] / tall) * h; open_ = 0.5 + 0.5 * np.clip(np.hypot(P[..., 0], P[..., 2]) / (reach * np.clip(1.15 - P[..., 1] / tall, 0.25, 1.0)), 0, 1); lit = open_ * (0.82 + 0.18 * N[..., 1])
+            for k in range(len(P)):
+                x, y = sx[k], sy[k]; area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0])
+                if abs(area) < 1e-3: continue
+                x0, x1, y0, y1 = max(0, int(x.min())), min(w, int(x.max()) + 2), max(0, int(y.min())), min(h, int(y.max()) + 2)
+                if x0 >= x1 or y0 >= y1: continue
+                gy, gx = np.mgrid[y0:y1, x0:x1] + 0.5; b = ((gx - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (gy - y[0])) / area; d = ((x[1] - x[0]) * (gy - y[0]) - (gx - x[0]) * (y[1] - y[0])) / area; a = 1 - b - d
+                z = a * Z[k, 0] + b * Z[k, 1] + d * Z[k, 2]; uv = a[..., None] * U[k, 0] + b[..., None] * U[k, 1] + d[..., None] * U[k, 2]; found = picture[(uv[..., 1] * th).astype(int) % th, (uv[..., 0] * tw).astype(int) % tw]
+                seen = (a >= 0) & (b >= 0) & (d >= 0) & (z > depth[y0:y1, x0:x1]) & (found[..., 3] > 0.45); light = (a * lit[k, 0] + b * lit[k, 1] + d * lit[k, 2])[..., None]
+                out[y0:y1, x0:x1][seen] = np.concatenate([found[..., :3] * light, np.ones_like(light)], 2)[seen]; depth[y0:y1, x0:x1][seen] = z[seen]
+    return out.reshape(H, FINER, W, FINER, 4).mean((1, 3))      # What is not there is black and counts for nothing: the colour is still that of what is there, times how much there is.
+
+def picture(shapes):
+    """@param shapes The trees by name."""
+    sheet = np.zeros((ROWS * H, COLUMNS * W, 4), np.float32)
+    for k, name in enumerate(TREES):
+        points = np.vstack([p[0] for soups in shapes[name].parts.values() for p in soups]); wide, tall = float(np.hypot(points[:, 0], points[:, 2]).max()) * 1.03, float(points[:, 1].max()) * 1.01; SIZES[name] = (wide, tall)
+        for side in range(2):
+            one = _draw(shapes[name], side * math.pi / 2, wide, tall); much = one[..., 3:]; colour = one[..., :3] / np.maximum(much, 1e-3); middling = one[..., :3].sum((0, 1)) / much.sum(); row, column = k // 2, k % 2 * 2 + side
+            sheet[row * H:(row + 1) * H, column * W:(column + 1) * W] = np.concatenate([np.where(much > 0.05, colour, middling) ** (1 / 2.2), np.clip(much * 1.25, 0, 1)], 2)      # A little fuller than it is: what is made small loses its rags first.
+    store('Ground/trees.png', sheet)
+
+def soup(name):
+    """The two cards of a tree, each with a front and a back. @return Points, normals and places in the picture."""
+    wide, tall = SIZES[name]; k = TREES.index(name); P, N, U = [], [], []
+    for side in range(2):
+        a = side * math.pi / 2; along = np.array((math.cos(a), 0.0, -math.sin(a))); face = np.array((math.sin(a), 0.0, math.cos(a))); u0, v0 = (k % 2 * 2 + side) / COLUMNS, (k // 2) / ROWS; e = 1.5 / W
+        corners = [(along * wide * sx + np.array((0, tall * y, 0)), (u0 + (0.5 + 0.5 * sx * (1 - e)) / COLUMNS, v0 + (1 - y * (1 - 2 / H)) / ROWS), sx, y) for sx, y in ((-1, 0), (1, 0), (1, 1), (-1, 1))]
+        for sgn, order in ((1, (0, 1, 2, 0, 2, 3)), (-1, (0, 2, 1, 0, 3, 2))):
+            for i in order:
+                p, uv, sx, y = corners[i]; n = face * sgn * 0.6 + along * sx * 0.45 + np.array((0, 0.35 + 0.3 * y, 0)); P.append(p); N.append(n / np.linalg.norm(n)); U.append(uv)
+    return np.array(P), np.array(N), np.array(U)
+
+def afar(model):
+    """What a scene adds to the thing that shows a tree: from here on it is two cards. Of what is not a tree, nothing."""
+    name = model.split('/')[-1].split('.')[0]
+    return {'farModel': Asset(f'Models/Props/{name}Far.glb'), 'farDistance': 50.0 if name.startswith('Street') else 75.0} if name in TREES else {}
+
+def far():
+    """Each tree as cards, a model of its own, for the trees that stand by themselves."""
+    for name in TREES: s = Shape(); s.soup(CARD, *soup(name)); s.save('Props/' + name + 'Far')
