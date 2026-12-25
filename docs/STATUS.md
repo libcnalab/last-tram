@@ -161,6 +161,10 @@ people walk.
   over the wheel or to the side.
 - **Days that are bright**: most of a street lies in the shade of its houses, and the sky lights that shade well enough
   to see by; under clouds it is dull, not dark. A free ride begins with the street, its shops and one's own car in sight.
+- **Shop windows** show what the sign above them says: fifteen of them (bread and cakes, suits, a druggist's globes, books and
+  papers, fruit and tins, hats, shoes, a barber's chairs, a pawnbroker's odds and ends, meat, wireless sets, flowers, cigars and
+  candy, a parlour suite, a lunch counter), built and drawn by `Tools/blender/windows.py`. They are pictures behind glass and
+  have no depth when one walks past them close by.
 - **Streets that are not empty**: some twenty cars and forty people round one by day, there from the first moment.
 - **Those who live there**: people who walk round the blocks and over the streets, who run or put their hands up when
   shots are fired; men who fight back; friends who fight beside one.

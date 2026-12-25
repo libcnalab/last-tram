@@ -4,7 +4,7 @@ East is +x, south is +z, metres. The streets lie on a grid; `LAYOUT` says what s
 """
 import json, math, random
 import numpy as np
-from . import signs
+from . import signs, windows
 from .facades import BAY, FLOOR, HIGH, STREET, WIDE
 from .shapes import Material, Shape
 
@@ -356,7 +356,8 @@ class City:
 
     # --- houses -----------------------------------------------------------------------------------
     def next_sign(self): self.sign += 1; return SHOP_SIGNS[(self.sign * 7) % len(SHOP_SIGNS)]
-    def house(self, s, kind, x0, z0, x1, z1, open_, rng, floors=None, style=None, base=None, back='all'):
+    def house(self, s, kind, x0, z0, x1, z1, open_, rng, floors=None, style=None, base=None, back='all', trade=None):
+        """@param trade What the shops in it sell, where whoever asks hangs the sign."""
         style = style or rng.choice(STYLES[kind])
         floors = floors or {'R': rng.randint(3, 4), 'S': rng.randint(2, 4), 'D': rng.randint(5, 9), 'H': 1, 'W': rng.randint(1, 2)}[kind]
         base = base or ({'R': 'homes', 'H': 'homes'}.get(kind) and {'red': 'homes1', 'brown': 'homes2', 'cream': 'homes3', 'dark': 'homes4', 'yellow': 'homes2', 'white': 'homes3', 'green': 'homes3'}[style]) or (f'gates{1 if style == "works" else 2}' if kind == 'W' else f'shops{rng.randint(1, 4)}')
@@ -368,8 +369,11 @@ class City:
             if base.startswith('shops'):
                 for k in range(int(long / (2 * BAY) + 0.01)):
                     m = at((k + 0.5) * 2 * BAY); o = (m[0] + out[0] * 0.02, m[1] + out[1] * 0.02)
-                    if rng.random() < 0.85: board(s, self.next_sign(), o, STREET - 0.745, out, 4.35, 0.1)
+                    sells = trade or SHOP_SIGNS[(self.sign * 7 + 5 * k + 3) % len(SHOP_SIGNS)]
+                    if rng.random() < 0.85 and not trade: sells = self.next_sign(); board(s, sells, o, STREET - 0.745, out, 4.35, 0.1)
+                    windows.hang(s, sells, at, out, k, long)
                     if rng.random() < 0.4: left = 0.4 if k % 2 == 0 else 1.6; awning(s, M[rng.choice(['awning1', 'awning2', 'awning3'])], at(k * 2 * BAY + left), at(k * 2 * BAY + left + 3.15), out, 3.24)
+                if long / (2 * BAY) % 1 > 0.2: windows.hang(s, trade or SHOP_SIGNS[(self.sign * 7 + 2) % len(SHOP_SIGNS)], at, out, int(long / (2 * BAY)), long)      # Half a shop, cut by the corner.
                 if rng.random() < 0.35 and floors > 2: q = at(rng.choice([0.4, long - 0.4])); blade(s, rng.choice(['rooms', 'eat', 'hotel']), q, STREET + 0.9, out, 4.6)
             if kind == 'R' and long > 9 and rng.random() < 0.6: m = at(round(long / BAY / 2) * BAY); fire_escape(s, *m, out, floors)
             if base.startswith('homes'):       # A stoop before each door.

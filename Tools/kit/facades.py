@@ -105,23 +105,6 @@ def works(name, brick, metres, seed, tint):
             sill(c, x, y + h, w, 'concrete_wall_006', (1.3, 1.3, 1.3))
     c.save('Facades/' + name)
 
-GOODS = {
-    'grocer': [(0.62, 0.18, 0.1), (0.75, 0.5, 0.12), (0.3, 0.42, 0.14), (0.7, 0.62, 0.4)], 'tailor': [(0.12, 0.13, 0.17), (0.3, 0.24, 0.18), (0.42, 0.4, 0.38)],
-    'drugs': [(0.2, 0.36, 0.4), (0.66, 0.66, 0.6), (0.45, 0.16, 0.12), (0.5, 0.4, 0.2)], 'books': [(0.35, 0.12, 0.1), (0.12, 0.2, 0.3), (0.2, 0.3, 0.16), (0.5, 0.42, 0.26)],
-}
-def display(c, x, y, w, h, rng, goods, deep):
-    """What a shop has behind its glass, on two shelves."""
-    light = np.array((1.0, 0.78, 0.48))
-    c.glass(x, y, w, h, -deep, (0.13, 0.11, 0.09), light * 0.5, 0.1, rng.random() * 6)
-    for shelf in (0.62, 0.97):
-        at, foot = x + 0.08, y + h * shelf
-        while at < x + w - 0.16:
-            wide, tall = rng.uniform(0.08, 0.26), rng.uniform(0.14, 0.42); wide = min(wide, x + w - 0.08 - at)
-            colour = np.array(rng.choice(goods)) * rng.uniform(0.6, 1.1)
-            c.paint(at, foot - tall, wide, tall, colour * 0.8, -deep - 0.01, 0.35, 0.05); r, k = c.cut(at, foot - tall, wide, tall); c.glow[r, k] = colour * light * 0.9
-            at += wide + rng.uniform(0.02, 0.12)
-        c.paint(x + 0.03, foot, w - 0.06, 0.03, (0.26, 0.17, 0.1), -deep, 0.5)
-
 def door(c, x, y, w, h, wood, rng, glazed=True, deep=0.3, lit=True):
     c.paint(x, y, w, h, [v * 0.7 for v in wood], -deep, 0.5)
     c.paint(x + 0.05, y + 0.05, w - 0.1, h - 0.05, wood, -deep + 0.03, 0.45, bevel=0.01)
@@ -132,19 +115,19 @@ def door(c, x, y, w, h, wood, rng, glazed=True, deep=0.3, lit=True):
     c.paint(x + 0.16, y + h - 0.34, w - 0.32, 0.2, (0.5, 0.36, 0.14), -deep + 0.04, 0.3, metal=0.9)
     c.paint(x + w - 0.16, y + h * 0.52, 0.05, 0.16, (0.7, 0.52, 0.2), -deep + 0.07, 0.25, metal=1.0)
 
-def shops(name, wood, seed, kinds, stone='large_sandstone_blocks_01', trim=(0.62, 0.5, 0.26)):
+def shops(name, wood, seed, stone='large_sandstone_blocks_01', trim=(0.62, 0.5, 0.26)):
     """Two shops of two bays each: glass on a low wall, a door set back, and room for a sign above."""
     c, rng = Canvas(WIDE, STREET), random.Random(seed)
     c.paint(0, 0, WIDE, STREET, [v * 0.85 for v in wood], 0.0, 0.5)
     for shop in range(2):
-        x, w = shop * 2 * BAY, 2 * BAY; goods = GOODS[kinds[shop]]
+        x, w = shop * 2 * BAY, 2 * BAY; warm = np.array((1.0, 0.78, 0.48)) * (0.3 + 0.08 * shop)
         c.paint(x + 0.3, 0.32, w - 0.6, 0.85, wood, 0.05, 0.45, bevel=0.03)                                  # Where the sign goes.
         c.paint(x + 0.24, 0.24, w - 0.48, 0.07, trim, 0.14, 0.4); c.paint(x + 0.24, 1.19, w - 0.48, 0.07, trim, 0.14, 0.4)
         left, right = (x + 0.42, x + 3.55) if shop == 0 else (x + 0.45 + 1.15, x + w - 0.42)
         n = 3
         for i in range(n):    # Small panes above, where the light comes in.
             c.glass(left + i * (right - left) / n + 0.03, 1.36, (right - left) / n - 0.06, 0.42, -0.08, (0.12, 0.13, 0.1), np.array((1.0, 0.78, 0.45)) * 0.4, 0.2, i)
-        display(c, left, 1.88, right - left, 1.95, rng, goods, 0.12)
+        c.glass(left, 1.88, right - left, 1.95, -0.12, (0.13, 0.11, 0.09), warm, 0.1, rng.random() * 6)      # What stands behind it, Tools/kit/windows.py hangs before it.
         for i in (0, 1, 2): c.paint(left + i * (right - left) / 2 - 0.03, 1.3, 0.06, 2.55, trim, 0.0, 0.4)
         c.paint(left, 1.79, right - left, 0.07, trim, 0.0, 0.4)
         c.paint(left - 0.02, 3.86, right - left + 0.04, 0.56, wood, 0.02, 0.45, bevel=0.03)
@@ -194,10 +177,10 @@ WALLS = [
     (boards, lambda f: f('green', 9, (0.95, 1.3, 1.1))),
     (works, lambda f: f('works', 'red_brick_03', 1.5, 10, (0.8, 0.68, 0.64))),
     (works, lambda f: f('works2', 'brick_wall_006', 2.4, 11, (0.5, 0.46, 0.44))),
-    (shops, lambda f: f('shops1', (0.07, 0.13, 0.1), 21, ('grocer', 'tailor'))),
-    (shops, lambda f: f('shops2', (0.2, 0.05, 0.04), 22, ('drugs', 'books'), 'plastered_wall_02')),
-    (shops, lambda f: f('shops3', (0.09, 0.1, 0.15), 23, ('tailor', 'grocer'), 'white_sandstone_blocks_02')),
-    (shops, lambda f: f('shops4', (0.21, 0.13, 0.07), 24, ('books', 'drugs'), 'plastered_wall_02', (0.7, 0.62, 0.44))),
+    (shops, lambda f: f('shops1', (0.07, 0.13, 0.1), 21)),
+    (shops, lambda f: f('shops2', (0.2, 0.05, 0.04), 22, 'plastered_wall_02')),
+    (shops, lambda f: f('shops3', (0.09, 0.1, 0.15), 23, 'white_sandstone_blocks_02')),
+    (shops, lambda f: f('shops4', (0.21, 0.13, 0.07), 24, 'plastered_wall_02', (0.7, 0.62, 0.44))),
     (homes, lambda f: f('homes1', 'red_brick_03', 1.5, 31, (1.15, 0.95, 0.9), (0.09, 0.14, 0.11))),
     (homes, lambda f: f('homes2', 'brick_wall_006', 2.4, 32, (0.62, 0.5, 0.44), (0.2, 0.09, 0.05))),
     (homes, lambda f: f('homes3', 'plastered_wall_02', 3.0, 33, (0.9, 0.86, 0.76), (0.1, 0.13, 0.2))),

@@ -323,7 +323,7 @@ class Country:
         x, y, z, heading = self.spot(*STATION); self.marks['station'] = (x + OX, y, z + OZ); s = Shape(); c = city.City(); rng = random.Random(5)
         self.services.append(('fuel', *self.within((x, y, z, heading), 7.0, 4.6)[:3], 9.0)); self.folk.append((self.within((x, y, z, heading), 1.0, 3.4, 90), 'Man2', 'Wait'))
         s.flat(M['yard'], -16, -13, 22, 12, 0.03, 3.0)
-        h = c.house(s, 'H', -13, -9, -2.76, 1.24, 'nsew', rng, 1, 'cream', 'shops2'); c.gable(s, h); board(s, 'diner', (-7.9, 1.26), 4.3, (0, 1), 7.0, 0.1)
+        h = c.house(s, 'H', -13, -9, -2.76, 1.24, 'nsew', rng, 1, 'cream', 'shops2', trade='diner'); c.gable(s, h); board(s, 'diner', (-7.9, 1.26), 4.3, (0, 1), 7.0, 0.1)
         for px in (3.0, 11.0):
             for pz in (-1.0, 5.0): s.box(M['plaster'], (px - 0.14, 0, pz - 0.14), (px + 0.14, 3.6, pz + 0.14), 1.0, 'b')
         s.box(M['plaster'], (1.6, 3.6, -2.4), (12.4, 3.95, 6.4), 2.0); red = Material('pump', colour=(0.5, 0.06, 0.04), rough=0.4, metal=0.3)
@@ -361,7 +361,7 @@ class Country:
                 x0 = -46 + k * 18.5; h = c.house(s, 'H', x0, 16, x0 + 10.24, 26.24, 'nsew', rng, rng.choice([1, 2, 2]), rng.choice(['white', 'green', 'cream']), back='nsew'); c.gable(s, h)
             for k in range(3):
                 x0 = -30 + k * 24.0; h = c.house(s, 'H', x0, -10, x0 + 10.24, 0.24, 'nsew', rng, 1, rng.choice(['white', 'cream']), back='nsew'); c.gable(s, h)
-            store = c.house(s, 'H', 54, 14, 69.36, 26.8, 'nsew', rng, 2, 'cream', 'shops2', back='nsew'); c.gable(s, store); board(s, 'store', (61.7, 26.82), 4.3, (0, 1), 9.0, 0.1)
+            store = c.house(s, 'H', 54, 14, 69.36, 26.8, 'nsew', rng, 2, 'cream', 'shops2', back='nsew', trade='grocer'); c.gable(s, store); board(s, 'store', (61.7, 26.82), 4.3, (0, 1), 9.0, 0.1)
             red = Material('pump', colour=(0.5, 0.06, 0.04), rough=0.4, metal=0.3)
             for px in (58.5, 64.5):
                 s.box(red, (px - 0.3, 0.03, 31.75), (px + 0.3, 1.5, 32.25), 1.0, 'b'); s.lathe(Material('pumpglass', colour=(0.9, 0.85, 0.7), rough=0.2, glow=(1.0, 0.85, 0.5)), [(1.5, 0.2), (1.9, 0.28), (2.2, 0.2), (2.3, 0.0)], 10, (px, 0, 32.0))
