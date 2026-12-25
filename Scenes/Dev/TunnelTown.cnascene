@@ -5,13 +5,13 @@
  "coordinates": "yUp",
  "environment": {
   "ambientColor": [
-   70,
-   76,
-   86,
+   112,
+   106,
+   96,
    255
   ],
   "environmentMap": "3bc5c6d4-4ac6-579a-800d-8ee7dc3e9ac8",
-  "environmentIntensity": 1.0,
+  "environmentIntensity": 1.8,
   "fogEnabled": true,
   "fogColor": [
    176,
@@ -29,7 +29,7 @@
   }
  },
  "entities": [
-  {"id":"f3755097-ba93-57d6-8267-52815f9df1db","name":"Sun","components":{"CNA.Transform":{"position":[0,50,0],"rotation":[-0.411934,-0.307406,-0.149932,0.84459],"scale":[1.0,1.0,1.0]},"CNA.Light":{"kind":"Directional","color":[255,240,214,255],"intensity":3.0}}},
+  {"id":"f3755097-ba93-57d6-8267-52815f9df1db","name":"Sun","components":{"CNA.Transform":{"position":[0,50,0],"rotation":[-0.411934,-0.307406,-0.149932,0.84459],"scale":[1.0,1.0,1.0]},"CNA.Light":{"kind":"Directional","color":[255,240,214,255],"intensity":5.6}}},
   {"id":"f552d248-8845-5509-849d-547e69a69575","name":"Hud","components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.UiElement":{"size":[100,100],"anchor":"Center","stretch":"Both"},"LastTram.Game":{"time":"day","scene":"Scenes/Dev/TunnelTown.cnascene"}}},
   {"id":"bfef1baf-0018-5026-b5e4-ce3575d5d328","name":"HudBars","parent":"f552d248-8845-5509-849d-547e69a69575","enabled":false,"components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.UiElement":{"size":[100,100],"anchor":"Center","stretch":"Both"}}},
   {"id":"429c7df3-f589-5e43-99d9-9ce3532ef8e1","name":"BarTop","parent":"bfef1baf-0018-5026-b5e4-ce3575d5d328","components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.UiElement":{"size":[100,86],"anchor":"Top","stretch":"Width"},"CNA.UiImage":{"texture":"f53b226b-c55c-5474-9cf5-09d6b2855bc6","color":[0,0,0,255],"$refs":{"texture":"asset"}}}},

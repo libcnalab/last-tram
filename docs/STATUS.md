@@ -155,6 +155,8 @@ people walk.
   the right, both to look behind.
 - **In the streetcar and on the elevated** one walks about between the benches while it goes, with the picture taken
   from inside; others sit there; one steps off where it stands. The cars have glass, a floor, benches and a ceiling.
+- **Days that are bright**: most of a street lies in the shade of its houses, and the sky lights that shade well enough
+  to see by; under clouds it is dull, not dark. A free ride begins with the street, its shops and one's own car in sight.
 - **Streets that are not empty**: some twenty cars and forty people round one by day, there from the first moment.
 - **Those who live there**: people who walk round the blocks and over the streets, who run or put their hands up when
   shots are fired; men who fight back; friends who fight beside one.

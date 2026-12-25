@@ -107,7 +107,8 @@ played lock gears clock intro extreme dent roomin roomout
 # A free ride: one walks, the town fills with cars and people, and nobody is hurt by standing about.
 expect ride "sum('LastTram.Car' in e['components'] for e in world['entities']) >= 12"
 expect ride "sum('LastTram.Person' in e['components'] for e in world['entities']) >= 12"
-expect ride "part('Emil', 'Person')['health'] == 100 and by['Emil']['position'][2] < 286"
+# It begins with the street before one: straight on, along the shops, is thirty metres of pavement and more.
+expect ride "part('Emil', 'Person')['health'] == 100 and by['Emil']['position'][0] < 106 and abs(by['Emil']['position'][1]) < 0.3 and 290 < by['Emil']['position'][2] < 297"
 expect ride "any(part(e['name'], 'RailCar')['line'] == 'tram' and e['position'][1] > -1 for e in world['entities'] if 'LastTram.RailCar' in e['components'])"
 
 # The first mission from where one is to get into the car: one does, the two get in too, and Rourke's men come after.

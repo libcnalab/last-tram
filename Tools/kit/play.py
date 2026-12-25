@@ -6,8 +6,9 @@ from .scenes import Asset, Ref, Scene
 
 HOURS = {
     # sky, its brightness, the sun's colour, strength and (yaw, pitch), ambient, fog colour, fog from and to, glow of windows and lamps, lamps a surface
-    'day': ('Day', 1.0, [255, 240, 214, 255], 3.0, (-40, -52), [70, 76, 86, 255], [176, 190, 204, 255], 140, 900, 0.0, 1),
-    'overcast': ('Overcast', 0.9, [220, 226, 235, 255], 0.9, (-60, -60), [86, 90, 96, 255], [150, 156, 162, 255], 40, 420, 0.25, 1),
+    # By day most of a street lies in the shade of its houses: the sky must light that, or noon looks like dusk.
+    'day': ('Day', 1.8, [255, 240, 214, 255], 5.6, (-40, -52), [112, 106, 96, 255], [176, 190, 204, 255], 140, 900, 0.0, 1),
+    'overcast': ('Overcast', 1.4, [220, 226, 235, 255], 1.2, (-60, -60), [112, 114, 118, 255], [150, 156, 162, 255], 40, 420, 0.25, 1),
     'dusk': ('Dusk', 0.8, [255, 150, 90, 255], 1.6, (-110, -12), [60, 56, 70, 255], [150, 110, 100, 255], 60, 600, 1.0, 4),
     'night': ('Night', 0.35, [120, 140, 190, 255], 0.22, (-30, -50), [16, 18, 26, 255], [14, 16, 22, 255], 30, 380, 1.6, 5),
 }
@@ -393,7 +394,7 @@ def weather(s, hour, kind='Asked', **more):
 
 def free_ride():
     for hour in ('day', 'night'):
-        s, _ = scene('FreeRide' if hour == 'day' else 'FreeRideNight', hour, at=(130.0, 0.2, 291.9), cars=24 if hour == 'day' else 12, walkers=40 if hour == 'day' else 16, freeRide=True, title='Port Merrow, 1931', story='''
+        s, _ = scene('FreeRide' if hour == 'day' else 'FreeRideNight', hour, at=(136.0, 0.2, 291.9), turn=-80, cars=24 if hour == 'day' else 12, walkers=40 if hour == 'day' else 16, freeRide=True, title='Port Merrow, 1931', story='''
 goal "The town is yours, and the roads north of it. Take a car, or walk."
 give Pistol 28
 arm Emil Fists
@@ -404,7 +405,7 @@ note "Your pistol is in your pocket: H draws it. A gun in the hand, where an off
         car(s, 'Ardent', 'Silver', 'Special 1', (146.0, 322.0), 90); car(s, 'Vandal', 'Flame', 'Special 2', (590.0, 262.0), 180); car(s, 'Brannock', 'Red', 'Special 3', (420.0, 436.0), 90)
         s.write()
     # The other free ride: for whoever has come to the end of the story. No police; three things to do, each paid with a car.
-    s, _ = scene('FreeRideExtreme', 'dusk', at=(130.0, 0.2, 291.9), cars=24, walkers=40, police=0.0, freeRide=True, extreme=True, title='Free Ride Extreme', story='''
+    s, _ = scene('FreeRideExtreme', 'dusk', at=(136.0, 0.2, 291.9), turn=-80, cars=24, walkers=40, police=0.0, freeRide=True, extreme=True, title='Free Ride Extreme', story='''
 goal "Free Ride Extreme."
 give Pistol 70
 give Tommy 150

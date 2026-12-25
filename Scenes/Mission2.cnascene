@@ -5,13 +5,13 @@
  "coordinates": "yUp",
  "environment": {
   "ambientColor": [
-   86,
-   90,
-   96,
+   112,
+   114,
+   118,
    255
   ],
   "environmentMap": "802e2108-076d-52ec-8d4b-6957a1e914da",
-  "environmentIntensity": 0.9,
+  "environmentIntensity": 1.4,
   "fogEnabled": true,
   "fogColor": [
    150,
@@ -29,7 +29,7 @@
   }
  },
  "entities": [
-  {"id":"e7412c36-d224-5101-be5a-13c76c497d6a","name":"Sun","components":{"CNA.Transform":{"position":[0,50,0],"rotation":[-0.433013,-0.433013,-0.25,0.75],"scale":[1.0,1.0,1.0]},"CNA.Light":{"kind":"Directional","color":[220,226,235,255],"intensity":0.9}}},
+  {"id":"e7412c36-d224-5101-be5a-13c76c497d6a","name":"Sun","components":{"CNA.Transform":{"position":[0,50,0],"rotation":[-0.433013,-0.433013,-0.25,0.75],"scale":[1.0,1.0,1.0]},"CNA.Light":{"kind":"Directional","color":[220,226,235,255],"intensity":1.2}}},
   {"id":"25399a1c-77a0-59ce-8d58-6d9e1896ba5a","name":"Hud","components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.UiElement":{"size":[100,100],"anchor":"Center","stretch":"Both"},"LastTram.Game":{"time":"overcast","scene":"Scenes/Mission2.cnascene","title":"","next":"Scenes/Tale3.cnascene"}}},
   {"id":"4144f0a1-f9be-50d6-bfe1-4b3d02ddaf5e","name":"HudBars","parent":"25399a1c-77a0-59ce-8d58-6d9e1896ba5a","enabled":false,"components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.UiElement":{"size":[100,100],"anchor":"Center","stretch":"Both"}}},
   {"id":"fdfa5a9a-43a0-55fb-b4b9-eeeccf1f8b31","name":"BarTop","parent":"4144f0a1-f9be-50d6-bfe1-4b3d02ddaf5e","components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.UiElement":{"size":[100,86],"anchor":"Top","stretch":"Width"},"CNA.UiImage":{"texture":"f53b226b-c55c-5474-9cf5-09d6b2855bc6","color":[0,0,0,255],"$refs":{"texture":"asset"}}}},

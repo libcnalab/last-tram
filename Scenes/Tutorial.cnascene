@@ -5,13 +5,13 @@
  "coordinates": "yUp",
  "environment": {
   "ambientColor": [
-   70,
-   76,
-   86,
+   112,
+   106,
+   96,
    255
   ],
   "environmentMap": "3bc5c6d4-4ac6-579a-800d-8ee7dc3e9ac8",
-  "environmentIntensity": 1.0,
+  "environmentIntensity": 1.8,
   "fogEnabled": true,
   "fogColor": [
    176,
@@ -29,7 +29,7 @@
   }
  },
  "entities": [
-  {"id":"48090c10-49ca-5d02-993f-06933c79996d","name":"Sun","components":{"CNA.Transform":{"position":[0,50,0],"rotation":[-0.411934,-0.307406,-0.149932,0.84459],"scale":[1.0,1.0,1.0]},"CNA.Light":{"kind":"Directional","color":[255,240,214,255],"intensity":3.0}}},
+  {"id":"48090c10-49ca-5d02-993f-06933c79996d","name":"Sun","components":{"CNA.Transform":{"position":[0,50,0],"rotation":[-0.411934,-0.307406,-0.149932,0.84459],"scale":[1.0,1.0,1.0]},"CNA.Light":{"kind":"Directional","color":[255,240,214,255],"intensity":5.6}}},
   {"id":"3fd7b327-e58d-5e26-972b-477380f38151","name":"Hud","components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.UiElement":{"size":[100,100],"anchor":"Center","stretch":"Both"},"LastTram.Game":{"time":"day","scene":"Scenes/Tutorial.cnascene","title":"","next":"Scenes/Menu.cnascene"}}},
   {"id":"6e59714e-c46c-56f4-b00c-8cf631d0291e","name":"HudBars","parent":"3fd7b327-e58d-5e26-972b-477380f38151","enabled":false,"components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.UiElement":{"size":[100,100],"anchor":"Center","stretch":"Both"}}},
   {"id":"1b5d6872-7dd2-558d-91f9-6de52bee2d64","name":"BarTop","parent":"6e59714e-c46c-56f4-b00c-8cf631d0291e","components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.UiElement":{"size":[100,86],"anchor":"Top","stretch":"Width"},"CNA.UiImage":{"texture":"f53b226b-c55c-5474-9cf5-09d6b2855bc6","color":[0,0,0,255],"$refs":{"texture":"asset"}}}},

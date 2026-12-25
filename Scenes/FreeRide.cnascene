@@ -5,13 +5,13 @@
  "coordinates": "yUp",
  "environment": {
   "ambientColor": [
-   70,
-   76,
-   86,
+   112,
+   106,
+   96,
    255
   ],
   "environmentMap": "3bc5c6d4-4ac6-579a-800d-8ee7dc3e9ac8",
-  "environmentIntensity": 1.0,
+  "environmentIntensity": 1.8,
   "fogEnabled": true,
   "fogColor": [
    176,
@@ -29,7 +29,7 @@
   }
  },
  "entities": [
-  {"id":"15a3911f-935a-542c-baef-7ec26256ebf6","name":"Sun","components":{"CNA.Transform":{"position":[0,50,0],"rotation":[-0.411934,-0.307406,-0.149932,0.84459],"scale":[1.0,1.0,1.0]},"CNA.Light":{"kind":"Directional","color":[255,240,214,255],"intensity":3.0}}},
+  {"id":"15a3911f-935a-542c-baef-7ec26256ebf6","name":"Sun","components":{"CNA.Transform":{"position":[0,50,0],"rotation":[-0.411934,-0.307406,-0.149932,0.84459],"scale":[1.0,1.0,1.0]},"CNA.Light":{"kind":"Directional","color":[255,240,214,255],"intensity":5.6}}},
   {"id":"d405bb53-2d57-5a85-941c-9d43d7ecaecf","name":"Hud","components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.UiElement":{"size":[100,100],"anchor":"Center","stretch":"Both"},"LastTram.Game":{"time":"day","scene":"Scenes/FreeRide.cnascene","freeRide":true,"title":"Port Merrow, 1931"}}},
   {"id":"2ef2c71a-5720-5548-b76d-106492a79f7c","name":"HudBars","parent":"d405bb53-2d57-5a85-941c-9d43d7ecaecf","enabled":false,"components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.UiElement":{"size":[100,100],"anchor":"Center","stretch":"Both"}}},
   {"id":"6a110eb9-2510-5bd9-86e9-8008aab4cf84","name":"BarTop","parent":"2ef2c71a-5720-5548-b76d-106492a79f7c","components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.UiElement":{"size":[100,86],"anchor":"Top","stretch":"Width"},"CNA.UiImage":{"texture":"f53b226b-c55c-5474-9cf5-09d6b2855bc6","color":[0,0,0,255],"$refs":{"texture":"asset"}}}},
@@ -185,7 +185,7 @@
   {"id":"e38beccb-7a0f-503a-ac3d-228b52ae2967","name":"Loading","parent":"d405bb53-2d57-5a85-941c-9d43d7ecaecf","components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.UiElement":{"size":[100,100],"anchor":"Center","stretch":"Both","overCurtain":true}}},
   {"id":"742160b5-7c5c-5fad-a5f3-be7b20c5bc7c","name":"LoadingWord","parent":"e38beccb-7a0f-503a-ac3d-228b52ae2967","components":{"CNA.Transform":{"position":[0,46],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.UiElement":{"size":[900,80],"anchor":"Center"},"CNA.Text":{"text":"LAST TRAM","font":"d8328fed-323a-51f5-9c14-6abd4fe86721","size":60,"color":[214,172,92,255],"alignment":"Center","origin":"Middle","$refs":{"font":"asset"}}}},
   {"id":"fc35e9f1-2c2d-53ea-ab89-3097484fc916","name":"LoadingHint","parent":"e38beccb-7a0f-503a-ac3d-228b52ae2967","components":{"CNA.Transform":{"position":[0,-44],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.UiElement":{"size":[1000,70],"anchor":"Center"},"CNA.Text":{"text":"","font":"6a6e4019-69f8-59b6-8f14-0e00ea9dac0f","size":21,"color":[236,226,204,255],"alignment":"Center","origin":"Middle","width":940.0,"$refs":{"font":"asset"}}}},
-  {"id":"a2bf418f-7a30-540d-bb7d-9b464024151e","name":"Emil","components":{"CNA.Transform":{"position":[130.0,0.2,291.9],"rotation":[0.0,1.0,-0.0,0.0],"scale":[1.0,1.0,1.0]},"CNA.ModelRenderer":{"model":"20c3df56-e638-511e-8c1b-db00784b02d5","farModel":"9bb107a2-b9e6-5648-9064-6b396bd9afbd","farDistance":10.0,"drawDistance":90.0,"$refs":{"model":"asset","farModel":"asset"}},"CNA.ModelAnimation":{"clip":"Idle","movesFrom":"d09d2489-c45e-5e9d-8ab0-8549a7c5f6e4","blend":0.22,"$refs":{"movesFrom":"asset"}},"CNA.CapsuleCollider":{"radius":0.27,"height":1.78,"center":[0,0.89,0]},"LastTram.Person":{"walk":"Walk"},"CNA.Character":{"stepHeight":0.35,"mass":80.0,"strength":0.15,"smooth":true},"LastTram.Player":{},"CNA.Tags":{"tags":["Player"]}}},
+  {"id":"a2bf418f-7a30-540d-bb7d-9b464024151e","name":"Emil","components":{"CNA.Transform":{"position":[136.0,0.2,291.9],"rotation":[0.0,-0.642788,0.0,0.766044],"scale":[1.0,1.0,1.0]},"CNA.ModelRenderer":{"model":"20c3df56-e638-511e-8c1b-db00784b02d5","farModel":"9bb107a2-b9e6-5648-9064-6b396bd9afbd","farDistance":10.0,"drawDistance":90.0,"$refs":{"model":"asset","farModel":"asset"}},"CNA.ModelAnimation":{"clip":"Idle","movesFrom":"d09d2489-c45e-5e9d-8ab0-8549a7c5f6e4","blend":0.22,"$refs":{"movesFrom":"asset"}},"CNA.CapsuleCollider":{"radius":0.27,"height":1.78,"center":[0,0.89,0]},"LastTram.Person":{"walk":"Walk"},"CNA.Character":{"stepHeight":0.35,"mass":80.0,"strength":0.15,"smooth":true},"LastTram.Player":{},"CNA.Tags":{"tags":["Player"]}}},
   {"id":"bfd59d2a-590a-5afe-9bf9-732efcbe0214","name":"Hand","parent":"a2bf418f-7a30-540d-bb7d-9b464024151e","components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.FollowJoint":{"joint":"RightHand"}}},
   {"id":"959eeb3c-0f75-5eb6-8233-74eedffc2df0","name":"Pistol","parent":"bfd59d2a-590a-5afe-9bf9-732efcbe0214","enabled":false,"components":{"CNA.Transform":{"position":[-0.0408,0.0858,-0.0178],"rotation":[0.07871,-0.87103,-0.48489,-0.00098],"scale":[1.0,1.0,1.0]},"CNA.ModelRenderer":{"model":"ddfe2df0-02a8-5021-a7ce-cdce1eb7ce1f","drawDistance":60.0,"$refs":{"model":"asset"}}}},
   {"id":"176539ef-2e5d-5ec1-b76c-54579479e147","name":"Tommy","parent":"bfd59d2a-590a-5afe-9bf9-732efcbe0214","enabled":false,"components":{"CNA.Transform":{"position":[-0.0408,0.0858,-0.0178],"rotation":[0.07871,-0.87103,-0.48489,-0.00098],"scale":[1.0,1.0,1.0]},"CNA.ModelRenderer":{"model":"3586c5ef-7295-5a1f-a27c-20fa3005e85a","drawDistance":60.0,"$refs":{"model":"asset"}}}},
@@ -201,7 +201,7 @@
   {"id":"946295ef-1324-57e9-b135-5b1c36293cee","name":"Reload","parent":"a2bf418f-7a30-540d-bb7d-9b464024151e","components":{"CNA.Transform":{"position":[0,1.2,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.AudioSource":{"clip":"2660a261-4787-5cb7-91ed-673753b1b75d","is3D":true,"volume":0.8,"$refs":{"clip":"asset"}}}},
   {"id":"2247c3d0-6423-5ca5-b3d5-b47f13f9c74d","name":"Empty","parent":"a2bf418f-7a30-540d-bb7d-9b464024151e","components":{"CNA.Transform":{"position":[0,1.2,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.AudioSource":{"clip":"3e2b6a3d-2b80-5c02-90b4-b0d5995cb2ef","is3D":true,"volume":0.8,"$refs":{"clip":"asset"}}}},
   {"id":"9c8e80cf-27b8-517d-b36c-a9bb4c4fb750","name":"Voice","parent":"a2bf418f-7a30-540d-bb7d-9b464024151e","components":{"CNA.Transform":{"position":[0,1.2,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.AudioSource":{"clip":"953b83b8-3b95-565c-970b-c68fd8e0858a","is3D":true,"volume":0.8,"$refs":{"clip":"asset"}}}},
-  {"id":"f2b9cafa-6b2e-5e43-b173-7a3fdafd9853","name":"Camera","components":{"CNA.Transform":{"position":[130.0,2.2,295.9],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.Camera":{"projection":"Perspective","fieldOfView":58,"nearPlane":0.15,"farPlane":2500.0,"clearColor":[176,190,204,255]},"CNA.AudioListener":{},"LastTram.FollowCamera":{"target":"a2bf418f-7a30-540d-bb7d-9b464024151e","$refs":{"target":"entity"}}}},
+  {"id":"f2b9cafa-6b2e-5e43-b173-7a3fdafd9853","name":"Camera","components":{"CNA.Transform":{"position":[136.0,2.2,295.9],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.Camera":{"projection":"Perspective","fieldOfView":58,"nearPlane":0.15,"farPlane":2500.0,"clearColor":[176,190,204,255]},"CNA.AudioListener":{},"LastTram.FollowCamera":{"target":"a2bf418f-7a30-540d-bb7d-9b464024151e","$refs":{"target":"entity"}}}},
   {"id":"1e341adf-7bbc-50a5-9f91-37cdb4907e09","name":"City","components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.SceneInclude":{"scene":"Scenes/City.cnascene"}}},
   {"id":"12f4fe4d-4653-5e83-bcaa-d7916b5a0179","name":"Country","components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"CNA.SceneInclude":{"scene":"Scenes/Land.cnascene"}}},
   {"id":"c67d2ac6-9a67-5ca6-950b-cf5204379f4d","name":"Traffic","components":{"CNA.Transform":{"position":[0,0,0],"rotation":[0.0,0.0,-0.0,1.0],"scale":[1.0,1.0,1.0]},"LastTram.Traffic":{"cars":24,"walkers":40,"police":0.1}}},
