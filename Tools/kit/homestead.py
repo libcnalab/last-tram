@@ -345,3 +345,9 @@ def kitchen(s, x0, z0, x1, z1, rng):
         else:
             for x in np.arange(x0 + 0.35, x1 - 0.2, 0.55):
                 if rng.random() < 0.9: r = rng.uniform(0.15, 0.23); s.lathe(cabbage, [(0.04, r * 0.6), (0.04 + r * 0.7, r), (0.04 + r * 1.4, r * 0.55), (0.04 + r * 1.55, 0.0)], 6, (x + rng.uniform(-0.05, 0.05), 0, z))
+
+def trough(s, x, z):
+    """What horses drink out of, long and of boards, with water in it."""
+    s.box(GREY, (x - 0.35, 0, z - 1.2), (x + 0.35, 0.6, z - 1.12), 2.0, 'b'); s.box(GREY, (x - 0.35, 0, z + 1.12), (x + 0.35, 0.6, z + 1.2), 2.0, 'b')
+    for side in (-1, 1): s.box(GREY, (x + side * 0.35 - 0.04, 0, z - 1.2), (x + side * 0.35 + 0.04, 0.6, z + 1.2), 2.0, 'b')
+    s.flat(Material('water', colour=(0.05, 0.08, 0.08), rough=0.08), x - 0.32, z - 1.12, x + 0.32, z + 1.12, 0.5)

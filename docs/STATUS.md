@@ -39,6 +39,10 @@ people walk.
   a barn with a hayloft, a silo, hens' house, and a pump that the wind turns; Loon Corners has a street of cottages with
   gardens behind pales, washing, cabbages and beans, a general store with a false front, and a chapel with a belfry.
   What is built lies on the ground as the ground is, and nobody sows wheat where somebody lives.
+- **Beasts** (`Source/Animal.cpp`, `Tools/kit/beasts.py`): cows graze on the pasture of the farm and behind the village
+  and lift their heads at whoever comes, two horses stand in a paddock, hens peck in the yards, the dogs of the farm and
+  of the store come to see who it is and bark, and pigeons walk about in the parks and go up all together when somebody
+  runs at them or drives. A shot makes all of them run. Their voices are made from numbers and have not been heard yet.
 - **Two maps** on Tab, in the manner of printed plans of the time: the town with every block, the names of its streets
   and wards, the river and its bridges, the lines and their stops; and, for whoever is out of town, the lake country
   with its roads, woods, fields and waters.

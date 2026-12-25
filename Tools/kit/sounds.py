@@ -137,6 +137,17 @@ def make():
             n = int(0.07 * RATE); u = np.arange(n) / n; i = int((at + k * rng.uniform(0.09, 0.14)) * RATE)
             if i + n < len(birds): birds[i:i + n] += np.sin(2 * np.pi * np.cumsum(tone * (1 + rng.uniform(-0.25, 0.3) * u)) / RATE) * np.sin(np.pi * u) ** 2 * rng.uniform(0.25, 0.6)
     save('country', loop(wind * 0.6 + birds * 0.22, 0.5), 0.3)
+    # Beasts. A throat is a buzz through a pipe that rings at two or three notes of its own, and the mouth opens and shuts them.
+    def throat(pitch, rings, breath, seed):
+        buzz = signal.sawtooth(2 * np.pi * np.cumsum(pitch) / RATE) + breath * np.random.default_rng(seed).standard_normal(len(pitch)); return sum(band(buzz, f / (1 + w), f * (1 + w)) * a for f, w, a in rings)
+    x = t(1.9); u = x / 1.9; pitch = (105 + 48 * np.sin(np.pi * np.minimum(u * 1.25, 1.0)) - 20 * np.maximum(u - 0.7, 0)) * (1 + 0.012 * np.sin(2 * np.pi * 5.5 * x)); opens = np.clip((u - 0.12) * 5, 0, 1) * np.clip((1.0 - u) * 4, 0, 1)
+    save('moo', fade(throat(pitch, ((260, 0.35, 1.0), (520, 0.25, 0.6)), 0.15, 60) * np.minimum(u * 8, 1) + throat(pitch, ((640, 0.2, 1.1), (1050, 0.2, 0.5)), 0.2, 61) * opens, 0.05, 0.35), 0.6)
+    x = t(0.2); u = x / 0.2; save('bark', fade(np.tanh(throat(430 * (1 + 0.45 * np.sin(np.pi * np.minimum(u * 1.6, 1))) * (1 - 0.35 * u), ((620, 0.35, 1.0), (1250, 0.3, 0.9), (2500, 0.3, 0.35)), 0.8, 62) * 1.6) * np.exp(-u * 2.6), 0.004, 0.07), 0.7)
+    cluck = np.zeros(int(1.5 * RATE)); rng = np.random.default_rng(63)
+    for k, at in enumerate((0.0, 0.24, 0.45, 0.62, 1.0)):
+        x = t(0.09 if k < 4 else 0.3); u = x / x[-1]; note = throat((540 + 140 * np.sin(np.pi * u) + (170 * u if k == 4 else 0)) * rng.uniform(0.94, 1.06), ((900, 0.3, 1.0), (1900, 0.25, 0.6)), 0.3, 64 + k) * np.sin(np.pi * u) ** 0.7; i = int(at * RATE); cluck[i:i + len(note)] += note[:len(cluck) - i] * (1.0 if k < 4 else 0.7)
+    save('cluck', fade(cluck, 0.004, 0.05), 0.4)
+    x = t(1.5); flaps = np.maximum(0, np.sin(2 * np.pi * np.cumsum(11.5 - 2.5 * x / 1.5) / RATE)) ** 3; save('flutter', fade((band(noise(1.5, 70), 350, 2400) * flaps + band(noise(1.5, 71), 2500, 7000) * flaps ** 2 * 0.35) * np.exp(-x * 1.3), 0.005, 0.3), 0.45)
     x = t(0.06); save('click', fade(np.sin(2 * np.pi * 1200 * x) * np.exp(-x * 90), 0.001, 0.01), 0.3)
     x = t(0.5); save('goal', fade(sum(np.sin(2 * np.pi * f * (x - d)) * np.exp(-(x - d) * 9) * (x >= d) for f, d in ((660, 0), (880, 0.12), (1320, 0.24))), 0.002, 0.1), 0.35)
     x = t(1.2); save('failed', fade(sum(np.sin(2 * np.pi * f * (x - d)) * np.exp(-(x - d) * 4) * (x >= d) for f, d in ((330, 0), (294, 0.3), (220, 0.6))), 0.002, 0.2), 0.4)

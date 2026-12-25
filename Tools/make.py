@@ -6,12 +6,13 @@ and the sources that docs/SOURCES.md names in ~/deps (or where GAME_SOURCES says
 
 Without a word it makes everything. A file that would come out as it is stays untouched.
 """
+import math, random
 import numpy as np
 import sys
 from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kit import boats, cards, cars, city, export, facades, fringe, ground, homestead, icon, maps, marks, meadow, music, play, prefabs, props, rail, railway, scenes, signs, sounds, weapons
+from kit import beasts, boats, cards, cars, city, export, facades, fringe, ground, homestead, icon, maps, marks, meadow, music, play, prefabs, props, rail, railway, scenes, signs, sounds, weapons
 from kit.scenes import Asset, Scene
 
 def city_scene(town):
@@ -39,6 +40,11 @@ def city_scene(town):
         box = props.KINDS[kind][1]
         x, z, turn = city.laid(x, z, turn)
         if box: strip(x).place((x, y, z), turn).box(plain, (-box[0] / 2, 0, -box[2] / 2), (box[0] / 2, box[1], box[2] / 2), 50.0)
+    birds = s.add('Birds'); rng = random.Random(8)
+    for k, (x, y, z, reach) in enumerate(town.flocks):      # Pigeons: each flock under a parent of its own, as they go up together.
+        flock = s.add(f'Flock {k}', parent=birds)
+        for n in range(8):
+            a, r = rng.uniform(0, 2 * math.pi), reach * math.sqrt(rng.random()); px, pz, turn = city.laid(x + r * math.cos(a), z + r * math.sin(a), rng.uniform(0, 360)); beasts.put(s, 'Pigeon', (px, y, pz), turn, flock, f'Pigeon {k} {n}', reach=reach)
     signals = s.add('Signals')
     for i, j, way, x, z, turn in town.signals:
         x, z, turn = city.laid(x, z, turn); strip(x).place((x, city.KERB, z), 0).box(plain, (-0.12, 0, -0.12), (0.12, 3.2, 0.12), 50.0)
@@ -115,7 +121,7 @@ def main(words):
     if every or 'props' in words or 'city' in words or 'scenes' in words or 'cars' in words: props.make()
     if every or 'sounds' in words: sounds.make(); music.make()
     if every or 'city' in words or 'scenes' in words or 'cars' in words:
-        boats.make(); homestead.models(); town = city.City().build(); made = city_scene(town); info = cars.make(); prefabs.make(info); export.header(town, info)
+        boats.make(); homestead.models(); beasts.models(); town = city.City().build(); made = city_scene(town); info = cars.make(); prefabs.make(info); export.header(town, info)
         weapons.make(); from kit import country as lands; export.country(lands.make()); maps.region(); play.make(info); export.lips()
         print(f'{len(town.models)} models, {len(town.colliders)} walls, {len(town.props)} things, {len(made.entities)} entities')
 main(sys.argv[1:])

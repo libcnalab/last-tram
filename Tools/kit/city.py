@@ -310,6 +310,7 @@ SIDES = {'red': 'brick', 'brown': 'brick2', 'dark': 'brick', 'yellow': 'brick2',
 class City:
     def __init__(self):
         self.models, self.colliders, self.props, self.lamps, self.marks, self.signals = [], [], [], [], {}, []
+        self.flocks = []      # Where pigeons are: x, y, z, and how far round it.
         self.held, self.joined = [], {}      # Models that `settle` saves: see `finish`.
         self.tunnel_lamps = []   # Lamps that burn by day too: where each hangs.
         self.doors = []          # Rooms one walks into: which, where its door is in the street, and which way one looks who comes out of it (0 south, 180 north).
@@ -622,7 +623,7 @@ class City:
         for k in range(8):
             a = k * math.pi / 4 + 0.39; self.prop('bench', cx + 7.2 * math.cos(a), cz + 7.2 * math.sin(a), -math.degrees(a) - 90 + 180)
         for a, b, c, d in ((x + 0.3, z + 0.3, cx - 2, z + 0.3), (cx + 2, z + 0.3, X - 0.3, z + 0.3), (x + 0.3, Z - 0.3, cx - 2, Z - 0.3), (cx + 2, Z - 0.3, X - 0.3, Z - 0.3), (x + 0.3, z + 0.3, x + 0.3, cz - 2), (x + 0.3, cz + 2, x + 0.3, Z - 0.3), (X - 0.3, z + 0.3, X - 0.3, cz - 2), (X - 0.3, cz + 2, X - 0.3, Z - 0.3)): self.fence(s, a, b, c, d, 0.9)
-        self.marks.setdefault('park', (cx, cz + 12))
+        self.marks.setdefault('park', (cx, cz + 12)); self.flocks.append((cx + 1.0, KERB + 0.05, cz + 11.5, 4.5))
 
     def church(self, s, x, z, X, Z, rng):
         s.flat(M['grass'], x, z, X, Z, KERB, 6.0); cx = (x + X) / 2; w, z0, z1, h = 9.0, z + 9, Z - 13, 11.0; stone = M['stone']; dark = Material('stained', colour=(0.05, 0.06, 0.09), rough=0.15, glow=(0.35, 0.2, 0.08))
@@ -791,7 +792,7 @@ class City:
         for x in (x0, x1 - 3.0): s.flat(M['paving'], x, mid - lawn, x + 3.0, mid + lawn, KERB, 3.0)
         for x, out in ((x0, -1), (x1, 1)):      # The kerb where it meets the crossing, seen from the road.
             a, b = ((x, 0, z1), (x, 0, z0)) if out < 0 else ((x, 0, z0), (x, 0, z1)); s.quad(M['paving'], a, b, (b[0], KERB, b[2]), (a[0], KERB, a[2]), 2.0)
-        self.solid((x0, -1, z0), (x1, KERB, z1))
+        self.solid((x0, -1, z0), (x1, KERB, z1)); self.flocks.append(((x0 + x1) / 2, KERB, (mid + lawn + z1) / 2, 3.0))
         for k, x in enumerate(np.arange(x0 + 9.0, x1 - 8.0, 10.5)):
             self.prop('streettree' if k % 2 else 'streettree2', x, mid + (lawn - 0.9) * (1 if k % 2 else -1), rng.uniform(0, 360))
         for x, turn in ((x0 + (x1 - x0) * 0.3, 0), (x0 + (x1 - x0) * 0.7, 180)):

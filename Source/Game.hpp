@@ -43,6 +43,8 @@ public:
     void crime(int level, const Vector3& where, const char* what, bool heard = false);
     void spark(const Vector3& at, const Vector3& normal, bool flesh);
     void shotFired(const Vector3& from, Entity& by);
+    /** @brief Beasts that hear a bang run, and pigeons go up. */
+    void frighten(const Vector3& at, float within);
     void died(Person& who);
     void crashed(float lost);
     /** @brief Whether the keys move the player: not in a scene of the story, a menu, or when all is over. */

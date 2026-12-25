@@ -1,7 +1,7 @@
 """The scenes one plays in: the town, somebody to be, the hour of the day, and the story's lines."""
 import math
 import numpy as np
-from . import cards, city, country as lands, fringe, prefabs, props, story as tales, ui
+from . import beasts, cards, city, country as lands, fringe, prefabs, props, story as tales, ui
 from .scenes import Asset, Ref, Scene
 
 HOURS = {
@@ -245,6 +245,8 @@ def land_scene():
     folk = s.add('Country Folk')
     for k, ((x, y, z, heading), who, idle) in enumerate(land.folk): prefabs.person(s, who, (x, y + 0.12, z), heading, parent=folk, title=f'Countryman {k}', mind='Stand', idle=idle)
     for k, ((x, y, z, heading), (dx, dy, dz), who) in enumerate(land.walkers): prefabs.person(s, who, (x, y + 0.12, z), heading, parent=folk, title=f'Walker {k}', mind='Pace', paceTo=[round(dx, 2), 0.0, round(dz, 2)])
+    herd = s.add('Beasts')
+    for k, (kind, skin, (x, y, z, heading), reach) in enumerate(land.beasts): beasts.put(s, kind, (x, y, z), heading, herd, f'{kind} {sum(one[0] == kind for one in land.beasts[:k])}', skin, 0.94 + 0.03 * (k % 5) if kind in beasts.BOX else 1.0, reach=reach)
     trains(s, land)
     # What grows, blade by blade: a square of patches that the game sets out round whoever looks.
     names = {'grass': 'MeadowGrass', 'flowers': 'MeadowFlowers', 'wheat': 'MeadowWheat', 'fern': 'MeadowFern', 'reeds': 'MeadowReeds', 'laid': 'MeadowLaid'}

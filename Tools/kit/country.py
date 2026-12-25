@@ -80,6 +80,7 @@ class Country:
         self.walkers = []      # Who goes to and fro out there: where from, how far in the world's measure, and who.
         self.sites, self.services, self.folk, self.lights = {}, [], [], []      # What is built where; where money buys something; who stands about; what burns by night.
         self.soups = []      # What stops things and is no box: triangles.
+        self.beasts = []     # What lives out there: kind, skin, where, and how far it goes from there.
         self.covered = []    # Where something is built or laid on the ground, a point for every step: no grass grows through it.
         self.turning = []    # Wheels that the wind turns: where their hubs are, which way they look, and how high over the ground.
         n = SIDE + 1; gz, gx = np.mgrid[0:n, 0:n] * CELL; self.h = self.h + railway.mound(gx, gz)
@@ -331,8 +332,17 @@ class Country:
             for k in range(nn + 1): t = k / nn; s.box(M['planks'], (a + (cc - a) * t - 0.06, 0, b + (d - b) * t - 0.06), (a + (cc - a) * t + 0.06, 1.2, b + (d - b) * t + 0.06), 1.0, 'b')
             for yy in (0.45, 0.95): s.rod(M['planks'], (a, yy, b), (cc, yy, d), 0.04, 4)
         for k in range(8): s.lathe(Material('hay', 'Ground/meadow', colour=(1.6, 1.3, 0.6)), [(0.0, 0.0), (0.0, 0.75), (1.3, 0.75), (1.3, 0.0)], 10, (24 + (k % 2) * 1.7, 0.76, -13 + (k // 2) * 1.5), axis='x', metres=2.0)
-        for q in (-1.3, 1.3): s.rod(M['planks'], (5.5 + q, 0, 16.5), (5.5 + q, 3.4, 16.5), 0.09, 6)
-        board(s, 'dairy', (5.5, 16.58), 2.6, (0, 1), 3.6, 0.06); self.drape(s, (x, y, z, heading)); self.save(s, 'Farm')
+        # A lane from the road to the gate, with the farm's name where it begins.
+        s.flat(Material('dirt', 'Ground/dirt', rough=1.0), -43.0, 17.4, 8.0, 21.4, 0.06, 4.0); s.flat(Material('dirt', 'Ground/dirt', rough=1.0), 3.0, 13.6, 8.0, 17.4, 0.06, 4.0)
+        for q in (-1.3, 1.3): s.rod(M['planks'], (-36.0 + q, 0, 24.0), (-36.0 + q, 3.4, 24.0), 0.09, 6)
+        for face in (1, -1): board(s, 'dairy', (-36.0, 24.0 + face * 0.1), 2.6, (0, face), 3.6, 0.05)
+        # The pasture beyond the lane, and a paddock beside the barn.
+        self.fenced(s, -16.0, 25.0, 34.0, 60.0); self.fenced(s, 34.0, -14.0, 58.0, 14.0); at = (x, y, z, heading)
+        s.lathe(M['planks'], [(0.0, 0.9), (0.6, 1.0), (0.6, 0.9), (0.45, 0.88), (0.45, 0.0)], 12, (30.0, 0, 28.5), 2.0); homestead.trough(s, 36.0, 0.0)
+        for k, (bx, bz) in enumerate(((-6, 34), (0, 41), (6, 36), (12, 46), (18, 39), (24, 50), (9, 53), (-9, 50))): self.beasts.append(('Cow', 'Cow2' if k in (2, 5) else 'Cow', self.within(at, bx, bz, k * 77.0), 9.0))
+        for bx, bz, turn in ((42, -5, 40), (49, 5, 200)): self.beasts.append(('Horse', None, self.within(at, bx, bz, turn), 8.0))
+        for k in range(9): self.beasts.append(('Hen', 'Hen2' if k % 3 == 0 else None, self.within(at, -11.5 + (k % 3) * 1.9, 9.6 + (k // 3) * 1.3, k * 53.0), 3.0))
+        self.beasts.append(('Dog', None, self.within(at, 4.0, 7.0, -30.0), 5.0)); self.drape(s, (x, y, z, heading)); self.save(s, 'Farm')
         self.things.append(('#Farm', x, y, z, heading, 1.0, False)); self.solids += [((x, y + 4, z), (40, 8, 30))] if False else []
         self.farm_solids = stops; self.farm_at = (x, y, z, heading)
 
@@ -353,6 +363,13 @@ class Country:
         s.rod(M['planks'], (-13.5, 0, -18.0), (-13.5, 3.0, -18.0), 0.08, 6); board(s, 'motel', (-13.5, -17.93), 2.3, (0, 1), 3.0, 0.06)
         self.station_solids = self.drape(s, (x, y, z, heading), list(c.colliders) + [((px, 0.8, 2.0), (0.7, 1.6, 0.6)) for px in (5.2, 8.8)]); self.save(s, 'Station'); self.things.append(('#Station', x, y, z, heading, 1.0, False)); self.station_at = (x, y, z, heading)
 
+    def fenced(self, s, x0, z0, x1, z1):
+        """Three rails on posts round a pasture."""
+        for a, b, c, d in ((x0, z0, x1, z0), (x1, z0, x1, z1), (x1, z1, x0, z1), (x0, z1, x0, z0)):
+            n = max(1, round(math.dist((a, b), (c, d)) / 2.8)); at = lambda k: (a + (c - a) * k / n, b + (d - b) * k / n)
+            for k in range(n):
+                (px, pz), (qx, qz) = at(k), at(k + 1); s.box(M['planks'], (px - 0.06, 0, pz - 0.06), (px + 0.06, 1.25, pz + 0.06), 1.0, 'b')
+                for y in (0.4, 0.75, 1.1): s.rod(M['planks'], (px, y, pz), (qx, y, qz), 0.035, 4)      # From post to post, so that they follow the ground.
     def within(self, at, lx, lz, turn=0.0):
         """A place given as something built has it: so far along the road from its middle, so far towards the road. @return x, y, z on the ground as the world has them, and a heading."""
         x, y, z, heading = at; a = math.radians(heading); c, s_ = math.cos(a), math.sin(a); wx, wz = x + lx * c + lz * s_, z - lx * s_ + lz * c
@@ -399,10 +416,14 @@ class Country:
                 c.colliders += homestead.cottage(s, hx, 18.0 + (k % 2) * 0.6, rng, paint, kind); w = (3.5, 4.6)[kind == 0]; door = hx - (1.9 if kind else 0.0); x0, x1 = hx - w - 1.6, hx + w + 1.6
                 for a, b in (((x0, 28.4), (door - 0.7, 28.4)), ((door + 0.7, 28.4), (x1, 28.4)), ((x0, 16.0), (x0, 28.4)), ((x1, 28.4), (x1, 16.0))): homestead.pickets(s, a, b); c.solid((min(a[0], b[0]) - 0.05, 0.0, min(a[1], b[1]) - 0.05), (max(a[0], b[0]) + 0.05, 1.0, max(a[1], b[1]) + 0.05))
                 s.flat(M['slabs'], door - 0.5, 24.0, door + 0.5, 29.3, 0.06, 2.0); s.flat(bed, x0 + 0.2, 26.9, door - 1.0, 28.2, 0.06, 2.0); s.flat(bed, door + 1.0, 26.9, x1 - 0.2, 28.2, 0.06, 2.0); homestead.letterbox(s, door + 1.05, 28.75)
+                if k in (1, 3): self.beasts += [('Hen', 'Hen2' if n else None, self.within(at, hx + 5.5 + n * 0.9, 12.5 + (n % 2), n * 100.0), 2.4) for n in range(3)]
                 homestead.kitchen(s, hx - 3.4, 4.6, hx + 2.2, 9.8, rng)      # What grows for the kitchen, behind the house,
                 if k % 2 == 0: homestead.washing(s, (hx - 3.0, 11.2), (hx + 3.2, 11.4), rng)      # and what dries.
                 else: c.colliders += homestead.privy(s, hx + 4.2, 6.0)
                 for _ in range(5): bx = rng.choice([rng.uniform(x0 + 0.5, door - 1.2), rng.uniform(door + 1.2, x1 - 0.5)]); self.beside(at, 'bush', bx, 27.5, rng, 0.42)
+            self.fenced(s, -62.0, -64.0, -14.0, -26.0)      # The pasture behind the village.
+            for k, (bx, bz) in enumerate(((-52, -52), (-44, -40), (-36, -55), (-28, -38), (-22, -50), (-47, -31))): self.beasts.append(('Cow', 'Cow2' if k % 2 else 'Cow', self.within(at, bx, bz, k * 61.0), 9.0))
+            self.beasts.append(('Dog', None, self.within(at, 50.0, 27.5, 90.0), 5.0))
             for k in range(3):
                 c.colliders += homestead.cottage(s, -34.0 + k * 26.0, -6.0, rng, ('cream', 'white', 'rose')[k], (0, 1, 0)[k])
             for tx, tz in ((-52.5, 21.0), (-17.8, 10.0), (19.0, 24.5), (37.5, 9.0), (-21.0, -3.0), (4.5, -9.0), (31.0, -8.0), (-66.0, 38.5), (-46.0, 39.5), (24.0, 38.0), (42.0, 39.5), (-60.0, 9.0), (80.0, 10.0)): self.beside(at, rng.choice(['tree', 'tree2']), tx, tz, rng, 0.62)

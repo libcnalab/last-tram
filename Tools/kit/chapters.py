@@ -894,6 +894,12 @@ def trials():
     # A shot at a wheel lets the air out, a second takes the wheel off, and the car is none the worse for either.
     s, _ = scene('Dev/Wheel', 'day', at=(129.5, 0.2, 285.5), turn=-90, cars=0, walkers=0, police=0.0, story='give Pistol 14\nwait 0.5\nshoot Emil "Wheel RL"\nwait 1.0\nshoot Emil "Wheel RL"\nwait 1.0\nshoot Emil "Wheel FL"\n')
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.write()
+    # Beasts: pigeons on the path of a park, which go up when somebody runs at them; the dog of the farm, who comes to see
+    # who that is; and a herd that hears a shot.
+    s, _ = scene('Dev/Flock', 'day', at=(229.2, 0.25, 68.0), turn=180, cars=0, walkers=0, police=0.0); s.write()
+    F = lambda lx, lz, turn=0.0: lands.beside(lands.make(), 'farm', lx, lz, turn)
+    x, y, z, turn = F(5.0, 19.5, 180); s, _ = scene('Dev/Yard', 'day', at=(x, y + 0.2, z), turn=turn, cars=0, walkers=0, police=0.0); s.write()
+    x, y, z, turn = F(10.0, 30.0, 0); s, _ = scene('Dev/Herd', 'day', at=(x, y + 0.2, z), turn=turn, cars=0, walkers=0, police=0.0, story='give Pistol 14\nwait 1.5\nshoot Emil "Cow 3"\n'); s.write()
     # A car of the town that finds another left in its lane does not stand behind it for good: it backs off and goes round.
     s, _ = scene('Dev/Round', 'day', at=(96.0, 0.2, 296.5), turn=-90, cars=0, walkers=0, police=0.0, story='seat Driver Mover wheel\nwait 0.3\ntown Mover\n')
     car(s, 'Calder', 'Grey', 'Mover', (100.0, 289.72), -90); car(s, 'Marlow', 'Blue', 'Left', (120.0, 289.72), -90); someone(s, 'Man1', 'Driver', (100.0, 0.05, 293.0), 90); s.write()

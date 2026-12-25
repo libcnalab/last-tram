@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 #include "Game.hpp"
-#include <chrono>
 
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 
+#include "Animal.hpp"
 #include "Car.hpp"
 #include "FollowCamera.hpp"
 #include "Player.hpp"
@@ -393,6 +394,7 @@ void Game::blast(const Vector3& at, Entity* by, const Entity* source, float boun
         if (&other.entity() != source && away < 8.0f) { other.hurt(50.0f * (1.0f - away / 8.0f), by); }
     });
     world().each<Person>([&](Person& one) { one.hear(at, by); });
+    frighten(at, 90.0f);
     if (const Entity* body = playerBody())
     {
         const float away = length(body->transform().worldPosition() - at);
@@ -674,9 +676,19 @@ void Game::crashed(float lost)
     if (FollowCamera* camera = theOnly<FollowCamera>(world())) { camera->shake(std::min(lost * 0.25f, 2.5f)); }
 }
 
+void Game::frighten(const Vector3& at, float within)
+{
+    // The farther away, the later it is there; and none starts at the same moment as its neighbour.
+    world().each<Animal>([&](Animal& one) {
+        const float away = flatDistance(one.entity().transform().worldPosition(), at);
+        if (away < within) { one.startle(at, 0.1f + away * 0.012f); }
+    });
+}
+
 void Game::shotFired(const Vector3& from, Entity& by)
 {
     world().each<Person>([&](Person& one) { one.hear(from, &by); });
+    frighten(from, 60.0f);
     if (const Person* who = by.get<Person>(); who != nullptr && who->faction == Faction::Player) { crime(wanted_ >= 2 ? 3 : 2, from, "gunfire", true); }
 }
 
