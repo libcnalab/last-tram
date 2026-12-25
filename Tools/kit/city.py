@@ -4,7 +4,7 @@ East is +x, south is +z, metres. The streets lie on a grid; `LAYOUT` says what s
 """
 import json, math, random
 import numpy as np
-from . import signs, wares, windows
+from . import homes, signs, wares, windows
 from .facades import BACKDOOR, BACKS, BARRED, HATCH, WINDOW, on_sheets, BAY, FLOOR, HIGH, STREET, WIDE
 from .shapes import Material, Shape
 
@@ -419,6 +419,8 @@ class City:
                     m = at((k * 4 + 1.5) * BAY); w = 0.95
                     for step in range(2):
                         reach = 0.75 - step * 0.35; lo = (m[0] - w * abs(out[1]) + min(0, out[0] * reach), KERB - 0.05, m[1] - w * abs(out[0]) + min(0, out[1] * reach)); hi = (m[0] + w * abs(out[1]) + max(0, out[0] * reach), KERB + 0.09 * (step + 1), m[1] + w * abs(out[0]) + max(0, out[1] * reach)); s.box(M['limestone'], lo, hi, 1.6, 'b')
+                    if long > 4 * BAY - 0.1 or k > 0: homes.rail(s, BLACK, at, out, (k * 4 + 1.5) * BAY)
+                    homes.before(self, at, out, (k * 4 + 1.5) * BAY, long, random.Random(f'{x0} {z0} {name} {k} home').random())
         blind = [n for n in 'nsew' if n not in open_]
         if floors >= 3 and blind and rng.random() < 0.4:
             name = rng.choice(blind); a, b, out = h.edges()[name]; long = math.dist(a, b)

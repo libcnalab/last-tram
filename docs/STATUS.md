@@ -76,6 +76,9 @@ people walk.
 - **One asks the way**: whoever has answered can be asked for a doctor, a garage, a gun and petrol, with 1 to 4. They say
   it, an arrow with the metres points to the nearest, and goes when one is there or the story has one of its own. An
   officer who is asked for a gun shows one nothing. Not on a gamepad yet, which has no keys for it.
+- **Homes that are lived in**: an iron rail at the steps of a house, and beside every other or third door two ash cans,
+  geraniums in pots, a bicycle against the wall or a pram (`Tools/kit/homes.py`). Who walks into them stops.
+- **Nobody marches**: whoever sets off begins at a step of their own, and from a walk into a run the legs go on.
 - **Hats of felt**, in the colour of the suit, with a ribbon; they were of a checked cloth and nearly white.
 - **A cab is hailed**: whoever drives one of the Merrow Cab Company in a free ride is waved at from the pavement, takes
   the fare aboard by stopping beside them, is told where to, and is paid by the distance when he stops there.

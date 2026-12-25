@@ -999,6 +999,17 @@ void Person::makeFace(ModelAnimation& animation, float elapsed)
     animation.turnJoint("CornerR", Studio::multiply(axisAngle(up, -apart), axisAngle(across, sink)));
 }
 
+void Person::gait(ModelAnimation& animation, const std::string& clip) const
+{
+    if (animation.clip == clip) { return; }
+    // From one pace into another the legs go on from where they are; whoever sets off begins at a step of their own, or
+    // all who start together march like soldiers. The one who plays always begins with the same foot.
+    const bool went = animation.clip == "Run" || animation.clip == walk || animation.clip == "Sneak";
+    const float whole = animation.duration(), at = went && whole > 0.0f ? std::fmod(animation.time(), whole) / whole : faction == Faction::Player ? 0.0f : looks().share();
+    animation.play(clip, true);
+    animation.setTime(at * animation.duration());
+}
+
 std::string Person::stance(float elapsed)
 {
     std::uint32_t own = 2166136261u;
@@ -1095,12 +1106,12 @@ void Person::show(float elapsed)
     else if (speed_ < 2.5f)
     {
         stood_ = 0.0f;
-        animation->clip = walk;
+        gait(*animation, walk);
         animation->speed = std::clamp(speed_ / paceOf(walk), 0.5f, 2.2f);
     }
     else
     {
-        animation->clip = "Run";
+        gait(*animation, "Run");
         animation->speed = std::clamp(speed_ / paceOf("Run"), 0.6f, 1.6f);
     }
     // Steps are heard near the one who listens.

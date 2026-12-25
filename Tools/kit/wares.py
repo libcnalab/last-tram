@@ -164,9 +164,11 @@ OVER = {'shoes': 'boot', 'hats': 'hat', 'pawn': 'balls', 'drugs': 'mortar', 'bak
 MAKERS = [fruitstand, flowers, bookstall, chairs, planters, milkcans, boot, hat, balls, mortar, pretzel, pole, washing, washing2]
 
 def make(kinds):
-    palette = Palette('Palettes/Wares'); made = {f.__name__: palette.flatten(f(random.Random(f.__name__))) for f in MAKERS}; palette.write()
+    from . import homes
+    palette = Palette('Palettes/Wares'); made = {f.__name__: palette.flatten(f(random.Random(f.__name__))) for f in MAKERS + homes.MAKERS}; palette.write()
     for name, shape in made.items():
         shape.save('Props/' + name.capitalize()); size = next((b for n, b in STANDS.values() if n == name), None)
+        if name in homes.THINGS: size = homes.THINGS[name][1]
         if name.startswith('washing'): size = (0.3, 10.4, 0.3)
         kinds[name] = (f'Models/Props/{name.capitalize()}.glb', size, 120 if name.startswith('washing') else 75 if name in OVER.values() else 65)
 def before(town, sells, at, out, shop, chance):

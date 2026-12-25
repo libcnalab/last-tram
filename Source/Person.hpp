@@ -166,6 +166,8 @@ private:
     /** @brief What it stands like now: nobody keeps one stance for long, and no two change it together. */
     [[nodiscard]] std::string stance(float elapsed);
     float stood_ = 0.0f;        // Seconds it has been standing.
+    /** @brief That way of going from now on, at a step of its own. */
+    void gait(ModelAnimation& animation, const std::string& clip) const;
     int settling_ = 2;          // Updates until its stance is moved on to a moment of its own.
     [[nodiscard]] Person* findFoe();
     void die(const Vector3& from, const Vector3& push, const std::optional<Vector3>& at);
