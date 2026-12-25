@@ -396,7 +396,12 @@ void Game::blast(const Vector3& at, Entity* by, const Entity* source, float boun
     burst(44, 1.2f, 13.0f, 0.09f, 0.02f, Color{255, 232, 160, 255}, Color{210, 90, 30, 0}, true, 1.0f, 80.0f);   // and what flies off.
     world().each<Person>([&](Person& one) {
         const float away = length(one.transform().worldPosition() - at);
-        if (!one.isDead() && away < 9.0f) { one.hurt(170.0f * (1.0f - away / 9.0f), by, at); }
+        if (!one.isDead() && away < 9.0f) 
+        {
+            const float share = 1.0f - away / 9.0f;
+            const Vector3 off = flat(one.transform().worldPosition() - at);
+            one.hurt(170.0f * share, by, at, {(length(off) > 0.05f ? normalize(off) : Vector3{0.0f, 0.0f, 1.0f}) * (2.0f + 7.0f * share) + Vector3{0.0f, 1.5f + 4.0f * share, 0.0f}, std::nullopt});
+        }
     });
     world().each<Car>([&](Car& other) {
         const float away = length(other.transform().worldPosition() - at);

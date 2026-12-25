@@ -251,7 +251,7 @@ bool Person::fire(const Vector3& at)
         Car* dented = nullptr;
         RailCar* railed = nullptr;
         for (Entity* one = hit->entity; one != nullptr && struck == nullptr && dented == nullptr && railed == nullptr; one = one->parent()) { struck = one->get<Person>(); dented = one->get<Car>(); railed = one->get<RailCar>(); }
-        if (struck != nullptr && struck != this) { struck->hurt(info.damage * (hit->point.y - struck->transform().worldPosition().y > 1.5f ? 2.2f : 1.0f), &entity(), from); }
+        if (struck != nullptr && struck != this) { struck->hurt(info.damage * (hit->point.y - struck->transform().worldPosition().y > 1.5f ? 2.2f : 1.0f), &entity(), from, {std::nullopt, hit->point}); }
         else if (dented != nullptr) { dented->hurt(info.damage * 0.25f, &entity()); }
         else if (railed != nullptr) { railed->hurt(info.damage * 0.6f, &entity()); }
         if (game != nullptr) { game->spark(hit->point, hit->normal, struck != nullptr); }
@@ -298,7 +298,7 @@ void Person::hear(const Vector3& where, Entity* by)
     }
 }
 
-void Person::hurt(float amount, Entity* by, const Vector3& from)
+void Person::hurt(float amount, Entity* by, const Vector3& from, const Blow& blow)
 {
     if (isDead() || (unhurt && amount < 10000.0f)) { return; }
     // One against many: what hits the player hits less hard.
@@ -310,25 +310,42 @@ void Person::hurt(float amount, Entity* by, const Vector3& from)
         game->crime(faction == Faction::Police ? 3 : 2, transform().worldPosition(), "assault");
     }
     if (faction == Faction::Mob && attacker != nullptr && attacker->faction == Faction::Player && game != nullptr) { game->rouse(transform().worldPosition(), *by); }
-    if (health <= 0.0f) { die(from); return; }
+    if (health <= 0.0f)
+    {
+        // What a weapon gives, more for the eye than by the book; and somebody with none, as a story has it, just goes down.
+        static constexpr float kPush[] = {0.6f, 1.6f, 2.6f, 1.5f, 4.2f, 1.7f};
+        const Vector3 away = flat(transform().worldPosition() - from);
+        const Vector3 push = blow.push ? *blow.push : attacker != nullptr && length(away) > 0.05f ? normalize(away) * kPush[static_cast<int>(attacker->arm)] : Vector3{};
+        die(from, push, blow.at);
+        return;
+    }
     act("Hit");
     if (faction == Faction::Civilian && mind != Mind::None) { threat_ = from; mind = Mind::Flee; mood_ = 10.0f; }
     else if (attacker != nullptr && mind != Mind::None && faction != Faction::Player && attacker->faction != faction) { foe_ = by->handle(); mind = Mind::Attack; mood_ = 8.0f; }
 }
 
-void Person::die(const Vector3& from)
+void Person::die(const Vector3& from, const Vector3& push, const std::optional<Vector3>& at)
 {
     health = 0.0f;
+    // On its feet and not in anything that moves: it falls by its weight, at once when it was running or is thrown.
+    // Away from what struck it. What was filmed of a fall on the face is a leap: whoever is struck from behind has only
+    // his weight, if he has that.
+    const bool behind = dot(flat(from - transform().worldPosition()), aheadOf(heading_)) < 0.0f, weighs = !seated_ && !inside_ && entity().parent() == nullptr;
+    const bool thrown = length(push) > 3.5f || speed_ > 2.2f || (behind && weighs);
+    push_ = push + aheadOf(heading_) * (speed_ > 0.4f && !seated_ ? speed_ * 0.8f : 0.0f);
+    struck_ = at;
+    falls_ = !weighs ? 0.0f : thrown ? 0.1f : 0.3f;
+    slumps_ = !seated_ || standing_ ? 0.0f : driving_ ? 1.0f : 0.4f;
     aimed_.reset();
     wish_ = {};
     if (seated_) { seated_ = false; }
     if (ModelAnimation* animation = entity().get<ModelAnimation>())
     {
         animation->stopOver("Spine");
-        // Away from what struck it.
-        const bool behind = dot(flat(from - transform().worldPosition()), aheadOf(heading_)) < 0.0f;
         animation->speed = 1.0f;
-        animation->play(behind ? "FallFace" : "FallBack", false);
+        if (thrown) { animation->blend = 0.08f; }
+        if (slumps_ > 0.0f) { animation->play("Ride"); animation->blend = 0.4f; }
+        else if (!behind || !weighs) { animation->play(behind ? "FallFace" : "FallBack", false); }
         rest(*animation);
         animation->playOver("Lids", "Shut", true);
     }
@@ -337,6 +354,35 @@ void Person::die(const Vector3& from)
         if (dynamic_cast<Collider*>(component.get()) != nullptr || dynamic_cast<Character*>(component.get()) != nullptr) { component->setEnabled(false); }
     }
     if (Game* game = theOnly<Game>(world())) { game->died(*this); }
+}
+
+void Person::fall(float elapsed)
+{
+    if (fall_) { if (!fall_->isDone()) { fall_->update(elapsed); } return; }
+    ModelAnimation* animation = entity().get<ModelAnimation>();
+    if (slumps_ > 0.0f && animation != nullptr && dead_ < 1.5f)
+    {
+        // Who dies on a seat stays on it, and sinks: a driver over the wheel, whoever sits beside him to the side.
+        const float t = std::clamp(dead_ / 0.7f, 0.0f, 1.0f), gone = t * t * (3.0f - 2.0f * t);
+        const float side = entity().name().size() % 2 == 0 ? 1.0f : -1.0f;
+        const auto sink = [&](const char* joint, float ahead, float aside) {
+            animation->turnJoint(joint, combine(axisAngle({1.0f, 0.0f, 0.0f}, ahead * gone), axisAngle({0.0f, 0.0f, 1.0f}, side * aside * gone)));
+        };
+        sink("Spine", 0.10f + 0.42f * slumps_, 0.42f - 0.3f * slumps_);
+        sink("Neck", 0.35f, 0.15f);
+        sink("Head", 0.35f, 0.2f);
+    }
+    if (falls_ <= 0.0f || animation == nullptr) { return; }
+    const std::optional<Fall::Points> now = Fall::pointsOf(*animation);
+    if (!now) { return; }
+    if (dead_ >= falls_ && was_)
+    {
+        fall_.emplace(entity(), *animation, *now, *was_, wasFor_, push_, struck_);
+        fall_->update(elapsed);
+        return;
+    }
+    was_ = now;
+    wasFor_ = elapsed;
 }
 
 void Person::sitIn(Entity& seat, bool driving, bool stands)
@@ -925,7 +971,7 @@ void Person::onUpdate(float elapsed)
             if (faction == Faction::Player) { spare -= given; }
         }
     }
-    if (isDead()) { dead_ += elapsed; return; }
+    if (isDead()) { dead_ += elapsed; fall(elapsed); return; }
     if (!seated_) { think(elapsed); }
     move(elapsed);
     show(elapsed);

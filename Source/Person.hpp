@@ -2,6 +2,7 @@
 #pragma once
 
 #include "Common.hpp"
+#include "Fall.hpp"
 
 #include <optional>
 
@@ -75,7 +76,13 @@ public:
     [[nodiscard]] bool sees(const Vector3& point, const Entity* whom) const;
     [[nodiscard]] float speed() const { return speed_; }
 
-    void hurt(float amount, Entity* by, const Vector3& from);
+    /** @brief What a blow does to the body it strikes, should that be the end of it. */
+    struct Blow
+    {
+        std::optional<Vector3> push;  ///< The speed it gives, in metres a second; by the weapon and the way it came when nothing is said.
+        std::optional<Vector3> at;    ///< Where it struck.
+    };
+    void hurt(float amount, Entity* by, const Vector3& from, const Blow& blow = {});
     [[nodiscard]] bool isDead() const { return health <= 0.0f; }
     /** @brief Seconds since it died. */
     [[nodiscard]] float deadFor() const { return dead_; }
@@ -146,7 +153,16 @@ private:
     float stood_ = 0.0f;        // Seconds it has been standing.
     int settling_ = 2;          // Updates until its stance is moved on to a moment of its own.
     [[nodiscard]] Person* findFoe();
-    void die(const Vector3& from);
+    void die(const Vector3& from, const Vector3& push, const std::optional<Vector3>& at);
+    /** @brief The first moment of a fall is played, the rest of it is what weight does to a body. */
+    void fall(float elapsed);
+    std::optional<Fall> fall_;
+    std::optional<Fall::Points> was_;   // Where its joints were an update ago, and how long that is.
+    float wasFor_ = 0.0f;
+    float falls_ = 0.0f;                // Seconds after its death when its weight takes over; nought for never.
+    float slumps_ = 0.0f;               // Dead on a seat: which way it sinks, over the wheel at 1 and more aside the nearer to 0.1; nought for not at all.
+    Vector3 push_;
+    std::optional<Vector3> struck_;
 
     Vector3 wish_;
     float heading_ = 0.0f, speed_ = 0.0f, stride_ = 0.0f;

@@ -180,6 +180,15 @@ expect race "text('HudWanted').startswith('PLACE  4 / 4')"
 # The track of the elevated carries whoever walks along it: one does not fall through to the street.
 expect deck "by['Emil']['position'][1] > 6.0"
 # A car that is shot to pieces burns and goes up, and it is thrown by it; who stands twenty metres off is not hurt.
+# Whoever is struck down falls by his weight and stays lying: near to where he stood, on what is below him, and dead.
+play falls Scenes/Dev/Falls.cnascene 400 ''
+play thrown Scenes/Dev/Thrown.cnascene 420 ''
+play rundown Scenes/Dev/RunDown.cnascene 480 '20 +W'
+played falls thrown rundown
+expect falls "all(part(f'Struck{k}', 'Person')['health'] == 0 and -0.05 < by[f'Struck{k}']['position'][1] < 1.2 for k in range(6))"
+expect falls "all(0.3 < flat(f'Struck{k}', 'Crate' if k == 4 else 'Wall' if k == 3 else 'Landing' if k == 2 else 'Struck0') < 3.5 for k in (1, 2, 3, 4, 5)) and by['Struck2']['position'][1] > 0.9"
+expect thrown "all(part(f'Thrown{k}', 'Person')['health'] == 0 and 0.0 < by[f'Thrown{k}']['position'][1] < 0.3 and 1.0 < ((by[f'Thrown{k}']['position'][0] - x) ** 2 + (by[f'Thrown{k}']['position'][2] - z) ** 2) ** 0.5 < 12.0 for k, x, z in ((0, 105.6, 292.0), (1, 109.6, 291.8)))"
+expect rundown "part('Struck', 'Person')['health'] == 0 and 64 < by['Struck']['position'][0] < 80 and abs(by['Struck']['position'][1]) < 0.2"
 expect blast "part('Target', 'Car')['health'] <= -100 and part('Emil', 'Person')['health'] == 100"
 # An arrest in a free ride: fifty dollars, what one carried, and one stands before the precinct.
 expect arrest "text('HudMoney') == '\$ 30' and text('HudWanted') == '' and part('Emil', 'Person')['arm'] == 'Fists' and by['Emil']['position'][0] > 250"

@@ -762,7 +762,26 @@ def trials():
     # A car that is shot to pieces goes up, and the man in it has got out before.
     s, _ = scene('Dev/Blast', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='seat Driver Target wheel\nwait 0.5\nhurt Target 300\n')
     car(s, 'Calder', 'Grey', 'Target', (108.0, 289.72), -90); someone(s, 'Man1', 'Driver', (108.0, 0.05, 293.0), 90); s.write()
-    # The same, to be looked at: from a few paces, at the moment it goes up.
+    # Whoever is struck down falls by his weight: on level ground, on the stairs, against a wall, over a crate; from before and from behind.
+    s = Scene('Dev/Falls', ambientColor=[112, 106, 96, 255], shadowDistance=20.0); s.add('Sun', (0, 50, 0), turn=(-30, -50), Light={'kind': 'Directional', 'color': [255, 240, 214, 255], 'intensity': 3.0})
+    ui.hud(s, time='day', scene='Scenes/Dev/Falls.cnascene', map=False, title='')
+    def block(name, at, size, colour): s.add(name, at, scale=size, MeshRenderer={'shape': 'Box', 'color': [*colour, 255]}, BoxCollider={'size': [1, 1, 1]})
+    block('Floor', (0, -0.5, 0), (60, 1, 60), (120, 118, 112)); block('Wall', (7.0, 1.2, -1.0), (2.0, 2.4, 0.2), (140, 90, 70)); block('Crate', (-2.2, 0.35, -0.9), (1.2, 0.7, 0.9), (130, 100, 60))
+    for k in range(6): block(f'Step {k}', (4.0, 0.09 + 0.18 * k, -0.8 - 0.3 * k), (1.8, 0.18, 0.6), (150, 146, 138))
+    block('Landing', (4.0, 0.5, -3.6), (1.8, 1.16, 2.6), (150, 146, 138)); prefabs.person(s, 'Emil', (2.4, 0.1, 14.0), 180, player=True)
+    s.add('Camera', (2.0, 2.9, 5.5), turn=(0, -20), Camera={'projection': 'Perspective', 'fieldOfView': 60, 'nearPlane': 0.1, 'farPlane': 500.0}, AudioListener={})
+    struck = [('Gunman1', (0.0, 0.05, 0.0), 0), ('Cop1', (1.6, 0.05, 0.0), 180), ('Man2', (4.0, 1.2, -2.6), 0), ('Leo', (7.0, 0.05, -0.45), 0), ('Gunman2', (-2.2, 0.05, 0.0), 0), ('Lady1', (-0.9, 0.05, 0.8), 180)]
+    for k, (model, at, heading) in enumerate(struck): prefabs.person(s, model, at, heading, title=f'Struck{k}', keep=True, mind='None')
+    s.add('Story', Sequence={'script': tales.spoken(s, 'give Shotgun 28\narm Emil Shotgun\nwait 0.5\n' + ''.join(f'hurt Struck{k} 400\n' for k in range(len(struck))) + 'wait 60\n'), 'autoStart': False}); s.write()
+    # And whoever stands by when a car goes up, or before one that does not stop, is thrown.
+    s, _ = scene('Dev/Thrown', 'day', at=(136.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='hold\ncamera "Cam Blast"\nwait 0.5\nhurt Target 300\n')
+    car(s, 'Calder', 'Grey', 'Target', (108.0, 289.72), -90); camera(s, 'Cam Blast', (117.0, 3.2, 297.0), (108.5, 1.6, 291.0), 55)
+    for k, (model, at) in enumerate((('Man1', (105.6, 0.2, 292.0)), ('Gunman2', (109.6, 0.2, 291.8)), ('Lady2', (111.6, 0.2, 293.4)))): someone(s, model, f'Thrown{k}', at, 90, mind='None')
+    s.write()
+    lane = city.street_z(2) + city.LANE
+    s, _ = scene('Dev/RunDown', 'day', at=(24.0, 0.2, lane + 4.0), turn=90, cars=0, walkers=0, police=0.0, story='seat Player Start wheel\n')
+    car(s, 'Brannock', 'Red', 'Start', (20.0, lane), -90); someone(s, 'Man1', 'Struck', (62.0, 0.05, lane), 0, mind='None'); s.write()
+    # A car going up, to be looked at: from a few paces, at the moment it does.
     s, _ = scene('Dev/BlastShow', 'day', at=(120.5, 0.2, 292.6), turn=-90, cars=0, walkers=0, police=0.0, story='hold\ncamera "Cam Blast"\nwait 0.5\nhurt Target 300\n')
     car(s, 'Calder', 'Grey', 'Target', (108.0, 289.72), -90); camera(s, 'Cam Blast', (118.5, 2.3, 296.5), (108.0, 2.2, 289.7), 55); s.write()
     # Who is to be arrested and lets an officer come up to him is taken in: in a free ride that costs money, and one is let go at the precinct.

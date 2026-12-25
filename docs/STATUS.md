@@ -155,6 +155,10 @@ people walk.
   the right, both to look behind.
 - **In the streetcar and on the elevated** one walks about between the benches while it goes, with the picture taken
   from inside; others sit there; one steps off where it stands. The cars have glass, a floor, benches and a ceiling.
+- **Bodies that fall by their weight** (`Source/Fall.cpp`): whoever is struck down staggers, his knees give way, and from there
+  on he falls as he is pushed and as the ground will have it: over a crate, down a wall, off the bonnet of a car. A
+  shotgun throws farther than a pistol, a blast lifts, a car carries along. Who dies on a seat stays on it and sinks
+  over the wheel or to the side.
 - **Days that are bright**: most of a street lies in the shade of its houses, and the sky lights that shade well enough
   to see by; under clouds it is dull, not dark. A free ride begins with the street, its shops and one's own car in sight.
 - **Streets that are not empty**: some twenty cars and forty people round one by day, there from the first moment.
@@ -252,7 +256,7 @@ people walk.
 - Names for the three who can play: they are One, Two and Three. And nothing in the story itself is timed.
 - Whatever else the options of the other game hold: only miles or kilometres and the subtitles could be found out.
 - Cars that pass one another: in the race, one that comes up behind a slower car stays behind it.
-- People in cars other than at the wheel shooting from them; a body that falls as a body does.
+- People in cars other than at the wheel shooting from them.
 - A small map in a corner while one drives; the map is a sheet that one unfolds. No map of the country.
 
 ## How it looks beside what it takes after
@@ -263,8 +267,7 @@ Judged from the pictures in `pictures`, which the software renderer drew exactly
   point of it, the sky is reflected in paint and glass), pictures of surfaces four times as fine, figures of some
   seventeen thousand faces, rain, lamps by night.
 - **Where it is poorer**: it was all made by programs, and it shows. Twenty cars, not sixty, and all of one family. A town of three quarters of a
-  square kilometre, long and narrow along its lake. Fronts of houses that repeat. Faces that move a jaw when they speak and nothing else: no eyes that
-  turn, no brows, no lips that shape a word.   Scenes of the story that are a few cameras and a few gestures, not played by actors frame by frame.
+  square kilometre, long and narrow along its lake. Fronts of houses that repeat. Scenes of the story that are a few cameras and a few gestures, not played by actors frame by frame.
 - **What cannot be told from a picture**: how evenly it runs, how it feels at the wheel, how it sounds.
 
 ## Not tried

@@ -164,7 +164,11 @@ void Rolling::strike(const Vector3& way, float speed)
         if (one.isSeated() || one.isDead()) { return; }
         const Vector3 to = one.transform().worldPosition() - here;
         const float before = dot(to, f);
-        if (before > 3.5f && before < 6.4f && std::fabs(dot(to, r)) < 1.6f && std::fabs(to.y) < 2.5f) { one.hurt(1000.0f, nullptr, here); }
+        if (before > 3.5f && before < 6.4f && std::fabs(dot(to, r)) < 1.6f && std::fabs(to.y) < 2.5f)
+        {
+            const float side = dot(to, r) < 0.0f ? -1.0f : 1.0f;
+            one.hurt(1000.0f, nullptr, here, {f * (std::min(speed, 16.0f) * 0.9f) + r * (side * 4.0f) + Vector3{0.0f, 3.0f, 0.0f}, std::nullopt});
+        }
     });
 }
 

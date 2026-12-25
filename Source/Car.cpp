@@ -530,7 +530,8 @@ void Car::knockDown()
         if (std::fabs(now) > 4.5f && before > length_ * 0.5f + 0.7f && before < 3.0f + std::fabs(now) * 0.9f && beside < 1.7f && std::fabs(to.y) < 1.6f) { scare(one, here + f * before - r * (dot(to, r) >= 0.0f ? 0.6f : -0.6f), 1.2f); }
         if (before < 0.4f || before > length_ * 0.5f + 0.7f || beside > 1.05f || std::fabs(to.y) > 1.6f) { return; }
         Person* by = atWheel();
-        one.hurt(std::fabs(now) * 7.0f, by != nullptr ? &by->entity() : nullptr, here);
+        const float fast = std::min(std::fabs(now), 18.0f);
+        one.hurt(std::fabs(now) * 7.0f, by != nullptr ? &by->entity() : nullptr, here, {f * (fast * 0.75f) + Vector3{0.0f, 0.8f + fast * 0.14f, 0.0f}, std::nullopt});
         playSound(entity(), "Bump");
         if (driver == Driver::Player && game != nullptr) { game->crime(2, here, "ran somebody down"); }
     });
