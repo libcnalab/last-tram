@@ -9,7 +9,7 @@ import numpy as np
 from scipy import ndimage
 from . import signs
 from .city import BLACK, LAMPGLASS, M, SIGNS
-from .shapes import Material, Shape
+from .shapes import Material, Shape, together
 
 KNOTS = ((380, 800), (520, 770), (680, 712), (860, 688), (1010, 694), (1160, 735), (1330, 800), (1480, 838), (1640, 862), (1800, 880), (1985, 890))      # In the land's own measure.
 STEP = 4.0
@@ -211,4 +211,5 @@ def places(cars):
     for kind in cars: out.append(at + CARS[kind] / 2); at += CARS[kind] + 0.7
     return out, at - 0.7
 
-def make(): stock()
+def make():
+    with together('Palettes/Railway'): stock()

@@ -3,7 +3,7 @@ import numpy as np
 from . import signs
 from .city import BLACK, LAMPGLASS, SIGNS
 from .pictures import Canvas
-from .shapes import Material, Shape
+from .shapes import Material, Shape, together
 
 def side(name, long, high, body, band, rng_seed, windows):
     """A side of a car: panels below, a row of windows, a board for letters above."""
@@ -69,4 +69,4 @@ def car(name, long, wide, high, floor, look, plate, number=None, pole=True, wind
 
 def make():
     side('tram', 11.0, 2.5, (0.5, 0.1, 0.08), (0.76, 0.7, 0.55), 1, 9); side('el', 14.0, 2.5, (0.1, 0.2, 0.16), (0.55, 0.45, 0.25), 2, 12)
-    car('tram', 11.0, 2.4, 2.5, 0.72, 'Tram', 'depot', 'line6', windows=9); car('el', 14.0, 2.7, 2.5, 0.85, 'ElCar', 'depot', None, pole=False, windows=12)
+    with together('Palettes/RailCars'): car('tram', 11.0, 2.4, 2.5, 0.72, 'Tram', 'depot', 'line6', windows=9); car('el', 14.0, 2.7, 2.5, 0.85, 'ElCar', 'depot', None, pole=False, windows=12)

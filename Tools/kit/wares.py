@@ -57,15 +57,21 @@ def bookstall(rng):
             w, h = rng.uniform(0.025, 0.05), rng.uniform(0.15, 0.2); c = rng.choice([(0.28, 0.05, 0.04), (0.05, 0.1, 0.18), (0.06, 0.14, 0.07), (0.36, 0.28, 0.15), (0.16, 0.07, 0.12), (0.07, 0.07, 0.08)]); slab(s, _m(f'v{c}', c, 0.7), put, u, u + w, v, v + 0.23, 0.0, h * 0.7); u += w + 0.003
     for k in range(3): box(s, WHITE, (-0.72 + k * 0.52, 0.18, 0.2), (-0.36 + k * 0.52, 0.18 + rng.uniform(0.1, 0.22), 0.48), 'b')
     box(s, WOOD, (-0.85, 0.14, 0.12), (0.85, 0.18, 0.56)); return s
+def _bush(s, rng, middle, radius):
+    """Clipped to a ball: twigs on cards that lie round a dark heart, each a little off its own way."""
+    twigs = Material('box', 'Ground/leaves', colour=(0.42, 0.56, 0.42), ext='.png', alpha='MASK', rough=1.0, shine=0.0); n = 64
+    s.lathe(LEAF[2], [(-math.cos(math.pi * k / 7) * radius * 0.8, math.sin(math.pi * k / 7) * radius * 0.8) for k in range(8)], 10, middle)
+    for k in range(n):      # Evenly over a ball: along a spiral from its foot to its top.
+        y = 1 - 2 * (k + 0.5) / n; around = k * 2.39996; flat = math.sqrt(1 - y * y); out = np.array((flat * math.cos(around), y, flat * math.sin(around)))
+        face = out + np.array([rng.uniform(-0.42, 0.42) for _ in range(3)]); face /= np.linalg.norm(face); u = np.cross((0.02, 1.0, 0.03), face); u /= np.linalg.norm(u); v = np.cross(face, u); turn = rng.uniform(0, 6.28)
+        u, v = u * math.cos(turn) + v * math.sin(turn), v * math.cos(turn) - u * math.sin(turn); h = radius * rng.uniform(0.36, 0.46); at = middle + out * radius * rng.uniform(0.82, 0.95); corners = [at - u * h - v * h, at + u * h - v * h, at + u * h + v * h, at - u * h + v * h]
+        normals = [c - middle for c in corners]; normals = [m / np.linalg.norm(m) for m in normals]; uv = [(0, 1), (1, 1), (1, 0), (0, 0)]; s.soup(twigs, [corners[i] for i in (0, 1, 2, 0, 2, 3)], [normals[i] for i in (0, 1, 2, 0, 2, 3)], [uv[i] for i in (0, 1, 2, 0, 2, 3)])
 def planters(rng):
     """Two box trees in tubs, one on either side of a window."""
     s = Shape()
     for x in (-1.35, 1.35):
-        s.lathe(DARK, [(0, 0.15), (0.32, 0.19), (0.33, 0.2), (0.3, 0.17)], 10, (x, 0, 0.32)); s.lathe(IRON, [(0.08, 0.165), (0.11, 0.17)], 10, (x, 0, 0.32)); s.lathe(WOOD, [(0.3, 0.02), (0.75, 0.018)], 5, (x, 0, 0.32))
-        rows, sides = 9, 16; r = [[0.26 + rng.uniform(-0.018, 0.018) for _ in range(sides)] for _ in range(rows + 1)]      # Clipped to a ball, and no two twigs of the same length.
-        p = lambda j, i: (x + math.sin(math.pi * j / rows) * math.cos(2 * math.pi * i / sides) * r[j][i % sides], 0.94 - math.cos(math.pi * j / rows) * r[j][i % sides], 0.32 - math.sin(math.pi * j / rows) * math.sin(2 * math.pi * i / sides) * r[j][i % sides])
-        for j in range(rows):
-            for i in range(sides): s.quad(rng.choice(LEAF), p(j, i), p(j, i + 1), p(j + 1, i + 1), p(j + 1, i), 1.0, None if 0 < j < rows - 1 else (0, -1 if j == 0 else 1, 0))
+        s.lathe(DARK, [(0, 0.15), (0.32, 0.19), (0.33, 0.2), (0.3, 0.17)], 10, (x, 0, 0.32)); s.lathe(IRON, [(0.08, 0.165), (0.11, 0.17)], 10, (x, 0, 0.32)); s.lathe(DARK, [(0.285, 0.175), (0.3, 0.0)], 10, (x, 0, 0.32)); s.lathe(WOOD, [(0.3, 0.02), (0.75, 0.018)], 5, (x, 0, 0.32))
+        _bush(s, rng, np.array((x, 0.94, 0.32)), 0.27)
     return s
 def chairs(rng):
     """What did not fit into the furniture shop: two chairs and a small table with a lamp on it."""

@@ -1,5 +1,5 @@
 """Triangles by material, and a writer of .glb whose pictures stay files of their own, shared by all models. +Y is up."""
-import json, math, struct
+import contextlib, json, math, struct
 import numpy as np
 from .project import ASSETS, sidecar, write_if_new
 
@@ -12,6 +12,7 @@ class Material:
         pbr = {'baseColorFactor': [*self.colour, self.opacity], 'metallicFactor': self.metal, 'roughnessFactor': self.rough}
         made = {'name': self.name, 'pbrMetallicRoughness': pbr}
         if self.maps:
+            assert (ASSETS / 'Textures' / (self.maps + self.ext)).exists(), f'{self.maps}: no such picture'
             pbr['baseColorTexture'] = {'index': picture(self.maps + self.ext)}
             exists = lambda s: (ASSETS / 'Textures' / (self.maps + s)).exists()
             if exists('_n.jpg'): made['normalTexture'] = {'index': picture(self.maps + '_n.jpg')}
@@ -49,7 +50,7 @@ class Palette:
         as their middling colour: for what is only seen from afar. What one sees through stays what it was."""
         out = Shape(); out.shapes = shape.shapes
         for material, soups in shape.parts.items():
-            if material.alpha or material.opacity < 1.0 or (material.maps and not pictures): out.parts.setdefault(material, []).extend(soups); continue
+            if material.alpha or material.opacity < 1.0 or material.shine != 1.0 or (material.maps and not pictures): out.parts.setdefault(material, []).extend(soups); continue
             uv = self.cell(material)
             for points, normals, _ in soups:
                 flat = np.tile(uv, (len(points), 1))
@@ -69,11 +70,21 @@ class Palette:
         how = dict(wrapMode='Clamp', filterMode='Nearest', generateMipmaps=False)
         store(self.name + '.png', base, **how); store(self.name + '_orm.jpg', orm, quality=98, **how); store(self.name + '_e.jpg', glow, quality=98, **how)
 
+@contextlib.contextmanager
+def together(name):
+    """Whatever is saved within has its plain materials as those of one palette, which is written when all of it is known."""
+    Shape.waiting = waiting = []
+    try: yield
+    finally: Shape.waiting = None
+    palette = Palette(name); ready = [(palette.flatten(shape), more) for shape, more in waiting]; palette.write()
+    for shape, more in ready: shape.save(*more)
+
 def rot_y(degrees):
     a = math.radians(degrees); c, s = math.cos(a), math.sin(a)
     return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
 
 class Shape:
+    waiting = None      # What `together` holds back.
     def __init__(self):
         self.parts, self.turn, self.at = {}, np.eye(3), np.zeros(3)
         self.shapes = {}      # Other forms the model can take, by name: each says where every point of it is then. They become morph targets.
@@ -220,7 +231,10 @@ class Shape:
     def triangles(self): return sum(len(p[0]) for part in self.parts.values() for p in part) // 3
 
     def save(self, name, folder='Models', settings=None):
-        """Writes Assets/Models/NAME.glb. A material is a part."""
+        """Writes Assets/Models/NAME.glb. A material is a part, and so are several that say the same."""
+        if Shape.waiting is not None: Shape.waiting.append((self, (name, folder, settings))); return None
+        alike, parts = {}, {}
+        for material, soups in self.parts.items(): parts.setdefault(alike.setdefault(json.dumps(material.json(str)), material), []).extend(soups)
         pictures, blob, views, accessors, meshes, nodes, materials = [], bytearray(), [], [], [], [], []
         def picture(path):
             uri = '../' * (name.count('/') + 1) + 'Textures/' + path
@@ -232,7 +246,7 @@ class Shape:
             one = {'bufferView': len(views) - 1, 'componentType': 5125 if data.dtype == np.uint32 else 5126, 'count': len(data), 'type': kind}
             if limits: one['min'], one['max'] = data.min(0).tolist(), data.max(0).tolist()
             accessors.append(one); return len(accessors) - 1
-        for material, soups in self.parts.items():
+        for material, soups in parts.items():
             rows = np.hstack([np.vstack([s[k] for s in soups]) for k in range(3)]).astype(np.float32)
             rows[:, :3] = np.round(rows[:, :3], 4); rows[:, 3:6] = np.round(rows[:, 3:6], 3); rows[:, 6:] = np.round(rows[:, 6:], 4)
             unique, index = np.unique(rows + 0.0, axis=0, return_inverse=True)

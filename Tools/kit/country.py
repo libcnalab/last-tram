@@ -8,6 +8,7 @@ import numpy as np
 from scipy import ndimage
 from . import cards, city, fringe, ground as ground_, meadow, props, railway, signs
 from .city import BLACK, M, SIGNS, board
+from .facades import on_sheets
 from .shapes import Material, Shape
 
 CELL, SIDE = 8.0, 256          # Metres a square, squares a side.
@@ -138,7 +139,7 @@ class Country:
     def height_of(self, h, x, z):
         fx, fz = np.clip(x / CELL, 0, SIDE - 1e-3), np.clip(z / CELL, 0, SIDE - 1e-3); i, j = int(fx), int(fz); u, v = fx - i, fz - j
         return float(h[j, i] * (1 - u) * (1 - v) + h[j, i + 1] * u * (1 - v) + h[j + 1, i] * (1 - u) * v + h[j + 1, i + 1] * u * v)
-    def save(self, shape, name): shape.save('Country/' + name); self.models.append(name)
+    def save(self, shape, name): on_sheets(shape).save('Country/' + name); self.models.append(name)
 
     def kind(self, i, j, h=None):
         """What grows on a square of the ground. @param h The ground as it was before, when that is what is asked."""
@@ -163,7 +164,18 @@ class Country:
                         uv = [(q[0] / 5.0, q[2] / 5.0) for q in p]
                         s.soup(ground(kind), [p[k] for k in (0, 3, 2, 0, 2, 1)], [nrm[k] for k in (0, 3, 2, 0, 2, 1)], [uv[k] for k in (0, 3, 2, 0, 2, 1)]); used = True
                 if used: self.save(s, f'Ground{pi:02d}{pj:02d}')
-        s = Shape(); s.flat(Material('lake', colour=(0.045, 0.085, 0.085), rough=0.14, shine=0.75), -600, -600, SIZE + 600, SIZE + 1.0, WATER, 8.0); self.save(s, 'Lake')      # As far as the town and no farther: under it Market Street goes down into the tunnel, and that is dry.
+        # Water only where the ground is lower than it, and in pieces like the ground: what is hidden or far is not mirrored in it, and one sheet under all the country is never hidden.
+        lake = Material('lake', colour=(0.045, 0.085, 0.085), rough=0.14, shine=0.75); step = 4
+        for pj in range(SIDE // (2 * PIECE)):
+            for pi in range(SIDE // (2 * PIECE)):
+                s = Shape()
+                for j in range(pj * 2 * PIECE, (pj + 1) * 2 * PIECE, step):
+                    wet = [i for i in range(pi * 2 * PIECE, (pi + 1) * 2 * PIECE, step) if self.h[max(j - 1, 0):j + step + 2, max(i - 1, 0):i + step + 2].min() < WATER + 0.1]
+                    for i in wet: s.flat(lake, i * CELL, j * CELL, (i + step) * CELL, (j + step) * CELL + (1.0 if j + step == SIDE else 0.0), WATER, 8.0)
+                if s.parts: self.save(s, f'Lake{pi:02d}{pj:02d}')
+        s = Shape()
+        for x0, z0, x1, z1 in ((-600, -600, SIZE + 600, 0), (-600, 0, 0, SIZE + 1.0), (SIZE, 0, SIZE + 600, SIZE + 1.0)): s.flat(lake, x0, z0, x1, z1, WATER, 8.0)
+        self.save(s, 'LakeBeyond')      # As far as the town and no farther: under it Market Street goes down into the tunnel, and that is dry.
         s = Shape(); mid = SIZE / 2; rows = []          # Hills that close the view all round: one sheet, higher the farther it is.
         for r, base, more in ((SIZE * 0.7, -3.0, 0.0), (SIZE * 0.9, 22.0, 30.0), (SIZE * 1.15, 70.0, 70.0), (SIZE * 1.5, 150.0, 110.0)):
             rows.append([(mid + r * math.cos(a), base + more * (0.5 + 0.5 * math.sin(a * 5 + r * 0.01) * math.cos(a * 3)) * min(1.0, (abs(a - 1.5 * math.pi) < 1.9) + 0.0 + max(0.0, 1 - (abs(a - 1.5 * math.pi) - 1.9) * 3)), mid + r * math.sin(a)) for a in np.linspace(0.5 * math.pi + 0.55, 2.5 * math.pi - 0.55, 60)])

@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw
 from . import haven, signs, sky, wares
 from .city import BLACK, LAMPGLASS, M, SIGNS, board
 from .pictures import store
-from .shapes import Material, Shape
+from .shapes import Material, Shape, together
 
 IRON = Material('castiron', colour=(0.05, 0.075, 0.065), rough=0.5, metal=0.7)
 LAMP_HEIGHT = 4.3
@@ -28,7 +28,7 @@ def mailbox():
     for x in (-0.2, 0.2):
         for z in (-0.17, 0.17): s.box(green, (x - 0.025, 0, z - 0.025), (x + 0.025, 0.35, z + 0.025), 1.0, 'tb')
     s.box(green, (-0.25, 0.35, -0.22), (0.25, 1.05, 0.22), 1.0, 't'); s.lathe(green, [(-0.25, 0.0), (-0.25, 0.22), (0.25, 0.22), (0.25, 0.0)], 14, (0, 1.05, 0), axis='x')
-    s.box(IRON, (-0.2, 0.95, 0.22), (0.2, 1.1, 0.25), 1.0); s.quad(SIGNS, (-0.18, 0.5, 0.222), (0.18, 0.5, 0.222), (0.18, 0.72, 0.222), (-0.18, 0.72, 0.222), signs.uv('plate'))
+    s.box(IRON, (-0.2, 0.95, 0.22), (0.2, 1.1, 0.25), 1.0); s.quad(SIGNS, (-0.18, 0.5, 0.222), (0.18, 0.5, 0.222), (0.18, 0.72, 0.222), (-0.18, 0.72, 0.222), signs.uv('mail'))
     s.save('Props/Mailbox')
 def bin():
     s, tin = Shape(), Material('tin', 'Ground/iron', two_sided=True)
@@ -38,7 +38,7 @@ def newsstand():
     s, paint = Shape(), Material('kiosk', 'Ground/planks', colour=(0.45, 0.6, 0.45))
     w, d, h = 1.3, 0.8, 2.3
     s.box(paint, (-w, 0, -d), (w, 0.95, d), 1.6, 'b'); s.box(paint, (-w, 0.95, -d), (w, h, -d + 0.06), 1.6, 'b'); s.box(paint, (-w, 0.95, -d), (-w + 0.06, h, d), 1.6, 'b'); s.box(paint, (w - 0.06, 0.95, -d), (w, h, d), 1.6, 'b')
-    s.box(M['tar'], (-w - 0.25, h, -d - 0.1), (w + 0.25, h + 0.1, d + 0.7), 2.0); s.box(M['panel'], (-w - 0.1, 0.95, d), (w + 0.1, 1.0, d + 0.35), 1.0)
+    s.box(Material('felt', colour=(0.055, 0.052, 0.05), rough=0.9), (-w - 0.25, h, -d - 0.1), (w + 0.25, h + 0.1, d + 0.7), 2.0); s.box(paint, (-w - 0.1, 0.95, d), (w + 0.1, 1.0, d + 0.35), 1.0)
     s.place((0, 0, 0)); board(s, 'books', (0, d + 0.7), h - 0.28, (0, 1), 2.4, 0.03)
     rng = random.Random(4)
     for k in range(9):      # Papers and magazines on the counter and on the back wall.
@@ -136,7 +136,7 @@ KINDS = {}
 def make():
     from .ground import surface
     surface('bark', 'bark_brown_02', 512, (0.7, 0.66, 0.6), small=256); leaves()
-    lamp(); hydrant(); mailbox(); bin(); newsstand(); signal(); crate('Crate', 0.9, 0.9); crate('Crate2', 0.9, 0.7, (0.8, 0.85, 0.75)); barrel(); tyre(); hanging_lamp()
+    with together('Palettes/Street'): lamp(); hydrant(); mailbox(); bin(); newsstand(); signal(); crate('Crate', 0.9, 0.9); crate('Crate2', 0.9, 0.7, (0.8, 0.85, 0.75)); barrel(); tyre(); hanging_lamp()
     trees()
     own = lambda n: f'Models/Props/{n}.glb'
     KINDS.update(lamp=(own('Lamp'), (0.4, 4.6, 0.4), 220), hydrant=(own('Hydrant'), (0.4, 0.75, 0.4), 70), mailbox=(own('Mailbox'), (0.5, 1.3, 0.45), 80), bin=(own('Bin'), (0.6, 0.82, 0.6), 70), newsstand=(own('Newsstand'), (2.6, 2.4, 1.6), 160),

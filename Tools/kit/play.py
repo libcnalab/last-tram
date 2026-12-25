@@ -228,7 +228,7 @@ def land_scene():
     land = lands.make(); s = Scene('Land'); ground = s.add('Land', (lands.OX, 0.0, lands.OZ))
     for model in land.models:
         near = {'drawDistance': fringe.FAR} if model.startswith('Fringe') else {}      # The ragged edges of what grows: only where one can see them.
-        s.add(model, land.fringes.get(model, (0, 0, 0)), parent=ground, ModelRenderer={'model': Asset(f'Models/Country/{model}.glb'), 'castShadows': model in ('Poles', 'RoadBridge'), **({'waves': 0.8} if model == 'Lake' else {}), **near})
+        s.add(model, land.fringes.get(model, (0, 0, 0)), parent=ground, ModelRenderer={'model': Asset(f'Models/Country/{model}.glb'), 'castShadows': model in ('Poles', 'RoadBridge'), **({'waves': 0.8} if model.startswith('Lake') and model != 'LakeBeyond' else {}), **near})
     things = s.add('Things', parent=ground)
     for k, (kind, tx, ty, tz, turn, size, solid) in enumerate(land.things):
         if kind.startswith('#'): s.add(kind[1:], (tx, ty, tz), parent=things, turn=turn, ModelRenderer={'model': Asset(f'Models/Country/{kind[1:]}.glb'), 'drawDistance': 900.0}); continue

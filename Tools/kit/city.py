@@ -5,7 +5,7 @@ East is +x, south is +z, metres. The streets lie on a grid; `LAYOUT` says what s
 import json, math, random
 import numpy as np
 from . import signs, wares, windows
-from .facades import BACKDOOR, BACKS, BARRED, HATCH, WINDOW, back_uv, BAY, FLOOR, HIGH, STREET, WIDE
+from .facades import BACKDOOR, BACKS, BARRED, HATCH, WINDOW, on_sheets, BAY, FLOOR, HIGH, STREET, WIDE
 from .shapes import Material, Shape
 
 ROAD, WALK, KERB = 12.0, 4.0, 0.15           # The road between kerbs, the pavement on each side, and how high it is.
@@ -175,8 +175,8 @@ class House:
         if self.style not in BACKS: s.quad(M[self.side], p(0, 0), p(1, 0), p(1, STREET), p(0, STREET), 3.0); return
         r = random.Random(f'{self.box} {name}'); n = max(1, round(long / BAY)); yard = {'n': 's', 's': 'n', 'e': 'w', 'w': 'e'}[name] in self.open; door = r.randrange(n) if n < 3 else r.randrange(1, n - 1)
         for k in range(n):
-            kind = BACKDOOR if yard and k == door else r.choice([BARRED, WINDOW, WINDOW, HATCH] if yard else [WINDOW, WINDOW, BARRED]); u0, u1, low, high = back_uv(self.style, kind)
-            s.quad(wall('backs'), p(k / n, 0), p((k + 1) / n, 0), p((k + 1) / n, STREET), p(k / n, STREET), ((u0, low), (u1, low), (u1, high), (u0, high)))
+            kind = BACKDOOR if yard and k == door else r.choice([BARRED, WINDOW, WINDOW, HATCH] if yard else [WINDOW, WINDOW, BARRED]); u0, u1, low, high = kind / 4, (kind + 1) / 4, 1.0, 0.0
+            s.quad(wall('back_' + self.style), p(k / n, 0), p((k + 1) / n, 0), p((k + 1) / n, STREET), p(k / n, STREET), ((u0, low), (u1, low), (u1, high), (u0, high)))
         if not yard: return
         def block(material, t, wide, d0, d1, y0, y1, skip=''):
             a, b = np.array(p(t, y0, d0)), np.array(p(t, y1, d1)); w = np.array((abs(out[1]), 0, abs(out[0]))) * wide / 2; s.box(material, tuple(np.minimum(a, b) - w), tuple(np.maximum(a, b) + w), 2.0, skip)
@@ -314,10 +314,22 @@ class City:
         self.tunnel_lamps = []   # Lamps that burn by day too: where each hangs.
         self.doors = []          # Rooms one walks into: which, where its door is in the street, and which way one looks who comes out of it (0 south, 180 north).
         self.services = []  # Where money buys something: what, where, and how near one has to be.
+        self.hides = []     # Houses as boxes one cannot see through: see `hiding`.
         self.slabs = []     # What stops things and is no box: triangles, three corners each, solid from the side they go round anticlockwise.
         self.sign = 0
     def origin(self, i, j): return street_x(i) + ROAD / 2 + WALK, j * STEP_Z + ROAD / 2 + WALK
     def solid(self, low, high): self.colliders.append(([round((a + b) / 2, 3) for a, b in zip(low, high)], [round(b - a, 3) for a, b in zip(low, high)]))
+    def hiding(self):
+        """The houses as what hides things: a hand within their walls, so that a sign on a wall is not taken for hidden by it; but where two
+        stand side by side both reach to where they meet, or one would see through between them. @return Lower and upper corners."""
+        for x0, z0, x1, z1, top in self.hides:
+            inset = 0.3 if is_bent((x0 + x1) / 2, (z0 + z1) / 2) else 0.15
+            def joined(at, axis, a, b):      # Whether other houses stand all along this side.
+                spans = sorted((o[1 - axis], o[3 - axis]) for o in self.hides if min(abs(o[axis] - at), abs(o[axis + 2] - at)) < 0.02 and o != (x0, z0, x1, z1, top)); reach = a
+                for low, high in spans: reach = max(reach, high) if low < reach + 0.02 else reach
+                return reach > b - 0.02
+            w, e, n, s = (0.0 if joined(at, axis, a, b) else inset for at, axis, a, b in ((x0, 0, z0, z1), (x1, 0, z0, z1), (z0, 1, x0, x1), (z1, 1, x0, x1)))
+            yield (x0 + w, -0.6, z0 + n), (x1 - e, top - 0.15, z1 - s)
     def slab(self, a, b, c, d, both=False):
         """Four corners of something flat that stops things: a deck one stands on, a railing one cannot walk through."""
         a, b, c, d = (tuple(round(float(v), 3) for v in p) for p in (a, b, c, d)); self.slabs += [(a, b, c), (a, c, d)]
@@ -327,12 +339,13 @@ class City:
     def finish(self, shape, name):
         """A model of the town. The pieces of road and of pavement become one model each, and the blocks wait for
         `settle`: every material of every model is a draw of its own in every frame it is in sight."""
+        shape = on_sheets(shape, name.startswith(('Block', 'Edge', 'Skyline', 'El', 'Station', 'TramWires')))
         for kind in ('Street', 'Walk'):
             if name.startswith(kind) and name != kind + 's': self.joined.setdefault(kind + 's', Shape()).add(shape); return
         if name.startswith(('Block', 'Edge')): self.held.append((shape, name)); return
         self.keep(shape, name)
     def keep(self, shape, name):
-        if name not in ('Land', 'Sea', 'Skyline', 'River', 'RiverWater', 'Quay', 'TramTrack', 'TramWires', 'Tunnel'): shape = bent(shape)
+        if not name.startswith(('RiverWater', 'Skyline')) and name not in ('Land', 'Sea', 'River', 'Quay', 'TramTrack', 'TramWires', 'Tunnel'): shape = bent(shape)
         shape.save('City/' + name); self.models.append(name)
     def pools(self):
         """The light each street lamp throws on the ground, as a picture laid under it: all of them one mesh, one draw.
@@ -384,7 +397,7 @@ class City:
         base = base or ({'R': 'homes', 'H': 'homes'}.get(kind) and {'red': 'homes1', 'brown': 'homes2', 'cream': 'homes3', 'dark': 'homes4', 'yellow': 'homes2', 'white': 'homes3', 'green': 'homes3'}[style]) or (f'gates{1 if style == "works" else 2}' if kind == 'W' else f'shops{rng.randint(1, 4)}')
         if kind == 'S' and rng.random() < 0.15 and style in ('red', 'brown', 'dark'): base = {'red': 'homes1', 'brown': 'homes2', 'dark': 'homes4'}[style]
         h = House(s, x0, z0, x1, z1, open_, style, base, floors, SIDES[style], rng); h.pitched = kind == 'H'; h.build(back)
-        self.solid((x0, -1, z0), (x1, h.top + 1, z1))
+        self.solid((x0, -1, z0), (x1, h.top + 1, z1)); self.hides.append((x0, z0, x1, z1, h.top))
         for name in open_:
             a, b, out = h.edges()[name]; long = math.dist(a, b); way = ((b[0] - a[0]) / long, (b[1] - a[1]) / long); at = lambda d: (a[0] + way[0] * d, a[1] + way[1] * d)
             if base.startswith('shops'):
@@ -714,6 +727,11 @@ class City:
         gate = z + deep + 4.8 * BAY; self.marks.update(heron=(m, z - 2.6), yard=(x + deep + 24, z + deep + 8), garage=(gx0 + 9, gz0 - 5), gate=(X + 2, gate))
 
     # --- streets ----------------------------------------------------------------------------------
+    def kerb(self, i, j):
+        """The edge of the pavement round a block, with rounded corners: clockwise as seen from above, from its south-east."""
+        half, r = ROAD / 2, 2.6; x0, z0, x1, z1 = street_x(i) + half, street_z(j) + half, street_x(i + 1) - half, street_z(j + 1) - half; ring = []
+        for cx, cz, a0 in ((x1 - r, z1 - r, 0), (x0 + r, z1 - r, 90), (x0 + r, z0 + r, 180), (x1 - r, z0 + r, 270)): ring += [(cx + r * math.cos(math.radians(a0 + a)), cz + r * math.sin(math.radians(a0 + a))) for a in range(0, 91, 18)]
+        return ring
     def streets(self):
         half = ROAD / 2
         for i in range(COLUMNS + 1):
@@ -728,8 +746,7 @@ class City:
         for j in range(ROWS):              # Pavements round each block, with rounded corners.
             for i in range(COLUMNS):
                 if LAYOUT[j][i] == 'V': continue      # The river has walks of its own.
-                s = Shape(); x0, z0 = x, z = street_x(i) + half, street_z(j) + half; x1, z1 = street_x(i + 1) - half, street_z(j + 1) - half; r = 2.6; ring = []
-                for cx, cz, a0 in ((x1 - r, z1 - r, 0), (x0 + r, z1 - r, 90), (x0 + r, z0 + r, 180), (x1 - r, z0 + r, 270)): ring += [(cx + r * math.cos(math.radians(a0 + a)), cz + r * math.sin(math.radians(a0 + a))) for a in range(0, 91, 18)]
+                s = Shape(); x0, z0 = x, z = street_x(i) + half, street_z(j) + half; x1, z1 = street_x(i + 1) - half, street_z(j + 1) - half; r = 2.6; ring = self.kerb(i, j)
                 stone = M['paving'] if LAYOUT[j][i] not in 'WRY' else M['slabs']; kerb = M['limestone']
                 for di, dj in ((0, 0), (1, 0), (0, 1), (1, 1)):      # Beyond the rounded kerb the crossing goes on into the corner.
                     cx, cz = (x1 - r if di else x0), (z1 - r if dj else z0); s.flat(M['asphalt' if i + di in MAIN_X or j + dj in MAIN_Z else 'setts'], cx, cz, cx + r, cz + r, 0.0, 4.0)
@@ -906,9 +923,9 @@ class City:
     # --- the edge of the world --------------------------------------------------------------------
     def river(self):
         """The Merrow and the East Channel, each between two walls of stone with a walk along each, and the bridges over them."""
-        s, water = Shape(), Shape()
-        for r in RIVERS: self.channel(s, water, r)
-        self.finish(s, 'River'); self.finish(water, 'RiverWater')
+        s = Shape()
+        for k, r in enumerate(RIVERS): water = Shape(); self.channel(s, water, r); self.finish(water, f'RiverWater{k}')      # Each by itself: from between them one sees neither.
+        self.finish(s, 'River')
     def channel(self, s, water, r):
         half = ROAD / 2; xw, xe = walls(r); north, south = -half - WALK, SIZE_Z + half; stone, cap, paving, steel = M['stone'], M['limestone'], M['paving'], M['steel']
         s.quad(stone, (xw, -4, south + 16), (xw, -4, NORTH - 40), (xw, KERB, NORTH - 40), (xw, KERB, south + 16), 4.0); s.quad(stone, (xe, -4, NORTH - 40), (xe, -4, south + 16), (xe, KERB, south + 16), (xe, KERB, NORTH - 40), 4.0)
@@ -1045,17 +1062,18 @@ class City:
                 House(s, x, z, x + 14, z + n, {'West': 'e', 'East': 'w'}[name], style, rng.choice(['homes1', 'homes2', 'homes4', 'shops2', 'gates2']), rng.randint(2, 5), SIDES[style], rng).build('')
             x0, x1 = (-half - WALK, -half) if name == 'West' else (W + half, W + half + WALK); s.box(M['slabs'], (x0, -0.05, -20), (x1, KERB, D + half), 3.0, 'b'); self.solid((x0, -1, -20), (x1, KERB, D + half)); e = x0 - 1 if name == 'West' else x1; self.solid((e, -1, -60), (e + 1, 20, D + 80))
             self.finish(s, 'Edge' + name)
-        s = Shape()                              # Towers far behind, that the haze takes half of.
+        towers = {'W': Shape(), 'E': Shape()}    # Towers far behind, that the haze takes half of. Those of each side by themselves: a box round both would hold every lamp of the town.
         for _ in range(60):
-            a = rng.uniform(-0.1, 1.25); side = rng.choice('WE'); far = rng.uniform(60, 260)
+            a = rng.uniform(-0.1, 1.25); side = rng.choice('WE'); far = rng.uniform(60, 260); s = towers[side]
             x, z = {'W': (-60 - far, a * D * 0.8), 'E': (W + 60 + far, a * D * 0.8)}[side]; w, d = rng.randint(6, 12) * BAY, rng.randint(6, 10) * BAY; f = rng.randint(4, 9)
             style = rng.choice(['stone', 'tower', 'brown', 'dark', 'yellow']); House(s, x, z, x + w, z + d, 'nsew', style, 'homes4', f, SIDES[style], rng).build()
-        self.finish(s, 'Skyline')
+        for side, s in towers.items(): self.finish(s, 'Skyline' + side)
 
     def build(self):
+        from . import marks      # Which looks into this module itself.
         for j in range(ROWS):
             for i in range(COLUMNS): self.block(i, j)
-        self.streets(); self.river(); self.tunnel(); self.tram(); self.elevated(); self.around(); self.pools(); self.settle()
+        self.streets(); self.river(); self.tunnel(); self.tram(); self.elevated(); self.around(); self.pools(); self.settle(); marks.lay(self)
         for kind, x, y, z, _ in self.props:      # Nothing stands where cars drive.
             i, j = min(range(COLUMNS + 1), key=lambda k: abs(street_x(k) - x)), min(range(ROWS + 1), key=lambda k: abs(street_z(k) - z)); west = sum(x > street_x(k) for k in range(COLUMNS + 1)) - 1
             inside = -ROAD / 2 < x < SIZE_X + ROAD / 2 and -ROAD / 2 < z < SIZE_Z + ROAD / 2 and y < 1.5; paved = 0 <= west < COLUMNS and link(west, j) == '-' and (west, j) not in GREENS

@@ -1,7 +1,7 @@
 # What there is of Last Tram
 
-Written 2026-12-23, brought up to date 2026-12-24. Everything here was tried on one machine, drawn by Mesa's software renderer (llvmpipe) on a
-virtual screen, never by a graphics card, and never heard through a loudspeaker.
+Written 2026-12-23, brought up to date 2026-12-25. Everything here was tried on one machine, drawn by Mesa's software renderer (llvmpipe) on a
+virtual screen, but for one measurement on a graphics card (below), and never heard through a loudspeaker.
 
 Pictures of it as it was on that day, drawn by the software renderer, are in [`pictures`](pictures): the menu, a
 crossing, a car from behind its wheel, the Blue Heron, the diner of 1938, the country, four chapters, and how
@@ -19,6 +19,10 @@ people walk.
   under it, the middle one of the Merrow of iron; and Market Street goes down between walls a block before the
   embankment, under the embankment and the river in a tube with lamps, and comes up on the Island. The town's cars use
   it as they use any street.
+- **What use leaves on the streets**: covers of the sewers, of the water and of Light & Power, coal holes, drains at the
+  kerb, cellar doors before the shops, gratings round the trees; tar in the cracks and over what was dug up, oil where
+  cars stand and down the middle of the lanes, worn paint where one crosses on foot; the Merrow Herald and other scraps
+  along the kerb, and dirt where a wall or a kerb meets the ground. All of it is one picture and one draw.
 - **Boats**: a tug with a coal barge in tow on each arm of the river, up one side and down the other, and a steamer
   far out on the lake.
 - **What money buys**, each with its sign on the map: a doctor at St. Bride's, who puts one right; Voss, who mends the
@@ -289,7 +293,10 @@ Judged from the pictures in `pictures`, which the software renderer drew exactly
   with the foot held down, and a cab fare is taken to its end by putting the cab where a driver would have brought
   it; none of that is somebody at the wheel. Each has a scene in `Scenes/Dev` that tries its
   rule; none has been played.
-- How fast the larger town is drawn. It has half as much again to draw as before.
+- How fast the town is drawn by a graphics card now. What stands behind houses is left out, and fronts, ledges, roofs,
+  things of the street and cars on rails share their pictures: where a free ride begins there are 95 draws by day where
+  there were some 200, in a lit shopping street at night 420 where there were 900. That is counted, not timed: the one
+  measurement on a card is older.
 
 - The roads out of town at night; the fast cars anywhere but on one straight street, where the Brannock reached 60
   metres a second.

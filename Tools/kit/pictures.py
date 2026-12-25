@@ -117,13 +117,16 @@ class Canvas:
         aged = grey + (self.colour - grey) * 0.68
         return aged * np.array([1.0, 0.985, 0.95]) * self.shade[..., None] * (1 + 0.025 * streaks + 0.03 * cloud)[..., None]
 
-    def save(self, name, half_maps=True, strength=1.0):
-        store(name + '.jpg', self.picture())
-        bumps = normal_map(self.depth + self.fine, 1 / self.scale, strength * 0.55)
+    def pictures(self, half_maps=True, strength=1.0):
+        """Colour; and half as large: how it leans; shade, roughness and metal; and what glows."""
+        colour = self.picture(); bumps = normal_map(self.depth + self.fine, 1 / self.scale, strength * 0.55)
         orm = np.dstack([self.shade, self.rough, self.metal])
         glow = self.glow
         if half_maps:
             half = lambda a: (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
             bumps, orm, glow = half(bumps), half(orm), half(glow)
+        return colour, bumps, orm, glow
+    def save(self, name, half_maps=True, strength=1.0):
+        colour, bumps, orm, glow = self.pictures(half_maps, strength); store(name + '.jpg', colour)
         store(name + '_n.jpg', bumps, 85); store(name + '_orm.jpg', orm, 80)
         if self.glow.max() > 0: store(name + '_e.jpg', glow, 80)

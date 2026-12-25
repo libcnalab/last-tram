@@ -11,14 +11,14 @@ import sys
 from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kit import boats, cards, cars, city, export, facades, fringe, ground, maps, meadow, music, play, prefabs, props, rail, railway, scenes, signs, sounds, weapons
+from kit import boats, cards, cars, city, export, facades, fringe, ground, maps, marks, meadow, music, play, prefabs, props, rail, railway, scenes, signs, sounds, weapons
 from kit.scenes import Asset, Scene
 
 def city_scene(town):
     """Scenes/City: the town itself, which the scenes of the game include."""
     s = Scene('City')
     models = s.add('Town')
-    for name in town.models: s.add(name, parent=models, ModelRenderer={'model': Asset(f'Models/City/{name}.glb'), 'castShadows': not name.startswith(('Street', 'Sea', 'Walk', 'TramTrack', 'Land', 'Skyline')), **({'getsWet': False} if name == 'Tunnel' else {'waves': 1.0} if name in ('Sea', 'RiverWater') else {})})
+    for name in town.models: s.add(name, parent=models, ModelRenderer={'model': Asset(f'Models/City/{name}.glb'), 'castShadows': not name.startswith(('Street', 'Marks', 'Sea', 'Walk', 'TramTrack', 'Land', 'Skyline')), **({'getsWet': False} if name in ('Tunnel', 'Marks') else {'waves': 1.0} if name.startswith(('Sea', 'RiverWater')) else {})})
     # What stops things: not a box for each wall and lamp, which the runtime would ask about one by one in every step,
     # but a few models made of all those boxes, one for each strip of the town from west to east.
     from kit.shapes import Material, Shape
@@ -49,6 +49,14 @@ def city_scene(town):
     solid = s.add('Solid')
     for k, shape in enumerate(strips):
         if shape.parts: shape.place().save(f'City/Solid{k}'); s.add(f'Solid {k}', parent=solid, ModelCollider={'model': Asset(f'Models/City/Solid{k}.glb')})
+    # What hides what: see `Occluder` in CNA Studio. Behind the first row of houses nothing is drawn.
+    walls = [Shape() for _ in strips]
+    for low, high in town.hiding():
+        x = (low[0] + high[0]) / 2; into = walls[min(max(int(x // city.STEP_X) + 1, 0), len(walls) - 1)].place()
+        if city.is_bent(x, (low[2] + high[2]) / 2): city.bent_box(into, plain, low, high)
+        else: into.box(plain, low, high, 50.0, 'b')
+    for k, shape in enumerate(walls):
+        if shape.parts: shape.place().save(f'City/Hides{k}'); s.add(f'Hides {k}', parent=solid, Occluder={'model': Asset(f'Models/City/Hides{k}.glb')})
     tube = s.add('Tunnel Lamps')      # Not among the lamps of the streets: these burn by day.
     for k, (x, y, z) in enumerate(town.tunnel_lamps): s.add(f'Tunnel Light {k}', (x, y, z), parent=tube, Light={'kind': 'Point', 'color': [255, 214, 150, 255], 'intensity': 2.4, 'range': 13.0, 'drawDistance': 130.0})
     # Rooms one walks into: each lies deep under its house, where nothing of the town is, and a door in the street and
@@ -57,7 +65,7 @@ def city_scene(town):
     built = rooms.make(); under = s.add('Rooms')
     for name, x, z, looks in town.doors:
         room = built[name]; rx, ry, rz = round(x - room.wide / 2, 2), -40.0, round(z - room.deep / 2, 2); here = s.add(name, (rx, ry, rz), parent=under)
-        s.add(name + ' Room', parent=here, ModelRenderer={'model': Asset(f'Models/Rooms/{name}.glb'), 'castShadows': False, 'getsWet': False}); s.add(name + ' Solid', parent=here, ModelCollider={'model': Asset(f'Models/Rooms/{name}Solid.glb')})
+        s.add(name + ' Room', parent=here, ModelRenderer={'model': Asset(f'Models/Rooms/{name}.glb'), 'castShadows': False, 'getsWet': False, 'drawDistance': 34.0}); s.add(name + ' Solid', parent=here, ModelCollider={'model': Asset(f'Models/Rooms/{name}Solid.glb')})
         for k, at in enumerate(room.lamps): s.add(f'{name} Lamp {k}', at, parent=here, Light={'kind': 'Point', 'color': [255, 214, 164, 255], 'intensity': 1.6, 'range': 8.0, 'drawDistance': 60.0})
         for who, called, px, pz, heading, idle in room.people: figures.person(s, who, (px, 0.05, pz), heading, parent=here, title=called, mind='Stand', idle=idle)
         for k, (kind, px, pz, reach) in enumerate(room.sold): s.add(f'{name} {kind}', (px, 0.1, pz), parent=here, G_Service={'kind': kind, 'reach': reach})
@@ -103,7 +111,7 @@ def city_scene(town):
 
 def main(words):
     every = not words
-    if every or 'pictures' in words: facades.all(); signs.make(); ground.make(); fringe.picture(); meadow.models(); rail.make(); railway.make(); maps.make()
+    if every or 'pictures' in words: facades.all(); signs.make(); ground.make(); marks.make(); facades.sheet('trims1'); facades.sheet('trims2'); fringe.picture(); meadow.models(); rail.make(); railway.make(); maps.make()
     if every or 'props' in words or 'city' in words or 'scenes' in words or 'cars' in words: props.make()
     if every or 'sounds' in words: sounds.make(); music.make()
     if every or 'city' in words or 'scenes' in words or 'cars' in words:
