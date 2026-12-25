@@ -39,8 +39,8 @@ it, only slower. More of them are in [`docs/pictures`](docs/pictures).
 | St. Bride's Hospital on the Island | Voss mends cars, and sells petrol |
 | ![A car goes up](docs/pictures/explosion.jpg) | ![The Blue Heron](docs/pictures/blue-heron.jpg) |
 | A car that is shot to pieces goes up | The Blue Heron, where five chapters begin |
-| ![A yard on washday](docs/pictures/yard.jpg) | ![In 1938, before the depot](docs/pictures/1938.jpg) |
-| A yard behind the houses, on washday | 1938, where the story is told from |
+| ![A yard on washday](docs/pictures/yard.jpg) | ![Gardens by the lake](docs/pictures/gardens.jpg) |
+| A yard behind the houses, on washday | Gardens at the north end of the town |
 | ![The town by night](docs/pictures/night-town.jpg) | ![Through the wheat](docs/pictures/wheat.jpg) |
 | The town by night | Through the wheat |
 | ![A night of rain](docs/pictures/rain-night.jpg) | ![A day of rain](docs/pictures/rain-day.jpg) |
