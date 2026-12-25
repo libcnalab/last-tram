@@ -87,6 +87,9 @@ people walk.
   floor of boards, casks, bales of cotton, coils of rope and a hand truck; all with one picture (`Tools/kit/docks.py`), and
   the crates and barrels of the yards with the same. The setts of the streets are as large as setts are, some twenty
   centimetres; they were twice that, and a street of them looked like a model.
+- **Yards that are yards**: old stones that cinders and earth have half covered, weeds in their joints and at the foot of
+  walls and fences, puddles, oil, and what the wind brought; grass stands round the feet of the trees too
+  (`Tools/kit/yards.py`). Counted against the town before all this, a frame has as many draws as it had.
 - **Homes that are lived in**: an iron rail at the steps of a house, and beside every other or third door two ash cans,
   geraniums in pots, a bicycle against the wall or a pram (`Tools/kit/homes.py`). Who walks into them stops.
 - **Nobody marches**: whoever sets off begins at a step of their own, and from a walk into a run the legs go on.

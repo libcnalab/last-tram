@@ -348,7 +348,7 @@ class Country:
         """A filling station with a canopy and two pumps, a diner beside it, and cabins behind."""
         x, y, z, heading = self.spot(*STATION); self.marks['station'] = (x + OX, y, z + OZ); s = Shape(); c = city.City(); rng = random.Random(5)
         self.services.append(('fuel', *self.within((x, y, z, heading), 7.0, 4.6)[:3], 9.0)); self.folk.append((self.within((x, y, z, heading), 1.0, 3.4, 90), 'Man2', 'Wait'))
-        s.flat(M['yard'], -16, -13, 22, 12, 0.03, 3.0)
+        s.flat(M['court'], -16, -13, 22, 12, 0.03, 6.0)
         c.colliders += homestead.store(s, -13.0, -9.0, -2.76, 1.24, rng, 'cream', 'diner', 'diner', False)
         for px in (3.0, 11.0):
             for pz in (-1.0, 5.0): s.box(M['plaster'], (px - 0.14, 0, pz - 0.14), (px + 0.14, 3.6, pz + 0.14), 1.0, 'b')

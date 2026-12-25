@@ -137,7 +137,7 @@ def wall(name):
     return _wall[name]
 SIGNS = Material('signs', 'Signs')
 GRAIN = {'setts': 1.9, 'tracks': 1.15}      # A stone of the street is as long as a hand and a half, not as an arm.
-M = {n: ground(n, grain=GRAIN.get(n, 1.0)) for n in ('asphalt', 'setts', 'tracks', 'paving', 'slabs', 'yard', 'grass', 'gravel', 'roof', 'slate', 'tar', 'brick', 'brick2', 'stone', 'limestone', 'concrete', 'plaster', 'planks', 'steel', 'rust', 'iron', 'awning1', 'awning2', 'awning3', 'rock', 'mud', 'panel')}
+M = {n: ground(n, grain=GRAIN.get(n, 1.0)) for n in ('asphalt', 'setts', 'tracks', 'paving', 'slabs', 'yard', 'court', 'grass', 'gravel', 'roof', 'slate', 'tar', 'brick', 'brick2', 'stone', 'limestone', 'concrete', 'plaster', 'planks', 'steel', 'rust', 'iron', 'awning1', 'awning2', 'awning3', 'rock', 'mud', 'panel')}
 RAIL = Material('rail', colour=(0.32, 0.31, 0.3), rough=0.35, metal=0.9)
 BLACK = Material('blackened', colour=(0.035, 0.036, 0.04), rough=0.6, metal=0.4)
 GILT = Material('gilt', colour=(0.55, 0.38, 0.14), rough=0.35, metal=0.9)
@@ -310,6 +310,7 @@ SIDES = {'red': 'brick', 'brown': 'brick2', 'dark': 'brick', 'yellow': 'brick2',
 
 class City:
     def __init__(self):
+        self.places = {}      # Of those models that do not lie about the middle of the world.
         self.models, self.colliders, self.props, self.lamps, self.marks, self.signals = [], [], [], [], {}, []
         self.flocks = []      # Where pigeons are: x, y, z, and how far round it.
         self.held, self.joined = [], {}      # Models that `settle` saves: see `finish`.
@@ -449,7 +450,7 @@ class City:
                 self.house(s, kind, x0, z + deep + at * BAY, x1, z + deep + (at + n) * BAY, side, rng); at += n + (1 if gap else 0)
         self.yard(s, x, z, rng, wide=block_w(i))
     def yard(self, s, x, z, rng, stuff=True, wide=BLOCK_W):
-        s.flat(M['yard'], x, z, x + wide, z + BLOCK_D, KERB, 3.0)
+        s.flat(M['court'], x, z, x + wide, z + BLOCK_D, KERB, 6.0)
         if stuff:
             for _ in range(7):
                 a, b = x + rng.uniform(15, wide - 15), z + rng.uniform(14.5, BLOCK_D - 14.5); self.prop(rng.choice(['crate', 'barrel', 'bin', 'crate2', 'barrels']), a, b, rng.uniform(0, 360))
@@ -520,7 +521,7 @@ class City:
                 w = n * BAY; w = min(w, X - x0); h = self.house(s, 'W', x0, z, x0 + w, Z - (0 if k != 1 else 4 * BAY), 'ns' + ('w' if k == 0 else '') + ('e' if k == 2 else ''), rng); self.sawtooth(s, h, rng)
                 board(s, names[(k + i) % 3], (x0 + w / 2, h.box[3] + 0.02), STREET + 0.1, (0, 1), 12.0, 0.24); board(s, names[(k + i) % 3], (x0 + w / 2, z - 0.02), STREET + 0.1, (0, -1), 12.0, 0.24)
                 for front, looks in ((z, -1), (h.box[3], 1)): docks.along(self, x0 + 1.0, x0 + w - 1.0, front, looks, f'docks {x0} {front}')
-            s.flat(M['yard'], x, z, X, Z, KERB, 3.0)
+            s.flat(M['court'], x, z, X, Z, KERB, 6.0)
             for _ in range(10): self.prop(rng.choice(['crate', 'barrel', 'crate2', 'barrels', 'crate']), rng.uniform(x + first * BAY + 2, x + (first + second - 1) * BAY), rng.uniform(Z - 9, Z - 1.5), rng.uniform(0, 360))
         elif kind == 'P': self.park(s, x, z, X, Z, rng, i, j)
         elif kind == 'C': self.church(s, x, z, X, Z, rng)
@@ -558,7 +559,7 @@ class City:
     def garage(self, s, x, z, X, Z, rng):
         """Voss Auto Repair: a hall with three doors to Quay Street and pumps before it; behind it a yard, and along the
         street to the north a row of shops, the gunsmith's among them."""
-        cx = (x + X) / 2; s.flat(M['yard'], x, z, X, Z, KERB, 3.0); deep = 5 * BAY
+        cx = (x + X) / 2; s.flat(M['court'], x, z, X, Z, KERB, 6.0); deep = 5 * BAY
         h = self.house(s, 'W', x + 5 * BAY, Z - 9 * BAY, X - 5 * BAY, Z, 'nsew', rng, 1, 'works', 'gates1'); self.sawtooth(s, h, rng); board(s, 'garage', (cx, Z + 0.02), STREET + 0.1, (0, 1), 12.0, 0.24)
         for k in range(8): self.prop(rng.choice(['tyre', 'barrel', 'crate', 'tyre']), rng.uniform(x + 2, x + 5 * BAY - 2), rng.uniform(Z - 9 * BAY, Z - 3), rng.uniform(0, 360))
         self.pumps(s, cx - 13.0, Z + WALK, 1); self.service('repair', cx + 12.0, Z + WALK + 2.6, 7.5); self.marks['garageVoss'] = (cx + 12.0, Z + WALK + 2.6)
@@ -695,7 +696,7 @@ class City:
 
     def depot(self, s, x, z, X, Z, rng):
         """Where the streetcars sleep: a long hall open to the west, and the yard before it."""
-        s.flat(M['yard'], x, z, X, Z, KERB, 3.0); x0, h = x + 24, 8.0; s.box(M['brick'], (x0, KERB, z + 1), (X, h, z + 1.6), 3.0, 'b'); s.box(M['brick'], (x0, KERB, Z - 1.6), (X, h, Z - 1), 3.0, 'b'); s.box(M['brick'], (X - 0.6, KERB, z + 1), (X, h, Z - 1), 3.0, 'b')
+        s.flat(M['court'], x, z, X, Z, KERB, 6.0); x0, h = x + 24, 8.0; s.box(M['brick'], (x0, KERB, z + 1), (X, h, z + 1.6), 3.0, 'b'); s.box(M['brick'], (x0, KERB, Z - 1.6), (X, h, Z - 1), 3.0, 'b'); s.box(M['brick'], (X - 0.6, KERB, z + 1), (X, h, Z - 1), 3.0, 'b')
         s.quad(wall('works'), (X + 0.02, 1.5, Z - 1), (X + 0.02, 1.5, z + 1), (X + 0.02, 6, z + 1), (X + 0.02, 6, Z - 1), ((0, 0.97), (4.6, 0.97), (4.6, 0.68), (0, 0.68)))
         for face, zz in ((1, Z - 0.98), (-1, z + 0.98)): p = [(x0, 1.5, zz), (X, 1.5, zz), (X, 6, zz), (x0, 6, zz)]; p = p if face > 0 else [p[1], p[0], p[3], p[2]]; s.quad(wall('works'), *p, ((0, 0.97), (4.6, 0.97), (4.6, 0.68), (0, 0.68)))
         self.solid((x0, -1, z + 1), (X, h, z + 1.6)); self.solid((x0, -1, Z - 1.6), (X, h, Z - 1)); self.solid((X - 0.6, -1, z + 1), (X, h, Z - 1)); n = 4; d = (Z - z - 2) / n

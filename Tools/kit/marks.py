@@ -16,7 +16,7 @@ STRIPS = {'gutter': 0.64, 'foot': 0.64, 'drip': 1.1, 'line': 0.16}; ALONG = 102.
 # Everything else: how large it is in metres, and pixels to a metre.
 CELLS = {'sewer': (0.86, 0.86, 300), 'power': (0.86, 0.86, 300), 'water': (0.42, 0.42, 300), 'coal': (0.46, 0.46, 300), 'drain': (0.95, 0.5, 300), 'hatch': (1.7, 1.3, 230), 'grate': (1.2, 1.2, 230),
          'patch1': (2.6, 1.7, 130), 'patch2': (3.4, 1.3, 130), 'crack1': (5.0, 0.9, 110), 'crack2': (4.2, 1.1, 110), 'oil1': (1.3, 1.3, 150), 'oil2': (1.0, 1.0, 150),
-         'news1': (0.42, 0.58, 330), 'news2': (0.6, 0.44, 330), 'bits': (0.8, 0.8, 200), 'leaves': (1.8, 1.8, 130)}
+         'news1': (0.42, 0.58, 330), 'news2': (0.6, 0.44, 330), 'bits': (0.8, 0.8, 200), 'leaves': (1.8, 1.8, 130), 'puddle': (2.4, 1.6, 100)}
 PLACES = {}
 def _pack():
     y = 0
@@ -116,6 +116,11 @@ def _bits(c):
         x, y, a = c.rng.uniform(-0.33, 0.33), c.rng.uniform(-0.33, 0.33), c.rng.uniform(0, 3.14); w, h = [(0.035, 0.024), (0.021, 0.005), (0.026, 0.002)][k % 3]; w, h = w * c.rng.uniform(0.6, 1.3), h * c.rng.uniform(0.8, 1.2); u, v = (c.x - x) * math.cos(a) + (c.y - y) * math.sin(a), -(c.x - x) * math.sin(a) + (c.y - y) * math.cos(a)
         here = c.edge(np.minimum(w - np.abs(u), h - np.abs(v)) + 0.002); c.paint(here, [(0.72, 0.69, 0.6), (0.74, 0.7, 0.62), (0.46, 0.34, 0.2)][k % 3]); c.alpha = np.maximum(c.alpha, here * 0.95)
 
+def _puddle(c):
+    """What the last rain left: as smooth as glass, dark, and with earth that is wet round it."""
+    far = np.hypot(c.x / 1.0, c.y / 0.62) + 0.16 * c.noise(0.24) + 0.03 * c.noise(0.05); water = np.clip((0.72 - far) / 0.05, 0, 1); wet = np.clip((0.95 - far) / 0.22, 0, 1); c.paint(np.ones_like(far), (0.07, 0.062, 0.053), 0.6); c.paint(water, (0.045, 0.043, 0.04), 0.07)
+    c.alpha = np.maximum(wet * 0.45, water * 0.82) * np.clip((np.minimum(1.2 - np.abs(c.x), 0.8 - np.abs(c.y))) / 0.1, 0, 1)
+
 def _leaves(c):
     c.colour[:] = (0.33, 0.26, 0.12)
     for _ in range(70):
@@ -136,7 +141,7 @@ def make():
     colour, alpha = np.full((HIGH, WIDE, 3), 0.1), np.zeros((HIGH, WIDE)); height, rough = np.zeros((HIGH, WIDE)), np.full((HIGH, WIDE), 0.95); metres = np.full((HIGH, WIDE), 0.01)
     draw = {'sewer': lambda c: _cover(c, 0.36, ['PORT MERROW', 'SEWERS'], 0.062), 'power': lambda c: _cover(c, 0.36, ['LIGHT', '& POWER'], 0.085), 'water': lambda c: _cover(c, 0.15, ['WATER'], 0.055), 'coal': lambda c: _cover(c, 0.17, [], 0), 'drain': _drain, 'hatch': _hatch, 'grate': _grate,
             'patch1': lambda c: _patch(c, 1.2, 0.75), 'patch2': lambda c: _patch(c, 1.6, 0.55), 'crack1': lambda c: _crack(c, 2.4, 3), 'crack2': lambda c: _crack(c, 2.0, 5), 'oil1': lambda c: _oil(c, 0.5), 'oil2': lambda c: _oil(c, 0.34),
-            'news1': lambda c: _news(c, 0.19, 0.27, 'The Merrow Herald', 4), 'news2': lambda c: _news(c, 0.28, 0.2, 'The Merrow Herald', 6), 'bits': _bits, 'leaves': _leaves}
+            'news1': lambda c: _news(c, 0.19, 0.27, 'The Merrow Herald', 4), 'news2': lambda c: _news(c, 0.28, 0.2, 'The Merrow Herald', 6), 'bits': _bits, 'leaves': _leaves, 'puddle': _puddle}
     for k, (name, (x, y, w, h)) in enumerate(PLACES.items()):
         c = Cell(name, 700 + k); _strip(name, c) if name in STRIPS else draw[name](c)
         # Round each lies its own colour with nothing of it to be seen: what is seen from afar is a mean over its neighbours.
@@ -209,4 +214,5 @@ def lay(c):
         if not kind.startswith('streettree') or min(abs(z - town.street_z(j)) for j in range(town.ROWS + 1)) < half: continue
         rng = random.Random(int(x * 7 + z * 13)); m.put('grate', x, z, 0, ON_WALK + 0.002)
         if rng.random() < 0.6: m.put('leaves', x + rng.uniform(-0.5, 0.5), z + rng.uniform(-0.4, 0.4), rng.uniform(0, 360), ON_WALK + 0.005)
-    c.keep(m.shape, 'Marks')
+    from . import yards      # Which looks into the town too.
+    yards.lay(c, m); c.keep(m.shape, 'Marks')

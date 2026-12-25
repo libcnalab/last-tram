@@ -12,14 +12,14 @@ import sys
 from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kit import beasts, boats, cards, cars, city, export, facades, fringe, ground, homestead, icon, maps, marks, meadow, music, play, prefabs, props, rail, railway, scenes, signs, sounds, weapons
+from kit import beasts, boats, cards, cars, city, export, facades, fringe, ground, homestead, icon, maps, marks, meadow, music, play, prefabs, props, rail, railway, scenes, signs, sounds, weapons, yards
 from kit.scenes import Asset, Scene
 
 def city_scene(town):
     """Scenes/City: the town itself, which the scenes of the game include."""
     s = Scene('City')
     models = s.add('Town')
-    for name in town.models: s.add(name, parent=models, ModelRenderer={'model': Asset(f'Models/City/{name}.glb'), 'castShadows': not name.startswith(('Street', 'Marks', 'Sea', 'Walk', 'TramTrack', 'Land', 'Skyline')), **({'getsWet': False} if name in ('Tunnel', 'Marks') else {'waves': 1.0} if name.startswith(('Sea', 'RiverWater')) else {})})
+    for name in town.models: s.add(name, town.places.get(name, (0, 0, 0)), parent=models, ModelRenderer={'model': Asset(f'Models/City/{name}.glb'), 'castShadows': not name.startswith(('Street', 'Marks', 'Sea', 'Walk', 'TramTrack', 'Land', 'Skyline', 'Weeds')), **({'drawDistance': 95.0} if name.startswith('Weeds') else {}), **({'getsWet': False} if name in ('Tunnel', 'Marks') else {'waves': 1.0} if name.startswith(('Sea', 'RiverWater')) else {})})
     # What stops things: not a box for each wall and lamp, which the runtime would ask about one by one in every step,
     # but a few models made of all those boxes, one for each strip of the town from west to east.
     from kit.shapes import Material, Shape
@@ -117,7 +117,7 @@ def city_scene(town):
 
 def main(words):
     every = not words
-    if every or 'pictures' in words: facades.all(); signs.make(); ground.make(); homestead.pictures(); marks.make(); icon.make(); facades.sheet('trims1'); facades.sheet('trims2'); fringe.picture(); meadow.models(); rail.make(); railway.make(); maps.make()
+    if every or 'pictures' in words: facades.all(); signs.make(); ground.make(); yards.court(); homestead.pictures(); marks.make(); icon.make(); facades.sheet('trims1'); facades.sheet('trims2'); fringe.picture(); meadow.models(); rail.make(); railway.make(); maps.make()
     if every or 'props' in words or 'city' in words or 'scenes' in words or 'cars' in words: props.make()
     if every or 'sounds' in words: sounds.make(); music.make()
     if every or 'city' in words or 'scenes' in words or 'cars' in words:
