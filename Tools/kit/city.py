@@ -5,7 +5,7 @@ East is +x, south is +z, metres. The streets lie on a grid; `LAYOUT` says what s
 import json, math, random
 import numpy as np
 from . import signs, wares, windows
-from .facades import BAY, FLOOR, HIGH, STREET, WIDE
+from .facades import BACKDOOR, BACKS, BARRED, HATCH, WINDOW, back_uv, BAY, FLOOR, HIGH, STREET, WIDE
 from .shapes import Material, Shape
 
 ROAD, WALK, KERB = 12.0, 4.0, 0.15           # The road between kerbs, the pavement on each side, and how high it is.
@@ -147,7 +147,7 @@ class House:
     """Walls, a ledge, a roof. `x0..z1` from corner to corner; `open_` the sides that look at a street."""
     def __init__(self, s, x0, z0, x1, z1, open_, style, base, floors, side='brick', rng=None):
         self.s, self.box, self.open, self.style, self.base, self.floors, self.side, self.rng = s, (x0, z0, x1, z1), open_, style, base, floors, side, rng or random.Random(0)
-        self.top = STREET + floors * FLOOR
+        self.top = STREET + floors * FLOOR; self.pitched = False      # Whether `City.gable` puts tiles on it.
     def edges(self):
         x0, z0, x1, z1 = self.box
         return {'s': ((x0, z1), (x1, z1), (0, 1)), 'n': ((x1, z0), (x0, z0), (0, -1)), 'e': ((x1, z1), (x1, z0), (1, 0)), 'w': ((x0, z0), (x0, z1), (-1, 0))}
@@ -164,10 +164,29 @@ class House:
                 blind = back != 'all' and name not in back
                 if blind: s.quad(M[self.side], p(0, 0), p(1, 0), p(1, self.top), p(0, self.top), 3.0)
                 else:
-                    s.quad(M[self.side], p(0, 0), p(1, 0), p(1, STREET), p(0, STREET), 3.0)
+                    self.back(name, long, p, out)
                     s.quad(wall(self.style), p(0, STREET), p(1, STREET), p(1, self.top), p(0, self.top), ((0, 0), (long / WIDE, 0), (long / WIDE, -self.floors / 3), (0, -self.floors / 3)))
         self.ledges(); self.roof()
         return self
+    def back(self, name, long, p, out):
+        """The ground floor towards the yard or a neighbour: bay by bay a window, a hatch, and a door where the yard is."""
+        s = self.s
+        if self.base.startswith('gates'): s.quad(wall(self.base), p(0, 0), p(1, 0), p(1, STREET), p(0, STREET), ((0, 1), (long / WIDE, 1), (long / WIDE, 0), (0, 0))); return
+        if self.style not in BACKS: s.quad(M[self.side], p(0, 0), p(1, 0), p(1, STREET), p(0, STREET), 3.0); return
+        r = random.Random(f'{self.box} {name}'); n = max(1, round(long / BAY)); yard = {'n': 's', 's': 'n', 'e': 'w', 'w': 'e'}[name] in self.open; door = r.randrange(n) if n < 3 else r.randrange(1, n - 1)
+        for k in range(n):
+            kind = BACKDOOR if yard and k == door else r.choice([BARRED, WINDOW, WINDOW, HATCH] if yard else [WINDOW, WINDOW, BARRED]); u0, u1, low, high = back_uv(self.style, kind)
+            s.quad(wall('backs'), p(k / n, 0), p((k + 1) / n, 0), p((k + 1) / n, STREET), p(k / n, STREET), ((u0, low), (u1, low), (u1, high), (u0, high)))
+        if not yard: return
+        def block(material, t, wide, d0, d1, y0, y1, skip=''):
+            a, b = np.array(p(t, y0, d0)), np.array(p(t, y1, d1)); w = np.array((abs(out[1]), 0, abs(out[0]))) * wide / 2; s.box(material, tuple(np.minimum(a, b) - w), tuple(np.maximum(a, b) + w), 2.0, skip)
+        t = (door + 0.5) / n; block(M['concrete'], t, 1.5, 0.0, 0.42, KERB - 0.05, 0.2 + KERB * 0.4, 'b')
+        e = 1 - 0.22 / long; s.rod(BLACK, p(e, 0.1, 0.09), p(e, self.top - 0.1, 0.09), 0.05, 5)      # From the gutter down.
+        if self.style in ('white', 'green'):      # A porch, with a roof on two posts.
+            block(M['planks'], t, 2.9, 0.0, 1.7, KERB - 0.05, 0.34, 'b'); block(M['planks'], t, 1.3, 1.7, 2.05, KERB - 0.05, 0.2, 'b'); q = 1.35 / long
+            for side in (-q, q): block(M['plaster'], t + side, 0.11, 1.52, 1.63, 0.34, 2.72, 'tb')
+            q = 1.6 / long; roof = [p(t - q, 2.68, 1.85), p(t + q, 2.68, 1.85), p(t + q, 3.3, 0.0), p(t - q, 3.3, 0.0)]; s.quad(M['roof'], *roof, 2.4); under = [np.array(v) - (0, 0.1, 0) for v in roof]; s.quad(M['planks'], under[1], under[0], under[3], under[2], 2.0); s.quad(M['plaster'], under[0], under[1], roof[1], roof[0], 2.0)
+            for one, two in ((0, 3), (2, 1)): s.quad(M['plaster'], under[two], under[one], roof[one], roof[two], 2.0)
     def along(self, name, y, profile, material, metres=2.0, ends=True):
         """A ledge along one side: a profile of (out, up) from the wall."""
         a, b, out = self.edges()[name]; out3, way = np.array((out[0], 0, out[1])), np.array((b[0] - a[0], 0, b[1] - a[1])); long = np.linalg.norm(way); way = way / long
@@ -190,6 +209,7 @@ class House:
         profile = [[(0, -0.5), (0.12, -0.5), (0.12, -0.3), (0.2, -0.25), (0.2, 0.0), (0.0, 0.0)],
                    [(0, -1.1), (0.1, -1.05), (0.1, -0.7), (0.22, -0.62), (0.3, -0.35), (0.62, -0.28), (0.68, -0.05), (0.68, 0.02), (0, 0.12)],
                    [(0, -0.9), (0.14, -0.86), (0.14, -0.5), (0.45, -0.4), (0.5, -0.12), (0.5, 0.0), (0.0, 0.1)]][kind]
+        if self.pitched: kind, profile = 0, [(0, -1.02), (0.05, -1.0), (0.07, -0.62), (0.14, -0.56), (0.14, -0.4), (0.0, -0.4)]      # Below the eaves, not through them.
         for name in self.open:
             self.along(name, top, profile, metal)
             self.along(name, STREET, [(0, -0.12), (0.16, -0.08), (0.18, 0.06), (0, 0.16)], M['limestone'] if metal is BLACK else metal)
@@ -201,7 +221,8 @@ class House:
                     hi = (x + w if out[1] else max(x, x + out[0] * 0.42), top - 0.32, z + w if out[0] else max(z, z + out[1] * 0.42))
                     self.s.box(metal, lo, hi, 2.0, 't')
     def roof(self):
-        s, r = self.s, self.rng; x0, z0, x1, z1 = self.box; top = self.top; wide = r.uniform(0.5, 1.0); y = top - 0.05
+        # Under tiles there is no parapet and no hut over the stairs. The dice are thrown all the same: what stands round the house comes of them.
+        s, r = Shape() if self.pitched else self.s, self.rng; x0, z0, x1, z1 = self.box; top = self.top; wide = r.uniform(0.5, 1.0); y = top - 0.05
         s.flat(M['tar'], x0, z0, x1, z1, y, 5.0)
         t = 0.28; up = top + wide
         for box in (((x0, y, z0), (x1, up, z0 + t)), ((x0, y, z1 - t), (x1, up, z1)), ((x0, y, z0 + t), (x0 + t, up, z1 - t)), ((x1 - t, y, z0 + t), (x1, up, z1 - t))): s.box(M[self.side], *box, 3.0, 'b')
@@ -362,7 +383,7 @@ class City:
         floors = floors or {'R': rng.randint(3, 4), 'S': rng.randint(2, 4), 'D': rng.randint(5, 9), 'H': 1, 'W': rng.randint(1, 2)}[kind]
         base = base or ({'R': 'homes', 'H': 'homes'}.get(kind) and {'red': 'homes1', 'brown': 'homes2', 'cream': 'homes3', 'dark': 'homes4', 'yellow': 'homes2', 'white': 'homes3', 'green': 'homes3'}[style]) or (f'gates{1 if style == "works" else 2}' if kind == 'W' else f'shops{rng.randint(1, 4)}')
         if kind == 'S' and rng.random() < 0.15 and style in ('red', 'brown', 'dark'): base = {'red': 'homes1', 'brown': 'homes2', 'dark': 'homes4'}[style]
-        h = House(s, x0, z0, x1, z1, open_, style, base, floors, SIDES[style], rng).build(back)
+        h = House(s, x0, z0, x1, z1, open_, style, base, floors, SIDES[style], rng); h.pitched = kind == 'H'; h.build(back)
         self.solid((x0, -1, z0), (x1, h.top + 1, z1))
         for name in open_:
             a, b, out = h.edges()[name]; long = math.dist(a, b); way = ((b[0] - a[0]) / long, (b[1] - a[1]) / long); at = lambda d: (a[0] + way[0] * d, a[1] + way[1] * d)
@@ -414,7 +435,52 @@ class City:
         if stuff:
             for _ in range(7):
                 a, b = x + rng.uniform(15, wide - 15), z + rng.uniform(14.5, BLOCK_D - 14.5); self.prop(rng.choice(['crate', 'barrel', 'bin', 'crate2', 'barrels']), a, b, rng.uniform(0, 360))
+            self.backyard(s, x + 5 * BAY, z + 5 * BAY, x + wide - 5 * BAY, z + BLOCK_D - 5 * BAY, random.Random(f'yard {x} {z}'))
+    def backyard(self, s, x0, z0, x1, z1, rng):
+        """Fences from the back walls some way into the yard, sheds against the walls, and washing on lines from a tall pole."""
+        m, n = (z0 + z1) / 2, max(2, int((x1 - x0) / 11)); wide = (x1 - x0) / n
+        def upright(a, b, high):      # Planks between posts.
+            lo, hi = (min(a[0], b[0]) - 0.03, KERB, min(a[1], b[1]) - 0.03), (max(a[0], b[0]) + 0.03, KERB + high, max(a[1], b[1]) + 0.03); s.box(M['planks'], lo, hi, 1.9, 'b'); self.solid(lo, hi)
+            for k in range(int(math.dist(a, b) / 2.2) + 1): t = min(k * 2.2 / math.dist(a, b), 1.0); x, z = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t; s.box(M['planks'], (x - 0.07, KERB, z - 0.07), (x + 0.07, KERB + high + 0.12, z + 0.07), 1.0, 'b')
+        for back, way in ((z0, 1), (z1, -1)):
+            for k in range(1, n):
+                if rng.random() < 0.75: x = x0 + k * wide + rng.uniform(-1.5, 1.5); upright((x, back + way * 0.05), (x, back + way * rng.uniform(4.0, 6.5)), rng.uniform(1.6, 2.0))
+            for k in range(n):
+                if rng.random() < 0.55: self.shed(s, x0 + (k + rng.choice((0.25, 0.7))) * wide, back, way, rng)
+        if z1 - z0 > 25.5 and z1 - z0 < 25.7:      # The lines are as long as from the pole to the walls.
+            for k in range(1 if x1 - x0 < 34 else 2): self.prop(rng.choice(['washing', 'washing2']), x0 + (x1 - x0) * ((0.5,) if x1 - x0 < 34 else (0.27, 0.73))[k] + rng.uniform(-1, 1), m, 0)
 
+    def shed(self, s, x, back, way, rng):
+        """For tools, and for what else nobody throws away. @param back The wall it stands before. @param way Which way its door looks: 1 south, -1 north."""
+        w, d, h = rng.uniform(2.0, 2.8), rng.uniform(1.6, 2.1), 2.15; near, far = back + way * 0.9, back + way * (0.9 + d); lo, hi = min(near, far), max(near, far)
+        s.box(M['planks'], (x - w / 2, KERB, lo), (x + w / 2, KERB + h, hi), 1.9, 'tb'); s.box(M['panel'], (x - 0.4, KERB, far - 0.03 if way > 0 else far - 0.02), (x + 0.4, KERB + 1.85, far + 0.02 if way > 0 else far + 0.03), 1.4, 'b')
+        up, down = KERB + h + 0.5, KERB + h - 0.02; roof = [(x - w / 2 - 0.15, down, far + way * 0.25), (x + w / 2 + 0.15, down, far + way * 0.25), (x + w / 2 + 0.15, up, near - way * 0.15), (x - w / 2 - 0.15, up, near - way * 0.15)]; roof = roof if way > 0 else [roof[1], roof[0], roof[3], roof[2]]
+        s.quad(M['iron'], *roof, 1.6); s.quad(M['iron'], roof[1], roof[0], roof[3], roof[2], 1.6)
+        for side in (-1, 1):      # What closes it between the wall and the slope of its roof.
+            e = x + side * w / 2; tri = [(e, KERB + h, near), (e, KERB + h, far), (e, up, near)]; tri = tri if side * way < 0 else tri[::-1]; s.soup(M['planks'], tri, [(side, 0, 0)] * 3, [(q[2] / 1.9, -q[1] / 1.9) for q in tri])
+        e = [(x - w / 2, KERB + h, near), (x + w / 2, KERB + h, near), (x + w / 2, up, near), (x - w / 2, up, near)]; s.quad(M['planks'], *(e if way < 0 else [e[1], e[0], e[3], e[2]]), 1.9)
+        self.solid((x - w / 2, KERB, lo), (x + w / 2, KERB + h + 0.3, hi))
+    def gardens(self, s, x0, z0, x1, z1, plots, rng):
+        """Behind houses that stand alone: a fence between neighbours, beds of cabbages, a shed, washing. @param plots Where one garden ends and the next begins."""
+        m = (z0 + z1) / 2; soil, green = M['mud'], Material('cabbage', colour=(0.075, 0.15, 0.05), rough=0.8)
+        def pickets(a, b):
+            n = max(2, round(math.dist(a, b) / 0.34)); d = np.subtract(b, a) / n
+            for y in (0.3, 0.78): s.rod(M['planks'], (a[0], KERB + y, a[1]), (b[0], KERB + y, b[1]), 0.03, 4)
+            for k in range(n + 1): x, z = np.add(a, d * k); post = k % 7 == 0; w = 0.05 if post else 0.022; s.box(M['planks'], (x - w, KERB, z - w), (x + w, KERB + (1.12 if post else 0.98), z + w), 1.0, 'b')
+            self.solid((min(a[0], b[0]) - 0.05, KERB, min(a[1], b[1]) - 0.05), (max(a[0], b[0]) + 0.05, KERB + 1.0, max(a[1], b[1]) + 0.05))
+        gate = rng.uniform(0.25, 0.7); edges = [x0, *plots, x1]
+        for a, b in zip(edges, edges[1:]): g = a + (b - a) * gate; pickets((a, m), (g, m)); pickets((g + 1.3, m), (b, m))
+        for x in plots:
+            for wall_, way in ((z0, 1), (z1, -1)): pickets((x, wall_ + way * 0.4), (x, m - way * 0.02))
+        for a, b in zip(edges, edges[1:]):
+            for wall_, way in ((z0, 1), (z1, -1)):
+                left = rng.random() < 0.5
+                if rng.random() < 0.6 and b - a > 9: self.shed(s, a + 1.9 if left else b - 1.9, m, -way, rng)
+                if rng.random() < 0.75 and b - a > 8:
+                    w = min(4.2, (b - a) * 0.4); bx = (b - 0.8 - w) if left else a + 0.8; bz = wall_ + way * rng.uniform(4.5, 5.5); lo, hi = min(bz, bz + way * 3.0), max(bz, bz + way * 3.0); s.box(soil, (bx, KERB, lo), (bx + w, KERB + 0.09, hi), 1.4, 'b')
+                    for row in range(4):
+                        for k in range(int(w / 0.55)):
+                            if rng.random() < 0.88: r = rng.uniform(0.12, 0.19); s.lathe(green, [(0.0, r * 0.5), (r * 0.7, r), (r * 1.3, r * 0.6), (r * 1.4, 0.0)], 6, (bx + 0.3 + k * 0.55, KERB + 0.08, lo + 0.38 + row * 0.74))
     def block(self, i, j):
         kind, rng = LAYOUT[j][i], random.Random(i * 31 + j * 977 + 5); s = Shape(); x, z = self.origin(i, j); X, Z = x + block_w(i), z + BLOCK_D
         if kind in 'RSD': self.rim(s, i, j, kind, rng)
@@ -428,6 +494,7 @@ class City:
                     s.flat(M['slabs'], d - 0.8, min(z0 + (4 * BAY if side == 's' else 0), e), d + 0.8, max(z0 + (4 * BAY if side == 's' else 0), e), KERB + 0.02, 2.0)
                     for _ in range(2): self.prop(rng.choice(['tree', 'tree2', 'bush']), x0 + w + rng.uniform(2, 5), z0 + rng.uniform(0, 10), rng.uniform(0, 360))
             for zz in (z + 0.4, Z - 0.4): self.fence(s, x + 0.3, zz, X - 0.3, zz)
+            self.gardens(s, x + 1.0, z + 5 + 4 * BAY, X - 1.0, Z - 5 - 4 * BAY, [x + 3.5 + wide + (k + 0.5) * pitch - wide / 2 for k in range(count - 1)], random.Random(f'garden {i} {j}'))
         elif kind == 'W':
             first, second = round(WIDTHS[i] * 11 / 28), round(WIDTHS[i] * 8 / 28)      # Three sheds side by side, as wide between them as the block.
             rows = [(x, first), (x + first * BAY + 1.6, second), (x + (first + second) * BAY + 3.2, WIDTHS[i] - first - second)]; names = ['cannery', 'storage', 'rourke']
@@ -488,14 +555,24 @@ class City:
 
 
     def gable(self, s, h):
-        x0, z0, x1, z1 = h.box; y = h.top - 0.1; m = (z0 + z1) / 2; up = 3.4; e = 0.7
+        x0, z0, x1, z1 = h.box; y = h.top + 0.03; m = (z0 + z1) / 2; up = 3.4; e = 0.7
         for a, b, flip in ((z1 + e, m, False), (z0 - e, m, True)):
             d = y - e * up / (z1 - m); p = [(x0 - 0.5, d, a), (x1 + 0.5, d, a), (x1 + 0.5, y + up, b), (x0 - 0.5, y + up, b)]
             if flip: p = [p[1], p[0], p[3], p[2]]
             s.quad(M['roof'], *p, 2.4); q = [np.array(v) - (0, 0.14, 0) for v in p]; s.quad(M['planks'], q[1], q[0], q[3], q[2], 2.0); s.quad(M['plaster'], q[0], q[1], p[1], p[0], 2.0)
         for x, n in ((x0, -1), (x1, 1)):
-            t = [(x, y, z0), (x, y, z1), (x, y + up, m)]; t = t if n < 0 else t[::-1]
-            s.soup(M['plaster'], t, [(n, 0, 0)] * 3, [(p[2] / 3, -p[1] / 3) for p in t])
+            if h.style not in ('white', 'green'):
+                t = [(x, y, z0), (x, y, z1), (x, y + up, m)]; t = t if n < 0 else t[::-1]
+                s.soup(M['plaster'], t, [(n, 0, 0)] * 3, [(p[2] / 3, -p[1] / 3) for p in t]); continue
+            # Boards like those below, of the part of their picture that has no window in it, and a window under the roof.
+            cloth, strip, k, a = wall(h.style), 1.28, 0, (z1 - z0) / 2
+            while k * strip < up - 0.01:
+                lo, hi = k * strip, min((k + 1) * strip, up); ends = [(lo, a * (1 - lo / up)), (hi, a * (1 - hi / up))]; k += 1; f = lambda y0, half: ((x, y + y0, m - half * n * -1), (x, y + y0, m + half * n * -1))
+                (c0, c1), (d0, d1) = f(*ends[0]), f(*ends[1]); uv = lambda p: ((p[2] - z0) / WIDE * -n, (4.0 - (p[1] - y - lo)) / (3 * FLOOR))
+                for t in ((c0, c1, d1), (c0, d1, d0)):
+                    if np.linalg.norm(np.cross(np.subtract(t[1], t[0]), np.subtract(t[2], t[0]))) > 1e-6: s.soup(cloth, t, [(n, 0, 0)] * 3, [uv(p) for p in t])
+            w, low, high = 0.62, y + 0.5, y + 2.28; left, right = (m + w, m - w) if n > 0 else (m - w, m + w); u0, u1, v0, v1 = (0.5 * BAY - 0.64) / WIDE, (0.5 * BAY + 0.64) / WIDE, 2.63 / (3 * FLOOR), 0.62 / (3 * FLOOR)
+            s.quad(cloth, (x + n * 0.03, low, left), (x + n * 0.03, low, right), (x + n * 0.03, high, right), (x + n * 0.03, high, left), ((u0, v0), (u1, v0), (u1, v1), (u0, v1)))
         s.box(M['brick2'], (x0 + 1.4, y, m - 0.9), (x0 + 2.2, y + up + 1.1, m - 0.2), 2.0, 'b')
     def fence(self, s, x0, z0, x1, z1, high=1.0):
         n = max(1, round(math.dist((x0, z0), (x1, z1)) / 2.4))

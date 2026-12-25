@@ -165,6 +165,48 @@ def gates(name, brick, metres, seed, tint):
         for y in (1.1, 2.7, 4.3): c.paint(x, y, 4.1, 0.14, (0.14, 0.14, 0.14), 0.02, 0.6, metal=0.4)
     c.save('Facades/' + name)
 
+# What a house has at the ground towards its yard, and at its sides. All of them are one picture, a row for each wall, so a
+# block has one more draw for them and not one for every colour of brick. Every row has four bays, each of which can stand
+# beside any other: a window with bars, the back door, a window without, and a small one high up over the hatch for the coal.
+BACKS = ['red', 'brown', 'dark', 'yellow', 'cream', 'stone', 'tower', 'white', 'green']
+BARRED, BACKDOOR, WINDOW, HATCH = range(4)
+def back_uv(style, bay):
+    """The corner of a bay in the picture: left, right, bottom, top."""
+    row, inset = BACKS.index(style), 0.03; return bay / 4, (bay + 1) / 4, (row + 1 - inset / STREET) / len(BACKS), (row + inset / STREET) / len(BACKS)
+def backs(name):
+    c, rng = Canvas(WIDE, STREET * len(BACKS), 90), random.Random(51)
+    rows = [('red_brick_03', 1.5, (1.15, 0.95, 0.9), (0.16, 0.2, 0.15)), ('brick_wall_006', 2.4, (0.62, 0.5, 0.44), (0.2, 0.1, 0.06)), ('red_brick_03', 1.5, (0.72, 0.62, 0.62), (0.2, 0.22, 0.2)), ('yellow_bricks', 1.8, (1.12, 0.98, 0.78), (0.24, 0.13, 0.07)),
+            ('plastered_wall_02', 3.0, (0.9, 0.86, 0.76), (0.16, 0.24, 0.24)), ('brick_wall_006', 2.4, (0.85, 0.8, 0.74), (0.12, 0.13, 0.12)), ('plastered_wall_02', 3.0, (0.72, 0.62, 0.5), (0.18, 0.12, 0.08)),
+            ('weathered_brown_planks', 2.4, (1.9, 2.1, 2.2), (0.14, 0.24, 0.2)), ('weathered_brown_planks', 2.4, (0.95, 1.3, 1.1), (0.3, 0.09, 0.06))]
+    for row, (photo, metres, tint, wood) in enumerate(rows):
+        y = row * STREET; wooden = photo == 'weathered_brown_planks'; frame = (0.8, 0.78, 0.7) if wooden else (0.5, 0.48, 0.42); foot = 0.55 if wooden else 0.85
+        c.fill(0, y, WIDE, STREET, photo, metres, 0, tint, flat=0.75 if wooden else 0.15)
+        if wooden:      # Lapped boards, as on the floors above.
+            part = c.cut(0, y, WIDE, STREET)[0]; lap = np.arange(part.stop - part.start) / c.scale % 0.16
+            c.depth[part] += (lap / 0.16 * 0.02)[:, None].astype(np.float32); c.colour[part] *= ((0.93 + 0.07 * lap / 0.16) * np.where(lap < 0.014, 0.55, 1.0))[:, None, None]
+        c.fill(0, y + STREET - foot, WIDE, foot, 'concrete_wall_006', 2.0, 0.05, (0.95, 0.93, 0.9), relief=0.006)
+        def window(x, top, w, h, bars=False):
+            if wooden: c.paint(x - 0.1, top - 0.14, w + 0.2, h + 0.24, frame, 0.045, 0.6, bevel=0.01)
+            else: c.fill(x - 0.1, top - 0.2, w + 0.2, 0.2, 'concrete_wall_006', 1.6, 0.03, (1.2, 1.2, 1.15))
+            sash(c, x, top, w, h, rng, frame, 0.05 if wooden else 0.14, (2, 1) if w > 0.8 else (1, 1)); sill(c, x, top + h, w, 'concrete_wall_006', (1.2, 1.2, 1.15))
+            if bars:
+                for k in range(1, 8): c.paint(x + w * k / 8 - 0.012, top, 0.024, h, (0.07, 0.07, 0.07), 0.01, 0.6, metal=0.4)
+                for v in (0.2, 0.8): c.paint(x - 0.03, top + h * v, w + 0.06, 0.035, (0.07, 0.07, 0.07), 0.02, 0.6, metal=0.4)
+        window(0.5 * BAY - 0.5, y + 1.25, 1.0, 1.6, True)
+        x = 1.5 * BAY - 0.55; c.paint(x - 0.09, y + 1.45, 1.28, STREET - 1.45 - 0.2, frame, 0.03, 0.6)
+        c.glass(x, y + 1.52, 1.1, 0.36, -0.1, light=np.array((1.0, 0.75, 0.42)) * 0.5, seed=row); c.paint(x, y + 1.95, 1.1, STREET - 1.95 - 0.2, [v * 0.75 for v in wood], -0.12, 0.6)
+        for k in range(6): c.paint(x + 0.03 + k * 1.04 / 6, y + 1.98, 1.04 / 6 - 0.012, STREET - 2.0 - 0.22, [v * rng.uniform(0.88, 1.12) for v in wood], -0.09, 0.65, bevel=0.006)
+        for v in (2.25, 3.75): c.paint(x + 0.05, y + v, 0.62, 0.06, (0.05, 0.05, 0.05), -0.07, 0.6, metal=0.5)
+        c.paint(x + 0.95, y + 3.15, 0.06, 0.14, (0.35, 0.27, 0.12), -0.04, 0.4, metal=0.9)
+        window(2.5 * BAY - 0.55, y + 1.15, 1.1, 1.8)
+        window(3.5 * BAY - 0.2, y + 1.1, 0.65, 0.85)
+        x = 3.5 * BAY - 0.7; c.paint(x - 0.06, y + 3.42, 1.02, 0.92, (0.09, 0.09, 0.09), 0.06, 0.6, metal=0.4)      # Where the coal goes in.
+        for k in range(2): c.paint(x + k * 0.46, y + 3.48, 0.44, 0.8, (0.13, 0.12, 0.11), 0.07, 0.7, metal=0.5, bevel=0.012)
+        for a, b, w, h in ((3.5 * BAY + 0.62, 0.0, 0.07, 4.4), (3.5 * BAY + 0.62, 1.0, 0.13, 0.05), (3.5 * BAY + 0.62, 3.0, 0.13, 0.05)): c.paint(a - w / 2, y + b, w, h, (0.13, 0.13, 0.13), 0.08, 0.6, metal=0.5)
+        # What splashes up from a yard.
+        part = c.cut(0, y, WIDE, STREET)[0]; low = np.clip((np.arange(part.stop - part.start) / c.scale - (STREET - 1.3)) / 1.3, 0, 1); c.colour[part] *= (1 - 0.32 * low ** 1.6)[:, None, None]
+    c.save('Facades/' + name)
+
 WALLS = [
     (bricks, lambda f: f('red', 'red_brick_03', 1.5, 1, (1.15, 0.95, 0.9), course=False, arch=True)),
     (bricks, lambda f: f('brown', 'brick_wall_006', 2.4, 2, (0.62, 0.5, 0.44), window=(1.1, 1.95), course=True, piers=0.0, flat=0.25)),
@@ -187,6 +229,7 @@ WALLS = [
     (homes, lambda f: f('homes4', 'red_brick_03', 1.5, 34, (0.72, 0.62, 0.62), (0.12, 0.07, 0.04), 'concrete_wall_006', (1.5, 1.5, 1.5))),
     (gates, lambda f: f('gates1', 'red_brick_03', 1.5, 41, (0.8, 0.68, 0.64))),
     (gates, lambda f: f('gates2', 'brick_wall_006', 2.4, 42, (0.5, 0.46, 0.44))),
+    (backs, lambda f: f('backs')),
 ]
 
 def one(i): WALLS[i][1](WALLS[i][0])

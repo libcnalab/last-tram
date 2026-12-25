@@ -81,6 +81,35 @@ def milkcans(rng):
     for x, z, h in ((-0.3, 0.3, 0.66), (0.08, 0.26, 0.66), (0.42, 0.36, 0.5)): s.lathe(TIN, [(0, 0.15), (h * 0.62, 0.155), (h * 0.76, 0.09), (h * 0.9, 0.09), (h * 0.93, 0.12), (h, 0.11), (h + 0.02, 0.0)], 11, (x, 0, z))
     box(s, WOOD, (-0.95, 0, 0.12), (-0.5, 0.28, 0.44), 'b'); return s
 
+def washday(rng):
+    """A pole as tall as three floors in the middle of a yard, and lines from it to the windows on either side, with what was washed today."""
+    s = Shape(); s.rod(DARK, (0, 0, 0), (0, 10.4, 0), 0.11, 7); linen = [_m('l0', (0.34, 0.33, 0.3), 0.95), _m('l1', (0.38, 0.36, 0.3), 0.95), _m('l2', (0.11, 0.15, 0.23), 0.95), _m('l3', (0.23, 0.06, 0.05), 0.95), _m('l4', (0.26, 0.19, 0.1), 0.95), _m('l5', (0.12, 0.13, 0.16), 0.95)]
+    for k in range(9): s.rod(IRON, (-0.2, 1.4 + k, 0), (0.2, 1.4 + k, 0), 0.014, 3)
+    def cloth(m, x, z0, z1, y0, y1, low):
+        """A piece that hangs from the line, blown a little to one side. Seen from both."""
+        n = max(2, round((z1 - z0) / 0.2)); blown = rng.uniform(-0.25, 0.25); fold = [(-1) ** k * rng.uniform(0.02, 0.055) for k in range(n + 1)]; hem = [rng.uniform(-0.03, 0.03) for _ in range(n + 1)]
+        top = [np.array((x + fold[k] * 0.25, y0 + (y1 - y0) * k / n - (0.03 if 0 < k < n else 0), z0 + (z1 - z0) * k / n)) for k in range(n + 1)]; foot = [np.array((x + blown + fold[k], low + hem[k], z0 + (z1 - z0) * k / n)) for k in range(n + 1)]
+        for k in range(n): s.quad(m, foot[k], foot[k + 1], top[k + 1], top[k], 1.0); s.quad(m, foot[k + 1], foot[k], top[k], top[k + 1], 1.0)
+    for way in (-1, 1):
+        for y in (5.55, 8.95):
+            x = rng.uniform(-0.12, 0.12); far = 12.7; line = lambda t: y - 0.55 * 4 * t * (1 - t); at = [line(k / 10) for k in range(11)]
+            for k in range(10): s.rod(IRON, (x, at[k], way * far * k / 10), (x, at[k + 1], way * far * (k + 1) / 10), 0.008, 3)
+            if rng.random() < 0.12: continue
+            z = rng.uniform(0.8, 2.0)
+            while z < far - 1.6:
+                kind = rng.random(); m = rng.choice(linen); w = 1.5 if kind < 0.3 else 0.62 if kind < 0.65 else 0.42; e = z + w; Y = lambda q: line(q / far) - 0.005; ends = sorted((way * z, way * e)); y0, y1 = Y(abs(ends[0])), Y(abs(ends[1]))
+                if kind < 0.3: cloth(linen[0], x, *ends, y0, y1, min(y0, y1) - rng.uniform(1.0, 1.35))                                 # A sheet.
+                elif kind < 0.65:      # A shirt, hung by its hem: the arms hang down.
+                    low = min(y0, y1) - 0.72; cloth(m, x, *ends, y0, y1, low)
+                    for q, turn in ((ends[0], -1), (ends[1], 1)): cloth(m, x + 0.02, *sorted((q, q + turn * 0.15)), low + 0.2, low + 0.2, low - 0.32)
+                elif kind < 0.85:      # Trousers, by their legs.
+                    half = (ends[0] + ends[1]) / 2; low = min(y0, y1) - 0.95; cloth(m, x, ends[0], half - 0.02, y0, y0, low); cloth(m, x, half + 0.02, ends[1], y1, y1, low)
+                else: cloth(m, x, *ends, y0, y1, min(y0, y1) - 0.5)
+                z = e + rng.uniform(0.12, 0.7) + (0.25 if kind < 0.65 else 0)
+    return s
+def washing(rng): return washday(rng)
+def washing2(rng): return washday(rng)
+
 # --- signs without words, out over the pavement: the wall at z = 0, the thing 0.75 metres from it, and the iron that holds it 3.32 up.
 def bracket(s, y=3.32):
     s.rod(IRON, (0, y, 0), (0, y, 1.0), 0.016, 5); s.rod(IRON, (0, y - 0.45, 0), (0, y, 0.45), 0.011, 4); box(s, IRON, (-0.03, y - 0.5, 0), (0.03, y + 0.06, 0.012))
@@ -126,13 +155,14 @@ def pole(rng):
 # What a shop has before its window and what over its door; and how wide, high and deep what stands there is, for whoever walks into it.
 STANDS = {'grocer': ('fruitstand', (2.0, 1.1, 0.85)), 'flowers': ('flowers', (2.0, 0.9, 0.8)), 'books': ('bookstall', (1.8, 0.95, 0.65)), 'furniture': ('chairs', (1.8, 1.0, 0.7)), 'diner': ('planters', None), 'tailor': ('planters', None), 'hats': ('planters', None), 'butcher': ('milkcans', None), 'bakery': ('milkcans', None)}
 OVER = {'shoes': 'boot', 'hats': 'hat', 'pawn': 'balls', 'drugs': 'mortar', 'bakery': 'pretzel', 'barber': 'pole'}
-MAKERS = [fruitstand, flowers, bookstall, chairs, planters, milkcans, boot, hat, balls, mortar, pretzel, pole]
+MAKERS = [fruitstand, flowers, bookstall, chairs, planters, milkcans, boot, hat, balls, mortar, pretzel, pole, washing, washing2]
 
 def make(kinds):
     palette = Palette('Palettes/Wares'); made = {f.__name__: palette.flatten(f(random.Random(f.__name__))) for f in MAKERS}; palette.write()
     for name, shape in made.items():
         shape.save('Props/' + name.capitalize()); size = next((b for n, b in STANDS.values() if n == name), None)
-        kinds[name] = (f'Models/Props/{name.capitalize()}.glb', size, 75 if name in OVER.values() else 65)
+        if name.startswith('washing'): size = (0.3, 10.4, 0.3)
+        kinds[name] = (f'Models/Props/{name.capitalize()}.glb', size, 120 if name.startswith('washing') else 75 if name in OVER.values() else 65)
 def before(town, sells, at, out, shop, chance):
     """@param at A point of the front, so many metres from its beginning. @param chance Between nought and one, for this shop: not everybody puts his goods out."""
     from .facades import BAY

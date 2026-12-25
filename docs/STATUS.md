@@ -167,6 +167,9 @@ people walk.
   have no depth when one walks past them close by.
 - **Goods before the shops**: a grocer's stand of fruit, a florist's pails, a bookstall, chairs that did not fit into the
   shop, box trees in tubs; and over the doors a boot, a top hat, three golden balls, a mortar, a pretzel, a barber's pole.
+- **Behind the houses**: back doors, barred windows and coal hatches in the walls towards the yards, gutters, fences, sheds,
+  and the washing of the whole house on lines from a tall pole. Houses that stand alone have a porch behind, a garden with
+  a bed of cabbages and a fence with a gate to the neighbour's.
 - **Water that moves**: the river, the harbour and the lake have waves, and the houses, bridges and boats round them are
   mirrored in them, by day, at dusk and by night. Where a bridge meets its bank there is road and wall without a gap.
 - **Streets that are not empty**: some twenty cars and forty people round one by day, there from the first moment.
