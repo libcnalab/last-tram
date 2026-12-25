@@ -77,37 +77,10 @@ def sprites():
     sprite('shade.png', Image.fromarray(np.dstack([np.zeros((256, 256, 3)), a]).astype(np.uint8), 'RGBA'))
 
 BINDS = [('MoveY+', 'Forward'), ('MoveY-', 'Back'), ('MoveX-', 'Left'), ('MoveX+', 'Right'), ('Walk', 'Walk'), ('WalkToggle', 'Walk for good'), ('Jump', 'Jump'), ('Crouch', 'Crouch'), ('Use', 'Action'), ('Fire', 'Fire'), ('Reload', 'Reload'), ('Holster', 'Hide weapon'), ('Drop', 'Drop weapon'), ('NextArm', 'Next weapon'), ('PrevArm', 'Weapon before'), ('Inventory', 'Inventory'), ('Objectives', 'Objectives'), ('Map', 'City map'), ('HandBrake', 'Hand brake'), ('Limiter', 'Speed limiter'), ('Horn', 'Horn'), ('Gears', 'Gears by hand'), ('GearUp', 'Gear up'), ('GearDown', 'Gear down'), ('Clutch', 'Clutch'), ('Camera', 'Change view'), ('LookLeft', 'Look left'), ('LookRight', 'Look right'), ('Skip', 'Skip a scene'), ('Pause', 'Pause')]
-ON_FOOT = '''ON FOOT
-W A S D or the arrows   go
-Shift   walk, not run;  Caps Lock   for good
-E or Numpad 0   jump
-Q or Ctrl   down on one's heels, and up
-Right mouse button or U   get in, board, talk, take
-Left mouse button or F   fire, strike
-Mouse wheel, Page Up, Page Down   another weapon
-1 2 3 4   fists, pistol, shotgun, tommy gun
-L or R   load
-H   put the weapon away, draw it again
-Backspace   drop it
-Y   what one carries
-F1   what is asked of one
-Tab   the map of the town'''
-AT_THE_WHEEL = '''AT THE WHEEL
-The arrows or W A S D   gas, brake and back, steer
-Space   hand brake
-F5   keep under the limit
-K   horn
-C   look at the car another way, or out of it
-Right mouse button or U   get out
-
-ALWAYS
-Enter   on with the story
-Esc   pause
-F11   the whole screen
-
-The keys are in Settings/Input.json
-and can be changed there.'''
-def text(words, size=22, align='Center', color=CREAM, font=BODY): return {'text': words, 'font': font, 'size': size, 'color': color, 'alignment': align, 'origin': 'Middle'}
+BOX = [66, 50, 38, 255]      # Of a tick, before it is set.
+def text(words, size=22, align='Center', color=CREAM, font=BODY):
+    # What is written in a light colour has a soft dark edge, to be read before the sky as well as before a wall.
+    return {'text': words, 'font': font, 'size': size, 'color': color, 'alignment': align, 'origin': 'Middle', **({'shadow': [10, 8, 6, 150]} if sum(color[:3]) > 330 else {})}
 def element(width, height, anchor='Center', **more): return {'size': [width, height], 'anchor': anchor, **more}
 PANEL = {'texture': Asset('Sprites/panel.png'), 'border': 8}
 def up(at): return (at[0], -at[1])     # Written as on a screen, down the window; a scene with +Y up counts upwards.
@@ -140,7 +113,7 @@ def hud(s, **game):
     bars = s.add('HudBars', parent=root, enabled=False, UiElement=element(100, 100, stretch='Both'))
     for name, anchor in (('BarTop', 'Top'), ('BarBottom', 'Bottom')): s.add(name, parent=bars, UiElement=element(100, 86, anchor, stretch='Width'), UiImage={'texture': Asset('Sprites/white.png'), 'color': [0, 0, 0, 255]})
     label(s, root, 'HudGoal', (24, 18), 760, 30, 'TopLeft', '', 22, 'Left', font=BOLD)
-    label(s, root, 'HudNote', (24, 52), 900, 26, 'TopLeft', '', 19, 'Left', color=GOLD)
+    label(s, root, 'HudNote', (24, 52), 1100, 26, 'TopLeft', '', 19, 'Left', color=[246, 212, 132, 255], font=BOLD)
     label(s, root, 'HudFps', (-24, 54), 980, 22, 'TopRight', '', 15, 'Right', font=TALL, color=DIM)
     label(s, root, 'HudWanted', (-24, 18), 460, 30, 'TopRight', '', 24, 'Right', font=TALL, color=RED)
     label(s, root, 'HudWatch', (-24, 84), 300, 34, 'TopRight', '', 30, 'Right', font=TALL, color=GOLD)      # The watch: what is left of the time one was given.
@@ -165,7 +138,7 @@ def hud(s, **game):
     s.add('MapPlayer', parent=paper, UiElement=element(28, 28, 'TopLeft'), UiImage={'texture': Asset('Sprites/here.png')})
     region = s.add('MapRegion', up((0, -8)), parent=sheet, enabled=False, UiElement=element(maps.RWIDE, maps.RHIGH), UiImage={'texture': Asset('Sprites/region.png')})
     s.add('RegionMark', parent=region, UiElement=element(28, 28, 'TopLeft'), UiImage={'texture': Asset('Sprites/dot.png')}); s.add('RegionPlayer', parent=region, UiElement=element(28, 28, 'TopLeft'), UiImage={'texture': Asset('Sprites/here.png')})
-    label(s, sheet, 'MapNote', (0, -14), 900, 24, 'Bottom', 'You are the red arrow.   Blue cross: where to go.   Blue dot: police.   Red dot: the mob.   [Tab] folds the map.', 18, font=TALL, color=CREAM)
+    label(s, sheet, 'MapNote', (0, -14), 900, 24, 'Bottom', 'You are the red arrow.   Blue cross: where to go.   Blue dot: police.   Red dot: the mob.', 18, font=TALL, color=CREAM)
     label(s, root, 'HudAmmo', (-24, -24), 320, 28, 'BottomRight', '', 22, 'Right', font=TALL)
     dial = s.add('HudDial', up((-26, -58)), parent=root, enabled=False, UiElement=element(156, 156, 'BottomRight'))
     s.add('HudDialMiles', parent=dial, UiElement=element(156, 156), UiImage={'texture': Asset('Sprites/dial.png')}); s.add('HudDialKm', parent=dial, enabled=False, UiElement=element(156, 156), UiImage={'texture': Asset('Sprites/dialkm.png')})
@@ -200,6 +173,12 @@ def hud(s, **game):
     from . import voices
     talk = s.add('Chatter', parent=root)
     for name, clip in voices.chatter(): s.add(name, parent=talk, AudioSource={'clip': Asset(f'Voices/{clip}.wav'), 'volume': 1.0, 'group': 'Voices'})
+    keys = s.add('PauseKeys', parent=root, enabled=False, UiElement=element(1240, 440))        # On either side of that menu, as they are set: the game writes them.
+    for side, key in ((-1, 'PauseFoot'), (1, 'PauseWheel')):
+        sheet = s.add(key + ' Sheet', up((side * 418, 0)), parent=keys, UiElement=element(400, 440), UiImage=PANEL)
+        s.add(key + ' Head', up((0, -190)), parent=sheet, UiElement=element(360, 34), Text=text('ON FOOT' if side < 0 else 'AT THE WHEEL', 21, font=TITLE, color=GOLD))
+        for part, at, wide, align, colour in (('Keys', -98, 176, 'Right', GOLD), ('What', 92, 180, 'Left', CREAM)):
+            s.add(key + part, up((at, 20)), parent=sheet, UiElement=element(wide, 376), Text={**text('', 16, align, color=colour), 'origin': 'Top'})
     for name, head, buttons in (('PauseMenu', 'A MOMENT', (('Resume', 'Go on'), ('Restart', 'From the last save'), ('Leave', 'Leave the game'))),
                                 ('FailedMenu', 'IT WENT WRONG', (('Retry', 'Once more'), ('LeaveFailed', 'Leave the game'))), ('DoneMenu', 'DONE', (('Onward', 'Go on'),))):
         box = s.add(name, parent=root, enabled=False, UiElement=element(420, 150 + 56 * len(buttons) + (40 if name == 'FailedMenu' else 0)), UiImage=PANEL, UiLayout={'gather': 'Middle', 'spacing': 12})
@@ -256,7 +235,7 @@ def menu(s):
     for k, (name, words) in enumerate((('OptControls', 'CONTROLS'), ('OptAudio', 'AUDIO'), ('OptVideo', 'VIDEO'), ('OptGame', 'GAME'), ('BackOptions', 'BACK'))): item(s, options, name, words, k == 0, 440)
     def toggle(parent, name, words, on):
         row = s.add(name + ' Row', parent=parent, UiElement=element(420, 36), UiLayout={'direction': 'Row', 'padding': [0, 0], 'spacing': 14})
-        s.add(name + ' Label', parent=row, UiElement=element(230, 34), Text=text(words, 20, 'Left')); s.add(name, parent=row, UiElement=element(34, 34), UiToggle={'on': on})
+        s.add(name + ' Label', parent=row, UiElement=element(230, 34), Text=text(words, 20, 'Left')); s.add(name, parent=row, UiElement=element(34, 34), UiToggle={'on': on, 'box': BOX, 'mark': GOLD})
     def page(name, head, high):
         box = s.add(name + 'Page', up((70, 10)), parent=root, enabled=False, UiElement=element(480, high, 'Left'), UiImage=PANEL, UiLayout={'gather': 'Middle', 'spacing': 12})
         s.add(name + ' Head', parent=box, UiElement=element(420, 50), Text=text(head, 34, font=TITLE, color=GOLD)); return box
@@ -272,14 +251,14 @@ def menu(s):
     toggle(video, 'Fps', 'Frames a second', False)
     # Which driver draws the game: one named llvmpipe draws on the processor, and no setting here makes that fast.
     s.add('Drawn By', parent=video, UiElement=element(420, 22), Text=text('', 14, color=DIM)); button(s, video, 'BackVideo', 'Back', False, 200)
-    game = page('Game', 'GAME', 300)
-    toggle(game, 'Metric', 'Speed in km/h', False); toggle(game, 'Subtitles', 'Subtitles', True); button(s, game, 'BackGame', 'Back', False, 200)
+    game = page('Game', 'GAME', 350)
+    toggle(game, 'Metric', 'Speed in km/h', False); toggle(game, 'Subtitles', 'Subtitles', True); toggle(game, 'Rumble', 'Gamepad shakes', True); button(s, game, 'BackGame', 'Back', False, 200)
     controls = s.add('ControlsPage', up((70, 0)), parent=root, enabled=False, UiElement=element(900, 700, 'Left'), UiImage=PANEL, UiLayout={'gather': 'Middle', 'spacing': 6})
     s.add('Controls Head', parent=controls, UiElement=element(800, 44), Text=text('CONTROLS', 32, font=TITLE, color=GOLD))
-    s.add('Controls Hint', parent=controls, UiElement=element(800, 22), Text=text('Choose a line and press the key that is to do it. Esc leaves it as it is.', 15, color=DIM))
+    s.add('Controls Hint', parent=controls, UiElement=element(800, 22), Text=text('Choose a line and press the key or the button that is to do it. Esc, or Start, leaves it as it is.', 15, color=DIM))
     mouse = s.add('Mouse Row', parent=controls, UiElement=element(860, 36), UiLayout={'direction': 'Row', 'padding': [0, 0], 'spacing': 14, 'gather': 'Middle'})
-    s.add('Look Label', parent=mouse, UiElement=element(150, 34), Text=text('Mouse speed', 19, 'Left')); s.add('Look', parent=mouse, UiElement=element(230, 22), UiSlider={'value': 0.4, 'step': 0.1, 'fill': PAINT['highlighted'], 'track': [40, 32, 26, 255]})
-    s.add('Invert Label', parent=mouse, UiElement=element(170, 34), Text=text('Up is down', 19, 'Right')); s.add('Invert', parent=mouse, UiElement=element(34, 34), UiToggle={'on': False})
+    s.add('Look Label', parent=mouse, UiElement=element(150, 34), Text=text('Speed of looking', 19, 'Left')); s.add('Look', parent=mouse, UiElement=element(230, 22), UiSlider={'value': 0.4, 'step': 0.1, 'fill': PAINT['highlighted'], 'track': [40, 32, 26, 255]})
+    s.add('Invert Label', parent=mouse, UiElement=element(170, 34), Text=text('Up is down', 19, 'Right')); s.add('Invert', parent=mouse, UiElement=element(34, 34), UiToggle={'on': False, 'box': BOX, 'mark': GOLD})
     columns = s.add('Controls Columns', parent=controls, UiElement=element(860, 480), UiLayout={'direction': 'Row', 'padding': [0, 0], 'spacing': 20})
     for half in range(2):
         column = s.add(f'Controls Column {half}', parent=columns, UiElement=element(420, 480), UiLayout={'gather': 'Begin', 'spacing': 2, 'padding': [0, 0]})

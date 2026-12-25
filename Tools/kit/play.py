@@ -413,7 +413,7 @@ def free_ride():
 goal "The town is yours, and the roads north of it. Take a car, or walk."
 give Pistol 28
 arm Emil Fists
-note "Your pistol is in your pocket: H draws it. A gun in the hand, where an officer sees it, is an arrest." 9
+note "Your pistol is in your pocket: {Holster} draws it. A gun in the hand, where an officer sees it, is an arrest." 9
 ''')
         weather(s, hour); car(s, 'Marlow', 'Maroon', 'Start', (123.0, 289.72), -90)
         # Three that are worth looking for: in the yard of the Heron, in the yard of the depot, and on the quay.

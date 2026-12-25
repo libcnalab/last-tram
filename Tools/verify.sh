@@ -88,9 +88,11 @@ play loot Scenes/Dev/Loot.cnascene 120 $'60 +U\n64 -U'
 play talk Scenes/Dev/Talk.cnascene 220 $'60 +U\n64 -U'
 play ask Scenes/Dev/Talk.cnascene 460 $'60 +U\n64 -U\n300 +D2\n304 -D2'
 play askcop Scenes/Dev/AskCop.cnascene 460 $'60 +U\n64 -U\n300 +D3\n304 -D3'
+play padask Scenes/Dev/Talk.cnascene 460 $'60 +PadX\n64 -PadX\n300 +PadDPadRight\n304 -PadDPadRight'
+play paddrive Scenes/Dev/Gears.cnascene 420 $'60 %PadRightTrigger,1\n60 %PadLeftY,-0.6'
 play taxi Scenes/Dev/Taxi.cnascene 900 ''
 play driveby Scenes/Dev/DriveBy.cnascene 300 $'60 +F\n240 -F'
-played loot talk ask askcop driveby taxi
+played loot talk ask askcop padask paddrive driveby taxi
 play taxiwhole Scenes/Dev/TaxiWhole.cnascene 1200 ''
 play tunneltown Scenes/Dev/TunnelTown.cnascene 3000 ''
 play bridgetown Scenes/Dev/BridgeTown.cnascene 2400 ''
@@ -205,6 +207,10 @@ expect talk "text('Subtitle').startswith('Passer-by:') and text('HudAsk').starts
 # Asked for the way, he says it and an arrow points there; an officer who is asked for a gun shows one nothing.
 expect ask "text('Subtitle').startswith('Passer-by:  You want Voss') and text('HudDistance').endswith(' m')"
 expect askcop "text('Subtitle').startswith('Officer:  I shall forget') and text('HudDistance') == ''"
+# The same on a gamepad, which is named where the keys were: the D-pad asks, and does nothing else then; the triggers drive,
+# whatever the stick that steers says of forwards and back.
+expect padask "text('Subtitle').startswith('Passer-by:  You want Voss') and text('HudDistance').endswith(' m')"
+expect paddrive "by['Start']['position'][0] > 150 and part('Start', 'Car')['driver'] == 'Player'"
 # A cab in a free ride is hailed.
 expect taxi "text('HudGoal').startswith('A fare:') and part('Start', 'Car')['driver'] == 'Player'"
 expect driveby "part('Mark', 'Person')['health'] < 100 and part('Start', 'Car')['driver'] == 'Player'"

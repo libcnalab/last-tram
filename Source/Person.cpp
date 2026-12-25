@@ -407,6 +407,7 @@ void Person::hurt(float amount, Entity* by, const Vector3& from, const Blow& blo
         return;
     }
     act("Hit");
+    if (FollowCamera* camera = faction == Faction::Player ? theOnly<FollowCamera>(world()) : nullptr) { camera->feel(std::min(0.3f + amount * 0.02f, 1.0f), 0.5f, 0.2f); }
     if (defends()) { mood_ = 8.0f; }  // He has had enough when he says so.
     else if (faction == Faction::Civilian && mind != Mind::None) { threat_ = from; mind = Mind::Flee; mood_ = 10.0f; }
     else if (attacker != nullptr && mind != Mind::None && faction != Faction::Player && attacker->faction != faction) { foe_ = by->handle(); mind = Mind::Attack; mood_ = 8.0f; }

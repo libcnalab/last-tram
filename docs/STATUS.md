@@ -75,7 +75,12 @@ people walk.
   the mob answer in their own way. Spoken and written; a man's voice and a woman's.
 - **One asks the way**: whoever has answered can be asked for a doctor, a garage, a gun and petrol, with 1 to 4. They say
   it, an arrow with the metres points to the nearest, and goes when one is there or the story has one of its own. An
-  officer who is asked for a gun shows one nothing. Not on a gamepad yet, which has no keys for it.
+  officer who is asked for a gun shows one nothing. On a gamepad the D-pad asks.
+- **A gamepad does it all** but gears by hand: the triggers drive and fire, B leaves a menu, and it shakes with a shot, a
+  blow and a crash. The game names the button or the key, as the player has set them, on whichever was touched last: in what
+  it says, in the tutorial, over the map, and on the two lists beside the pause menu. Tried with an input script that moves
+  sticks and triggers; nobody has held a real one yet.
+- **What is written on the picture has a soft dark edge**, and is read before the sky as well as before a wall.
 - **Homes that are lived in**: an iron rail at the steps of a house, and beside every other or third door two ash cans,
   geraniums in pots, a bicycle against the wall or a pram (`Tools/kit/homes.py`). Who walks into them stops.
 - **Nobody marches**: whoever sets off begins at a step of their own, and from a walk into a run the legs go on.

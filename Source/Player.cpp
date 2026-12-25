@@ -4,6 +4,7 @@
 #include "Car.hpp"
 #include "FollowCamera.hpp"
 #include "Game.hpp"
+#include "Keys.hpp"
 #include "Rail.hpp"
 #include "Service.hpp"
 
@@ -372,11 +373,13 @@ void Player::arms(Person& personRef, Game* game, const FollowCamera* camera, flo
     const Vector3 point = camera == nullptr ? person->chest() + ahead * 30.0f : seated ? camera->aimFar() : camera->aimPoint();
     // A blow with the fists or a bat is wound up by holding the button, and struck when it is let go: the longer, up to
     // a second, the harder. A gun fires when the button goes down; a tommy gun as long as it is down.
-    bool pulls = person->arm == Arm::Tommy ? input().isDown("Fire") : input().wasPressed("Fire");
+    // The trigger of a gamepad fires as well, but not at the wheel, where it is the gas.
+    const bool trigger = car() == nullptr, holds = input().isDown("Fire") || (trigger && input().isDown("Trigger"));
+    bool pulls = person->arm == Arm::Tommy ? holds : input().wasPressed("Fire") || (trigger && input().wasPressed("Trigger"));
     if (person->arm <= Arm::Bat && !seated)
     {
         pulls = false;
-        if (input().isDown("Fire")) { winding_ = true; wind_ = std::min(wind_ + elapsed, 1.0f); bar_ = wind_; }
+        if (holds) { winding_ = true; wind_ = std::min(wind_ + elapsed, 1.0f); bar_ = wind_; }
         else if (winding_) { winding_ = false; person->windUp(1.0f + 1.5f * wind_); wind_ = 0.0f; pulls = true; }
     }
     else { winding_ = false; wind_ = 0.0f; }
@@ -385,7 +388,10 @@ void Player::arms(Person& personRef, Game* game, const FollowCamera* camera, flo
     {
         if (person->arm >= Arm::Pistol) { hold_ = 0.6f; }
         else { person->face(look); }
-        (void)person->fire(point);
+        if (person->fire(point) && person->arm >= Arm::Pistol)
+        {
+            if (FollowCamera* felt = theOnly<FollowCamera>(world())) { felt->feel(person->arm == Arm::Shotgun ? 0.9f : person->arm == Arm::Tommy ? 0.45f : 0.55f, 0.4f, person->arm == Arm::Shotgun ? 0.2f : 0.1f); }
+        }
     }
     person->aim(aims || hold_ > 0.0f ? std::optional<Vector3>{point} : std::nullopt);
 }
@@ -397,6 +403,14 @@ void Player::onUpdate(float elapsed)
     bar_ = -1.0f;
     if (person == nullptr || person->isDead()) { prompt_.clear(); return; }
     if (game != nullptr && !game->playerActs()) { person->go({}); person->aim(std::nullopt); prompt_.clear(); return; }
+    // On a gamepad the four ways of the D-pad are the questions, as long as somebody waits for one, and nothing else.
+    for (int i = 0; i < 4 && game != nullptr && game->isAsking(); ++i)
+    {
+        const std::string way = "Ask" + std::to_string(i + 1);
+        if (!input().wasPressed(way)) { continue; }
+        for (const std::string& key : input().keysOf(way)) { input().swallow(key); }
+        game->ask(i);
+    }
     // Put on a seat by the story, beside somebody who drives: one sits until the story says otherwise.
     if (person->isSeated() && car() == nullptr && ride() == nullptr) { prompt_.clear(); return; }
     if (world().find(boarding_) != nullptr && gettingIn(*person, elapsed)) { return; }

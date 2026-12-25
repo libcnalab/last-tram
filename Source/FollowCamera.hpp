@@ -21,7 +21,9 @@ public:
     [[nodiscard]] Vector3 aimPoint() const;
     /** @brief A point far along the middle of the picture, whatever is between: for one who shoots out of a car. */
     [[nodiscard]] Vector3 aimFar() const { const Studio::WorldTransform at = transform().world(); return at.position + rotate(at.rotation, {0.0f, 0.0f, -1.0f}) * 70.0f; }
-    void shake(float much) { shake_ = std::max(shake_, much); }
+    void shake(float much) { shake_ = std::max(shake_, much); feel(much * 0.5f, much * 0.35f, 0.12f + 0.15f * std::min(much, 2.5f)); }
+    /** @brief The same for the hands: a gamepad that is played on shakes, unless the player will not have it. */
+    void feel(float heavy, float light, float seconds) { if (input().byGamepad() && !world().settings().flag("rumbleOff")) { input().rumble(heavy, light, seconds); } }
     /** @brief Whether the picture is taken from a seat of a car: then what is only seen from there is to be shown. */
     [[nodiscard]] bool isInCar() const { return seated_; }
 

@@ -33,6 +33,7 @@ private:
     /** @brief Writes on the page of keys which key does what, and which line waits for one. */
     void showKeys();
     Loading loading_;
+    bool pad_ = false;     // The page of keys shows the gamepad's.
     int asking_ = -1;      // The line of that page that waits for a key, or none.
     bool asked_ = false;   // It was chosen in this frame: the key that chose it does not count.
     std::string page_ = "Main";

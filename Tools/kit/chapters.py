@@ -597,33 +597,33 @@ def tutorial(name='Tutorial', test=False):
     s, _ = country(name, 'day', S(0.0, 8.5, 180), title='', next='Scenes/Menu.cnascene', story='''
 title "First Steps"
 goal "1. On foot.  Walk to the mark by the pumps."
-note "W, A, S and D or the arrows take you there. The mouse looks about." 10
+note "You go with {Move}, and look about with {Look}." 10
 mark T1
 near Player T1 3
 goal "Go on to the mark by the cabins."
-note "You run. Hold Shift to walk; Caps Lock walks for good. E jumps, Q goes down on your heels." 12
+note "You run. Hold {Walk} to walk; {WalkToggle} walks for good. {Jump} jumps, {Crouch} goes down on your heels." 12
 mark T2
 near Player T2 3
 title "People"
 goal "2. People.  Speak to the man who waits by the pumps."
-note "Stand before somebody and press the right mouse button, or U. People in the street say what they know: where the doctor is, the garage, the gunsmith." 14
+note "Stand before somebody and press {Use}. Then ask with {Ask}: people in the street know where the doctor is, the garage, the gunsmith." 14
 mark Keeper
 listen
 spoken
 title "The Car"
 goal "3. The car.  Get into the car."
-note "The right mouse button, or U, gets you into a car that stands, and out of it again." 10
+note "{Use} gets you into a car that stands, and out of it again." 10
 mark Start
 incar Start
 pay 20
 goal "The tank is all but dry. Stop beside the pumps and fill it."
-note "The bar under the needle is the petrol. Beside a pump, standing, the right mouse button or U buys a full tank. Petrol, a mended car, a doctor and guns cost money." 16
+note "The bar under the needle is the petrol. Beside a pump, standing, {Use} buys a full tank. Petrol, a mended car, a doctor and guns cost money." 16
 mark Pumps
 fuelled Start
 unmark
 title "The Road"
 goal "4. The road.  Drive along it to the mark."
-note "The arrows drive, brake and steer. Space is the hand brake, K the horn, C another view, F5 keeps you under the limit. Tab unfolds the map." 16
+note "You drive, brake and steer with {Drive}. {HandBrake} is the hand brake, {Horn} the horn, {Camera} another view; {Limiter} keeps you under the limit. {Map} unfolds the map." 16
 mark T3
 near Player T3 14
 goal "Stop, and get out."
@@ -634,14 +634,14 @@ give Pistol 42
 enable Foe
 mind Foe Attack
 goal "5. A gun.  One of Rourke's men has been waiting by the road, and he is armed."
-note "The mouse wheel or 1 to 4 choose what you hold. The left mouse button fires where the cross is. L loads, H puts it away, Q makes you smaller." 16
+note "You choose what you hold with {Arms}. {Fire} fires where the cross is, {Reload} loads, {Holster} puts it away, {Crouch} makes you smaller." 16
 dead Foe
-goal "Take his pistol: stand over him and press the right mouse button, or U."
+goal "Take his pistol: stand over him and press {Use}."
 note "Whoever falls with a gun leaves it, and what was in it, to whoever takes it." 10
 taken Foe
 title "From the Wheel"
 goal "6. From the wheel.  Get back into the car."
-note "One shoots out of a car too, and out of the streetcar and the elevated: the left mouse button, where the picture looks." 14
+note "One shoots out of a car too, and out of the streetcar and the elevated: with {Fire}, where the picture looks." 14
 mark Start
 incar Start
 enable Foe2
@@ -658,7 +658,7 @@ enable Sergeant
 wanted 1
 lose
 goal ""
-note "On the map of the town a red cross is the hospital, M the garage, G the gunsmith and P petrol. Y says what you carry, F1 what is asked. Esc stops the game." 14
+note "On the map of the town a red cross is the hospital, M the garage, G the gunsmith and P petrol. {Pause} stops the game and shows the keys." 14
 wait 9
 title "That is all there is to it"
 wait 4
@@ -671,7 +671,7 @@ leave Scenes/Menu.cnascene 0.8
     fx, fy, fz, fh = land.place(lands.STATION[0] + 48, 2.5); off(s, someone(s, 'Gunman1', 'Foe2', (fx, fy, fz), fh + 180, faction='Rivals', arm='Pistol', accuracy=0.12, mind='Stand'))
     fx, fy, fz, fh = land.place(lands.STATION[0] + 31, -5.0); off(s, someone(s, 'Cop1', 'Sergeant', (fx, fy, fz), fh + 90, faction='Police', mind='Stand'))
     if test: auto(s, (('mark T1', 'put Emil T1'), ('mark T2', 'put Emil T2'), ('listen', 'heard'), ('mark Start', 'seat Emil Start wheel'), ('mark Pumps', 'fuel Start 50'), ('mark T3', 'put Start T3\nunseat Emil\nput Emil T3'),
-                      ('mind Foe Attack', 'kill Foe'), ('goal "Take his pistol: stand over him and press the right mouse button, or U."', 'strip Foe'), ('goal "6. From the wheel.  Get back into the car."', 'seat Emil Start wheel'), ('mind Foe2 Attack', 'kill Foe2')))
+                      ('mind Foe Attack', 'kill Foe'), ('goal "Take his pistol: stand over him and press {Use}."', 'strip Foe'), ('goal "6. From the wheel.  Get back into the car."', 'seat Emil Start wheel'), ('mind Foe2 Attack', 'kill Foe2')))
     if test: lines = next(e for e in s.entities if e['name'] == 'Story')['components']['CNA.Sequence']; lines['script'] = lines['script'].replace('leave Scenes/Menu.cnascene 0.8', 'set taught true\nsave')
     s.write()
 

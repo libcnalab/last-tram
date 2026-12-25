@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "Game.hpp"
 
+#include "Keys.hpp"
+
 #include <cctype>
 #include <chrono>
 #include <cstdio>
@@ -204,6 +206,8 @@ void Game::pause(bool paused)
     if (over_) { return; }
     paused_ = paused;
     enable("PauseMenu", paused);
+    enable("PauseKeys", paused);
+    enable("HudTitle", !paused);  // Which would stand behind them.
     world().setTimeScale(paused ? 0.0f : 1.0f);
     input().holdPointer(!paused);
     if (paused) { if (Entity* first = world().find("Resume")) { world().ui().focus(first); } }
@@ -515,9 +519,7 @@ void Game::asking(float elapsed)
     std::string lines;
     for (int i = 0; askLeft_ > 0.0f && i < static_cast<int>(std::size(Talk::kAsk)); ++i)
     {
-        const std::vector<std::string> keys = input().keysOf("Arm" + std::to_string(i + 1));
-        std::string_view key = keys.empty() ? std::string_view{"-"} : std::string_view{keys.front()};
-        if (key.size() == 2 && key[0] == 'D') { key.remove_prefix(1); }
+        const std::string key = keyFor(input(), (input().byGamepad() ? "Ask" : "Arm") + std::to_string(i + 1));
         lines.append(i > 0 ? "\n[" : "[").append(key).append("]  ").append(Talk::kAsk[i]);
     }
     write("HudAsk", lines);
@@ -1131,12 +1133,10 @@ void Game::show(float elapsed)
         std::snprintf(face, sizeof face, "TIME  %d:%02d", left / 60, left % 60);
         write("HudWatch", clock_ > 0.0f ? face : "");
     }
-    write("HudGoal", goal_);
+    write("HudGoal", withKeys(input(), goal_));
     write("HudMoney", "$ " + std::to_string(static_cast<int>(progress.number("money"))));
     write("HudWanted", rounds_ > 0 ? race_ : wanted_ == 0 ? "" : wanted_ == 1 ? "POLICE:  A FINE" : wanted_ == 2 ? "POLICE:  ARREST" : "POLICE:  THEY SHOOT");
-    std::string keys = input().keysOf("Use").empty() ? std::string{"U"} : input().keysOf("Use").front();
-    if (keys == "MouseRight") { keys = "Right mouse button"; }
-    write("HudPrompt", one != nullptr && !one->prompt().empty() && playerActs() ? "[" + keys + "]  " + one->prompt() : "");
+    write("HudPrompt", one != nullptr && !one->prompt().empty() && playerActs() ? "[" + keyFor(input(), "Use") + "]  " + one->prompt() : "");
     std::string ammo;
     if (person != nullptr && person->arm >= (car == nullptr ? Arm::Bat : Arm::Pistol))
     {
@@ -1147,7 +1147,16 @@ void Game::show(float elapsed)
     write("HudAmmo", ammo);
     enable("HudCross", person != nullptr && playerActs() && (person->isAiming() || (person->isSeated() && person->arm >= Arm::Pistol)));
     noteLeft_ = std::max(noteLeft_ - elapsed, 0.0f);
-    write("HudNote", noteLeft_ > 0.0f ? note_ : "");
+    write("HudNote", noteLeft_ > 0.0f ? withKeys(input(), note_) : "");
+    if (mapOpen_) { write("MapNote", withKeys(input(), "You are the red arrow.   Blue cross: where to go.   Blue dot: police.   Red dot: the mob.   {Map} folds the map.")); }
+    if (paused_)
+    {
+        for (const auto& [sheet, list] : {std::pair{std::string{"PauseFoot"}, keysOnFoot(input())}, std::pair{std::string{"PauseWheel"}, keysAtTheWheel(input())}})
+        {
+            write((sheet + "Keys").c_str(), list.keys);
+            write((sheet + "What").c_str(), list.what);
+        }
+    }
     if (titleLeft_ > 0.0f) { titleLeft_ -= elapsed; if (titleLeft_ <= 0.0f) { write("HudTitle", ""); } }
     // The way to where the story goes on.
     if (marked_ && !markName_.empty()) { if (const Entity* at = named(markName_)) { mark_ = at->transform().worldPosition(); } }
@@ -1239,7 +1248,10 @@ void Game::onUpdate(float elapsed)
         }
     }
     if (!paused_ && !over_ && !held_) { cheat(); }
-    if (input().wasPressed("Pause") && !over_) { if (mapOpen_) { mapOpen_ = false; enable("MapScreen", false); world().setTimeScale(1.0f); } else { pause(!paused_); } }
+    // On a gamepad B leaves whatever stopped the game, and does nothing else then.
+    const bool back = input().wasPressed("Cancel") && (paused_ || mapOpen_);
+    if (back) { for (const std::string& key : input().keysOf("Cancel")) { input().swallow(key); } }
+    if ((input().wasPressed("Pause") || back) && !over_) { if (mapOpen_) { mapOpen_ = false; enable("MapScreen", false); world().setTimeScale(1.0f); } else { pause(!paused_); } }
     if (input().wasPressed("Map") && !over_ && !paused_ && !held_)
     {
         if (!map) { note("There is no map of these parts."); }

@@ -126,6 +126,17 @@ The keys are those of the game it takes after, as far as they could be found out
 | Left mouse button or F | fire out of the car, where the picture looks |
 | Right mouse button or U | get out; beside a pump, fill the tank; before a garage, have the car mended |
 
+| On a gamepad | |
+|------|---|
+| Left stick; right stick | go, and steer; look |
+| RT; LT | fire; walk while it is held. At the wheel gas; brake and reverse |
+| X | get in and out, board, use, buy, speak to somebody |
+| D-pad | the four questions, once somebody has answered. Otherwise up puts the weapon away or draws it, down is down on one's heels, or the limiter at the wheel, left says what one carries, right is another view of the car |
+| A | jump; the hand brake; leave a scene of the story |
+| B; Y; RB | reload; another weapon; fire, at the wheel too |
+| LB; R3; L3 | look behind the car; its horn; walk for good |
+| Back; Start | the map; pause. B leaves both |
+
 | Always | |
 |------|---|
 | Enter | leave a scene of the story |
@@ -138,7 +149,8 @@ game: if it says the game is drawn on the processor, the machine's graphics driv
 thing to mend.
 
 Every one of them can be changed in the game, under Options and Controls; what the game comes with is in
-`Settings/Input.json`. Gears change by themselves unless one takes them over.
+`Settings/Input.json`. What the game says of keys names the ones that are set, on whichever of the two was touched last, and Esc
+lists them. A gamepad shakes when one fires, is hit or drives into something, unless the options say no. Gears change by themselves unless one takes them over.
 
 ## The town's money
 

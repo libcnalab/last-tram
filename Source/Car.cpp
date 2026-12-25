@@ -766,7 +766,7 @@ void Car::onUpdate(float elapsed)
         {
             manual_ = !manual_;
             gear_ = std::max(vehicle->gear(), 1);
-            if (Game* told = theOnly<Game>(world())) { told->note(manual_ ? "Gears by hand: B up, V down, X the clutch. N is no gear, R goes backwards." : "The gears change by themselves again.", 6.0f); }
+            if (Game* told = theOnly<Game>(world())) { told->note(manual_ ? "Gears by hand: {GearUp} up, {GearDown} down, {Clutch} the clutch. N is no gear, R goes backwards." : "The gears change by themselves again.", 6.0f); }
         }
         if (manual_ && free)
         {
@@ -776,7 +776,9 @@ void Car::onUpdate(float elapsed)
         vehicle->manual = manual_;
         vehicle->shift = gear_;
         vehicle->clutch = manual_ && free && input().isDown("Clutch") ? 1.0f : 0.0f;
-        vehicle->throttle = free ? (manual_ ? std::max(input().axis("MoveY"), 0.0f) : input().axis("MoveY")) : 0.0f;
+        // On a gamepad the pedals are the triggers, and the stick that steers is not one of them as well.
+        const float pedals = !free ? 0.0f : input().byGamepad() ? input().axis("Pedals") : input().axis("MoveY");
+        vehicle->throttle = manual_ ? std::max(pedals, 0.0f) : pedals;
         // The limiter keeps it under what the police of Port Merrow let pass: no more gas from there on.
         if (free && input().wasPressed("Limiter")) { limited_ = !limited_; }
         if (limited_ && vehicle->throttle > 0.0f) { vehicle->throttle *= std::clamp((kLimit - vehicle->speed()) / 1.5f, 0.0f, 1.0f); }
@@ -784,7 +786,7 @@ void Car::onUpdate(float elapsed)
         if (const int off = wheelsOff(); off > 0 && vehicle->throttle > 0.0f) { vehicle->throttle *= std::clamp(((off > 1 ? 4.0f : 10.0f) - vehicle->speed()) / 1.5f, 0.0f, 1.0f); }
         vehicle->steering = free ? input().axis("MoveX") : 0.0f;
         vehicle->handBrake = !free || input().isDown("HandBrake") ? 1.0f : 0.0f;
-        vehicle->brake = manual_ && free ? std::max(-input().axis("MoveY"), 0.0f) : 0.0f;
+        vehicle->brake = manual_ ? std::max(-pedals, 0.0f) : 0.0f;
         // A wheel that is gone drives nothing, and its drum drags on the road. With one wheel left, or none, the car
         // lies on its belly: the engine may turn, the car goes nowhere.
         if (const int off = wheelsOff(); off > 0)

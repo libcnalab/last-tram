@@ -20,5 +20,5 @@ start = {'linux': ['Start ./LastTram. It needs nothing installed but a graphics 
          'windows': ['Start LastTram.exe. It needs Windows 10 or later and nothing installed. Windows may warn that it does not know who made this program: it is not signed.', 'Unpack all of it first: it does not run out of the zip file.']}[system]
 out = ['LAST TRAM', 'A story of Port Merrow, 1931. All of it is made up.', '']
 for words in start: out += [wrap(words), '']
-out += table('On foot') + table('At the wheel') + table('Always') + [wrap(slow.group(0)), '', wrap('Whose work is in this game, and on what terms, is in Licenses and in Licenses/SOURCES.md.')]
+out += table('On foot') + table('At the wheel') + table('On a gamepad') + table('Always') + [wrap(slow.group(0)), '', wrap('Whose work is in this game, and on what terms, is in Licenses and in Licenses/SOURCES.md.')]
 print('\n'.join(out))

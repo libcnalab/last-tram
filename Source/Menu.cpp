@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "Menu.hpp"
 
+#include "Keys.hpp"
+
 #include <cctype>
 
 CNA_GAMEPLAY_COMPONENT(Menu, "LastTram.Menu")
@@ -10,15 +12,6 @@ namespace
     // What the page of keys lists: what the game asks for, and what it is called there.
     struct Bind { const char* action; const char* label; };
     constexpr Bind kBinds[] = {{"MoveY+", "Forward"}, {"MoveY-", "Back"}, {"MoveX-", "Left"}, {"MoveX+", "Right"}, {"Walk", "Walk"}, {"WalkToggle", "Walk for good"}, {"Jump", "Jump"}, {"Crouch", "Crouch"}, {"Use", "Action"}, {"Fire", "Fire"}, {"Reload", "Reload"}, {"Holster", "Hide weapon"}, {"Drop", "Drop weapon"}, {"NextArm", "Next weapon"}, {"PrevArm", "Weapon before"}, {"Inventory", "Inventory"}, {"Objectives", "Objectives"}, {"Map", "City map"}, {"HandBrake", "Hand brake"}, {"Limiter", "Speed limiter"}, {"Horn", "Horn"}, {"Gears", "Gears by hand"}, {"GearUp", "Gear up"}, {"GearDown", "Gear down"}, {"Clutch", "Clutch"}, {"Camera", "Change view"}, {"LookLeft", "Look left"}, {"LookRight", "Look right"}, {"Skip", "Skip a scene"}, {"Pause", "Pause"}};
-    std::string keyName(const std::string& key)
-    {
-        for (const auto& [name, shown] : {std::pair{"MouseLeft", "Left mouse button"}, std::pair{"MouseRight", "Right mouse button"}, std::pair{"MouseMiddle", "Middle mouse button"}, std::pair{"Back", "Backspace"},
-                                          std::pair{"LeftControl", "Left Ctrl"}, std::pair{"RightControl", "Right Ctrl"}, std::pair{"LeftShift", "Left Shift"}, std::pair{"RightShift", "Right Shift"}, std::pair{"NumPad0", "Numpad 0"}})
-        {
-            if (key == name) { return shown; }
-        }
-        return key.size() == 2 && key[0] == 'D' && std::isdigit(static_cast<unsigned char>(key[1])) != 0 ? key.substr(1) : key;
-    }
     constexpr const char* kPages[] = {"Main", "Chapters", "Rides", "Album", "Options", "Controls", "Audio", "Video", "Game", "Credits"};
     struct Chapter { const char* button; const char* scene; int number; };
     constexpr Chapter kChapters[] = {{"Chapter1", "Scenes/Tale1.cnascene", 0}, {"Chapter2", "Scenes/Mission2.cnascene", 1}, {"Chapter3", "Scenes/Tale3.cnascene", 2}, {"Chapter4", "Scenes/Bar4.cnascene", 3},
@@ -169,14 +162,16 @@ void Menu::choosePicture(const char* which)
 
 void Menu::showKeys()
 {
+    pad_ = input().byGamepad();
     for (std::size_t i = 0; i < std::size(kBinds); ++i)
     {
         Entity* line = world().find(std::string{"Bind "} + kBinds[i].action);
         Text* text = line != nullptr ? line->get<Text>() : nullptr;
         if (text == nullptr) { continue; }
         const std::vector<std::string> keys = input().keysOf(kBinds[i].action);
-        std::string all;
-        for (const std::string& key : keys) { if (key.rfind("Pad", 0) != 0) { all += (all.empty() ? "" : ", ") + keyName(key); } }
+        // Those of what the player holds: the gamepad's or the others.
+        std::string all = input().byGamepad() && std::string_view{kBinds[i].action}.starts_with("Move") ? "Left stick" : "";
+        for (const std::string& key : keys) { if (ofGamepad(key) == input().byGamepad()) { all += (all.empty() ? "" : ", ") + keyName(key); } }
         text->text = std::string{"  "} + kBinds[i].label + ":   " + (static_cast<int>(i) == asking_ ? "press a key..." : all.empty() ? "-" : all);
     }
 }
@@ -231,6 +226,7 @@ void Menu::onStart()
     if (Entity* entity = world().find("Metric")) { if (UiToggle* toggle = entity->get<UiToggle>()) { toggle->on = world().settings().flag("kmh"); } }
     if (Entity* entity = world().find("Fps")) { if (UiToggle* toggle = entity->get<UiToggle>()) { toggle->on = world().settings().flag("fps"); } }
     if (Entity* entity = world().find("Subtitles")) { if (UiToggle* toggle = entity->get<UiToggle>()) { toggle->on = !world().settings().flag("subtitlesOff"); } }
+    if (Entity* entity = world().find("Rumble")) { if (UiToggle* toggle = entity->get<UiToggle>()) { toggle->on = !world().settings().flag("rumbleOff"); } }
     open("Main");
 }
 
@@ -246,13 +242,21 @@ void Menu::onUpdate(float elapsed)
         if (asked_) { asked_ = false; return; }
         const std::string key = input().pressedKey();
         if (key.empty()) { return; }
-        if (key != "Escape") { (void)world().rebind(kBinds[asking_].action, {key}); (void)world().settings().save(); }
+        if (key != "Escape" && key != "PadStart")
+        {
+            // A key takes the place of the keys, and leaves the gamepad's buttons as they are; and the other way round.
+            std::vector<std::string> keys{key};
+            for (const std::string& old : input().keysOf(kBinds[asking_].action)) { if (ofGamepad(old) != ofGamepad(key)) { keys.push_back(old); } }
+            (void)world().rebind(kBinds[asking_].action, std::move(keys));
+            (void)world().settings().save();
+        }
         input().swallow(key);
         asking_ = -1;
         showKeys();
         return;
     }
-    if (page_ != "Main" && input().wasPressed("Pause")) { open(page_ == "Controls" || page_ == "Audio" || page_ == "Video" || page_ == "Game" ? "Options" : "Main"); }
+    if (page_ == "Controls" && pad_ != input().byGamepad()) { showKeys(); }
+    if (page_ != "Main" && (input().wasPressed("Pause") || input().wasPressed("Cancel"))) { open(page_ == "Controls" || page_ == "Audio" || page_ == "Video" || page_ == "Game" ? "Options" : "Main"); }
     (void)elapsed;
 }
 
@@ -263,9 +267,9 @@ void Menu::onUi(const UiEvent& event)
     Progress& settings = world().settings();
     if (event.kind == UiEvent::Kind::Changed)
     {
-        if (const UiToggle* toggle = event.element.get<UiToggle>(); toggle != nullptr && (name == "Metric" || name == "Subtitles" || name == "Fps" || name == "Invert"))
+        if (const UiToggle* toggle = event.element.get<UiToggle>(); toggle != nullptr && (name == "Metric" || name == "Subtitles" || name == "Rumble" || name == "Fps" || name == "Invert"))
         {
-            settings.set(name == "Metric" ? "kmh" : name == "Fps" ? "fps" : name == "Invert" ? "invertY" : "subtitlesOff", Studio::JsonValue{name == "Subtitles" ? !toggle->on : toggle->on});
+            settings.set(name == "Metric" ? "kmh" : name == "Fps" ? "fps" : name == "Invert" ? "invertY" : name == "Rumble" ? "rumbleOff" : "subtitlesOff", Studio::JsonValue{name == "Subtitles" || name == "Rumble" ? !toggle->on : toggle->on});
             (void)settings.save();
             return;
         }
