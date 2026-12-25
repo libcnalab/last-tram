@@ -164,9 +164,14 @@ class Car:
         for z in c.pillars:
             if c.cowl + z < z1 - 0.3: post(c.cowl + z + 0.3, 0.08)
         for sgn in (-1, 1):       # The corners, which the round glass would show otherwise.
-            for zc, lean, wide in ((z0 + 0.03, c.rake, 0.11), (z1 - 0.05, -c.back, 0.2 if c.kind != 'coupe' else 0.5)):
+            for zc, lean, wide in ((z0 + r + 0.02, c.rake, 0.11), (z1 - r - (0.06 if c.kind != 'coupe' else 0.2), -c.back, 0.2 if c.kind != 'coupe' else 0.5)):      # Where the side is still flat: beyond, the glass goes round and they would stand off it.
                 a, b = np.array((sgn * (c.half - 0.004), c.belt - 0.01, zc)), np.array((sgn * (c.half - 0.052), c.header + 0.01, zc + lean)); q = [a - (0, 0, wide / 2), a + (0, 0, wide / 2), b + (0, 0, wide / 2), b - (0, 0, wide / 2)]
                 s.quad(body, *(q if sgn < 0 else [q[1], q[0], q[3], q[2]]), 1.0)
+        for sgn in (-1, 1):
+            for near, z_, lean in ((1, z0, c.rake), (-1, z1, -c.back)):
+                bend = [(sgn * (h_ - r + r * math.cos(t)), y_, z_ + lean * k + near * (r - r * math.sin(t))) for k, (y_, h_) in enumerate(((c.belt - 0.01, c.half - 0.008), (c.header + 0.01, c.half - 0.056))) for t in np.linspace(0, math.pi / 2 * (0.75 if near > 0 else 1.0), 4)]
+                for k in range(3):
+                    q = [bend[k], bend[k + 1], bend[k + 5], bend[k + 4]]; s.quad(body, *(q if sgn * near > 0 else [q[1], q[0], q[3], q[2]]), 1.0)
         # The back: a small window in a wall.
         zb = z1 + 0.004; yb = c.belt - 0.01; yh = c.header + 0.01
         for xa, xb_, ya, yb_ in ((-c.half + 0.1, -0.3, yb, yh), (0.3, c.half - 0.1, yb, yh), (-0.3, 0.3, yb, yb + 0.14), (-0.3, 0.3, yh - 0.1, yh)):
