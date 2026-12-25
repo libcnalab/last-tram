@@ -1,4 +1,5 @@
 """What the game's own code has to know of what these tools made: written as headers into Source."""
+import numpy as np
 from . import cars, city, props
 from .project import ROOT, asset, write_if_new
 
@@ -66,9 +67,16 @@ def header(town, info):
 def country(land):
     from . import country as lands_; lands_ox, lands_oz = lands_.OX, lands_.OZ
     """The road of the country, for the cars that the game drives there: every other point of it."""
+    from . import railway; rails = land.rails; ends = (railway.MOUTHS[0] - 48.0, railway.MOUTHS[1] + 48.0); stations = list(np.arange(ends[0], ends[1], 6.0)) + [ends[1]]
     out = ['// Written by Tools/make.py from Tools/kit/country.py: the road north of Port Merrow. Do not change it here.', '#pragma once', '', 'namespace Country', '{',
            '    inline constexpr float kRoad[][3] = {' + ', '.join(f'{{{x + lands_ox:.1f}f, {land.level[i] + 0.1:.2f}f, {z + lands_oz:.1f}f}}' for i, (x, z) in enumerate(land.path) if i % 2 == 0) + '};',
            '    /** @brief The roads from the town to that one, each from where a street of the town ends to where it joins: all their points one after another, and how many each has. */',
            '    inline constexpr float kWays[][3] = {' + ', '.join(f'{{{x + lands_ox:.1f}f, {high[i] + 0.1:.2f}f, {z + lands_oz:.1f}f}}' for line, high, _ in land.ways for i, (x, z) in enumerate(line) if i % 2 == 0) + '};',
-           '    inline constexpr int kWayPoints[] = {' + ', '.join(str(len(range(0, len(line), 2))) for line, _, _ in land.ways) + '};', '}', '']
+           '    inline constexpr int kWayPoints[] = {' + ', '.join(str(len(range(0, len(line), 2))) for line, _, _ in land.ways) + '};',
+           '    /** @brief The railway from west to east, from forty-eight metres inside the one hill to as far inside the other, a point every six metres; how high it says is where the wheels run. */',
+           '    inline constexpr float kTrack[][3] = {' + ', '.join(f'{{{p[0] + lands_ox:.2f}f, {y:.3f}f, {p[1] + lands_oz:.2f}f}}' for p, y, _ in (rails.at(v) for v in stations)) + '};',
+           '    /** @brief How far along it the two tunnels end, and where Shore Road goes over it. */', f'    inline constexpr float kMouths[] = {{{railway.MOUTHS[0] - ends[0]:.1f}f, {railway.MOUTHS[1] - ends[0]:.1f}f}}, kLevelCrossing = {rails.crossing - ends[0]:.1f}f;',
+           '    /** @brief The trains: how long each is, how fast it goes, when it is first at the end of the line, and whether it goes east; and after how many seconds each comes again. */',
+           '    struct Train { const char* name; float length, speed, first; bool east; };', '    inline constexpr Train kTrains[] = {' + ', '.join(f'{{"{name}", {railway.places(cars)[1]:.1f}f, {speed:.1f}f, {first:.1f}f, {str(east).lower()}}}' for name, cars, speed, first, east in railway.TRAINS) + '};',
+           f'    inline constexpr float kTrainsEvery = {railway.EVERY:.1f}f;', '}', '']
     write_if_new(ROOT / 'Source' / 'Country.hpp', '\n'.join(out))

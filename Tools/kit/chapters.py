@@ -718,6 +718,17 @@ def railshow():
     ax, ay, az, _ = S(0.0, 2.0); bx, by, bz, _ = S(0.0, 18.0); camera(s, 'Cam Rail', (ax, ay + 2.6, az), (bx, by + 1.4, bz), 62)
     s.write()
 
+def levelcrossing():
+    """The goods train comes to Shore Road. Waits drives up to the crossing and has to stop for it, and go on after it;
+    Stuck was left on the rails beyond; and Tramp sits down on them before it. And the same on the day of the race, when no train runs."""
+    land = lands.make(); rails = land.rails; ox, oz = lands.OX, lands.OZ
+    def on_rails(along, aside=0.0): p, y, w = rails.at(along); return p[0] + ox - w[1] * aside, y + 0.1, p[1] + oz + w[0] * aside, rails.heading(w)
+    for name, first in (('Dev/Crossing', 'railway 84'), ('Dev/NoTrain', 'railway 84\nrace 1')):
+        px, py, pz, ph = land.place(rails.road_at - 6, -14.0); s, _ = country(name, 'day', (px, py, pz, ph), story=f'seat Driver Waits wheel\n{first}\nroad Waits 14 once\n')
+        x, y, z, h = land.place(rails.road_at - 24, 1.7); prefabs.car(s, 'Calder', 'Grey', INFO['Calder'], (x, y + 0.3, z), h, title='Waits'); someone(s, 'Man1', 'Driver', land.place(rails.road_at - 24, 5.0)[:3], h)
+        x, y, z, h = on_rails(rails.crossing + 62.0); prefabs.car(s, 'Marlow', 'Green', INFO['Marlow'], (x, y + 0.35, z), h + 90, title='Stuck')
+        x, y, z, h = on_rails(rails.crossing - 40.0); someone(s, 'Man4', 'Tramp', (x, y, z), h, mind='Stand'); s.write()
+
 def carshot():
     """A scene to try what a car is worth against a gun: one sits at the wheel, and the car is hit sixteen times.
 
@@ -856,7 +867,7 @@ def trials():
 
 def make():
     trials()
-    carshot(); tramshot(); railshow(); gaits(); seats(); tours(); tutorial(); tutorial('Dev/Tutorialwhole', test=True)
+    carshot(); tramshot(); railshow(); levelcrossing(); gaits(); seats(); tours(); tutorial(); tutorial('Dev/Tutorialwhole', test=True)
     for chapter in TALES: tale(chapter)
     tale(3, test=True)
     for chapter, (talk, hobbs, gift) in BARS.items(): bar(chapter, talk, hobbs, gift); bar(chapter, talk, hobbs, gift, test=True)

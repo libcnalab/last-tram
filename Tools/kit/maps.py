@@ -217,6 +217,12 @@ def region():
     def road(points, closed):
         line = [p(x, z) for x, z in points] + ([p(*points[0])] if closed else [])
         d.line(line, fill=INK, width=9, joint='curve'); d.line(line, fill=(238, 226, 196), width=5, joint='curve')
+    # The railway: a line with sleepers across it; where it goes through a hill, broken.
+    from . import railway
+    rails = land.rails; run = [(v, *rails.at(v)) for v in np.arange(0.0, rails.along[-1], 8.0)]
+    for (v, a, _, w), (_, b, _, _) in zip(run, run[1:]):
+        if railway.MOUTHS[0] <= v <= railway.MOUTHS[1]: d.line((p(*a), p(*b)), fill=INK, width=3); n = np.array((-w[1], w[0])) * 6.5; d.line((p(*(a + n)), p(*(a - n))), fill=INK, width=2)
+        elif int(v / 8.0) % 3: d.line((p(*a), p(*b)), fill=(110, 96, 80), width=2)
     for line, _, _ in land.ways: road(line, False)
     road(land.path, True)
     for i in (land.bridge[0], land.bridge[-1]):

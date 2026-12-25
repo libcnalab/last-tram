@@ -30,6 +30,10 @@ public:
     bool quarterMusic = true;  ///< Whether each ward of the town plays its own tune here; not where the scene has music of its own to keep.
 
     [[nodiscard]] int wanted() const { return wanted_; }
+    /** @brief Whether a race is run on Shore Road: no trains then. */
+    [[nodiscard]] bool isRacing() const { return rounds_ > 0; }
+    /** @brief Seconds the clock of the trains is before that of the world. */
+    [[nodiscard]] double trainsAhead() const { return trainsAhead_; }
     /** @brief Whom one is talking to in the street at the moment, or nobody: the camera shows them both. */
     [[nodiscard]] const Entity* talksWith() const { return chatLeft_ > 0.0f || answerIn_ > 0.0f ? world().find(answerer_) : nullptr; }
     /** @brief Something the police mind, if they are near: 1 a fine, 2 an arrest, 3 they shoot. */
@@ -136,6 +140,7 @@ private:
     // A race: who runs in it, how many rounds, and how far the player has come.
     std::vector<EntityHandle> racers_, wards_;
     std::vector<Vector3> course_;
+    double trainsAhead_ = 0.0;  // Seconds the clock of the trains is before that of the world.
     int rounds_ = 0, playerPassed_ = 0, place_ = 0;
     std::size_t playerAt_ = 0;
     Vector3 mark_;

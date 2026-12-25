@@ -4,6 +4,7 @@
 #include "Game.hpp"
 #include "Person.hpp"
 #include "Rail.hpp"
+#include "Railway.hpp"
 
 CNA_GAMEPLAY_COMPONENT(Car, "LastTram.Car")
 
@@ -452,6 +453,11 @@ void Car::steer(float step)
             if (line < 30.0f) { wanted = std::min(wanted, std::max(line - 0.5f, 0.0f) * 0.75f); }
             atLight_ = line < 45.0f;
         }
+    }
+    // The bell at the railway, for all who are not after somebody.
+    if (prey == nullptr)
+    {
+        if (const float line = Railway::room(world(), here, f, length_ * 0.5f); line < 60.0f) { wanted = std::min(wanted, std::max(line - 0.5f, 0.0f) * 0.7f); atLight_ = line < 45.0f; }
     }
     if (const int off = wheelsOff(); off > 0) { wanted = off > 2 ? 0.0f : std::min(wanted, off > 1 ? 2.5f : 7.0f); }
     if (shaken_ > 0.0f) { shaken_ -= step; wanted = 0.0f; }

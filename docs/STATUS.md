@@ -92,6 +92,11 @@ people walk.
 - **Streets that bend**: that whole quarter, Ashgrove and The Works, is no chessboard. Its streets leave their lines
   by up to twenty-four metres and cross at other than right angles, and the houses, the kerbs, the lamps, the traffic
   and the people on foot go with them. The bridges, the quay and the roads to the north meet it as they did.
+- **A railway** goes through the lake country: out of a tunnel under the western hills, along the northern shore of
+  the lake, over Shore Road and into another tunnel in the east. A goods train goes one way and an express the other,
+  each every four minutes and twenty seconds, with steam, smoke and a whistle. Where the line goes over the road a
+  bell rings and a disc with a red lamp swings; the traffic waits, the player need not. What stands on the rails is
+  struck. No train runs while the race is on.
 - **More country**: three more roads leave the road round the lake and come back to it, over the northern ridge,
   over the western hill and through the north-east, with the wireless mast on Signal Hill, St. Anne's chapel and a
   stone quarry beside them, all on the map.

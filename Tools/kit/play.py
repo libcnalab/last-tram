@@ -1,5 +1,6 @@
 """The scenes one plays in: the town, somebody to be, the hour of the day, and the story's lines."""
 import math
+import numpy as np
 from . import city, country as lands, prefabs, props, story as tales, ui
 from .scenes import Asset, Ref, Scene
 
@@ -195,6 +196,32 @@ def menu():
     s.add('Music', AudioSource={'clip': Asset('Music/theme.wav'), 'playOnAwake': True, 'loop': True, 'volume': 0.6, 'group': 'Music'})
     ui.menu(s); s.write()
 
+def trains(s, land):
+    """What runs on the railway, each car a thing of its own which the game puts in its place on the line; and the crossing on Shore Road."""
+    from . import railway
+    rails = s.add('Railway')
+    for number, (name, cars, _, _, _) in enumerate(railway.TRAINS):
+        for k, (kind, behind) in enumerate(zip(cars, railway.places(cars)[0])):
+            long = railway.CARS[kind]; engine = kind == 'Engine'
+            one = s.add(f'{name} {k}', (0, -60, 0), parent=rails, ModelRenderer={'model': Asset(f'Models/Rail/{kind}.glb'), 'drawDistance': 900.0}, BoxCollider={'size': [2.8, 3.0, round(long - 0.5, 2)], 'center': [0, 2.1, 0]},
+                        G_Rolling={'train': number, 'behind': round(behind, 2), 'half': round(long * 0.36, 2), 'engine': engine})
+            if engine:
+                for axle, z in enumerate((-1.75, 0.0, 1.75)): s.add(f'Axle {axle}', (0, 0.74, z), parent=one, ModelRenderer={'model': Asset('Models/Rail/Drivers.glb'), 'drawDistance': 250.0, 'castShadows': False})
+                s.add('Rods', (0, 0.74, 0), parent=one, ModelRenderer={'model': Asset('Models/Rail/Rods.glb'), 'drawDistance': 250.0, 'castShadows': False})
+                s.add('Smoke', (0, 4.3, -3.45), parent=one, ParticleEmitter={'rate': 34.0, 'lifetime': 5.0, 'speed': 3.4, 'angle': 9.0, 'startSize': 1.1, 'endSize': 5.2, 'startColor': [58, 56, 56, 190], 'endColor': [150, 150, 152, 0], 'gravityScale': -0.05, 'maximum': 175})
+                s.add('Steam', (0, 2, 0), parent=one, AudioSource={'clip': Asset('Sounds/steam.wav'), 'loop': True, 'is3D': True, 'volume': 0.0}); s.add('Whistle', (0, 3, 0), parent=one, AudioSource={'clip': Asset('Sounds/steamwhistle.wav'), 'is3D': True, 'volume': 1.0})
+                s.add('Lamp', (0, 3.2, -4.6), parent=one, Light={'kind': 'Spot', 'color': [255, 230, 180, 255], 'intensity': 5.0, 'range': 60.0, 'innerAngle': 12.0, 'outerAngle': 26.0, 'drawDistance': 260.0})
+            elif k in (3, 6): s.add('Steam', (0, 1, 0), parent=one, AudioSource={'clip': Asset('Sounds/train.wav'), 'loop': True, 'is3D': True, 'volume': 0.0})
+    # The crossing: a post on the right of whoever comes, before the rails, and from its arm the disc.
+    line = land.rails; p, y, way = line.at(line.crossing); i = line.road_at; road = land.path[i + 1] - land.path[i - 1]; road = road / np.linalg.norm(road); ox, oz = lands.OX, lands.OZ
+    here = s.add('Level Crossing', (p[0] + ox, y, p[1] + oz), G_LevelCrossing={})
+    for k, d in enumerate((road, -road)):
+        right = np.array((-d[1], d[0])); q = p - d * 6.5 + right * (lands.ROAD / 2 + 1.5); turn = math.degrees(math.atan2(-d[0], -d[1]))      # Its boards look at who comes.
+        local = lambda up, side=0.0: (q[0] + right[0] * side - p[0], up, q[1] + right[1] * side - p[1])
+        s.add(f'Post {k}', local(land.height(*q) - y), parent=here, turn=turn, ModelRenderer={'model': Asset('Models/Rail/CrossingPost.glb'), 'drawDistance': 300.0}, BoxCollider={'size': [0.24, 4.2, 0.24], 'center': [0, 2.1, 0]})
+        s.add(f'Disc {k}', local(land.height(*q) - y + 2.8, -0.9), parent=here, turn=turn, ModelRenderer={'model': Asset('Models/Rail/CrossingDisc.glb'), 'drawDistance': 300.0}); s.add(f'Lamp {k}', local(land.height(*q) - y + 2.0, -0.9), parent=here, enabled=False, Light={'kind': 'Point', 'color': [255, 40, 24, 255], 'intensity': 1.6, 'range': 9.0, 'drawDistance': 160.0})
+    s.add('Bell', (0, 3, 0), parent=here, AudioSource={'clip': Asset('Sounds/crossingbell.wav'), 'loop': True, 'is3D': True, 'volume': 0.8})
+
 def land_scene():
     """The land north of the town, as a scene that the others take in: its ground, its roads, what grows and stands on it, and what stops things."""
     land = lands.make(); s = Scene('Land'); ground = s.add('Land', (lands.OX, 0.0, lands.OZ))
@@ -211,6 +238,7 @@ def land_scene():
     folk = s.add('Country Folk')
     for k, ((x, y, z, heading), who, idle) in enumerate(land.folk): prefabs.person(s, who, (x, y + 0.12, z), heading, parent=folk, title=f'Countryman {k}', mind='Stand', idle=idle)
     for k, ((x, y, z, heading), (dx, dy, dz), who) in enumerate(land.walkers): prefabs.person(s, who, (x, y + 0.12, z), heading, parent=folk, title=f'Walker {k}', mind='Pace', paceTo=[round(dx, 2), 0.0, round(dz, 2)])
+    trains(s, land)
     for k, (x, y, z) in enumerate(land.lights): s.add(f'Beacon {k}', (x, y, z), Light={'kind': 'Point', 'color': [255, 236, 190, 255], 'intensity': 5.0, 'range': 60.0, 'drawDistance': 1500.0})
     s.write()
 

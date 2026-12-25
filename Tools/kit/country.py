@@ -6,7 +6,7 @@ the camera are drawn; the road lies on it and the ground is laid up to the road.
 import math, random
 import numpy as np
 from scipy import ndimage
-from . import city, props, signs
+from . import city, props, railway, signs
 from .city import BLACK, M, SIGNS, board
 from .shapes import Material, Shape
 
@@ -78,7 +78,8 @@ class Country:
         self.h = heights(); self.path = road_path(); self.models, self.things, self.solids, self.marks, self.pads = [], [], [], {}, []
         self.walkers = []      # Who goes to and fro out there: where from, how far in the world's measure, and who.
         self.sites, self.services, self.folk, self.lights = {}, [], [], []      # What is built where; where money buys something; who stands about; what burns by night.
-        n = SIDE + 1; gz, gx = np.mgrid[0:n, 0:n] * CELL
+        self.soups = []      # What stops things and is no box: triangles.
+        n = SIDE + 1; gz, gx = np.mgrid[0:n, 0:n] * CELL; self.h = self.h + railway.mound(gx, gz)
         # Towards the town the land comes down to the level of its streets; and the river cuts its bed through all of it.
         from scipy.spatial import cKDTree
         south = np.clip((gz - (SIZE - 200.0)) / 160.0, 0, 1); south = south * south * (3 - 2 * south); self.h = self.h * (1 - south) + (-0.02) * south
@@ -129,16 +130,24 @@ class Country:
         self.roads = cKDTree(every); near, which = self.roads.query(np.stack([gx.ravel(), gz.ravel()], 1)); near = near.reshape(n, n); high = levels[which].reshape(n, n)
         share = np.clip((near - 9.0) / 26.0, 0, 1); share = share * share * (3 - 2 * share)
         self.h = high * (1 - share) + self.h * share - (near < 9.0) * 0.12; self.near = near
+        self.rails = railway.Line(self.path, level); self.h = self.rails.lay(self.h, gx, gz, near)      # The railway, through all of it.
         # But not where the river is: there the road goes over on a bridge, and the water under it.
         self.h = np.where(self.wet < 6.0, carved, self.h)
         reach, _ = cKDTree(self.river).query(self.path); self.bridge = [i for i in range(len(self.path)) if reach[i] < river_half(self.path[i, 1]) + 7.0]
-    def height(self, x, z):
-        fx, fz = np.clip(x / CELL, 0, SIDE - 1e-3), np.clip(z / CELL, 0, SIDE - 1e-3); i, j = int(fx), int(fz); u, v = fx - i, fz - j; h = self.h
+    def height(self, x, z): return self.height_of(self.h, x, z)
+    def height_of(self, h, x, z):
+        fx, fz = np.clip(x / CELL, 0, SIDE - 1e-3), np.clip(z / CELL, 0, SIDE - 1e-3); i, j = int(fx), int(fz); u, v = fx - i, fz - j
         return float(h[j, i] * (1 - u) * (1 - v) + h[j, i + 1] * u * (1 - v) + h[j + 1, i] * (1 - u) * v + h[j + 1, i + 1] * u * v)
     def save(self, shape, name): shape.save('Country/' + name); self.models.append(name)
 
+    def kind(self, i, j, h=None):
+        """What grows on a square of the ground. @param h The ground as it was before, when that is what is asked."""
+        h = self.h if h is None else h; woods = self.woods; a = h[max(j - 1, 0):j + 3, max(i - 1, 0):i + 3]; hs = [h[j, i], h[j, i + 1], h[j + 1, i + 1], h[j + 1, i]]
+        gy, gx = np.gradient(a, CELL); steep = np.hypot(gx, gy); oj, oi = j - max(j - 1, 0), i - max(i - 1, 0); slope = max(steep[oj, oi], steep[oj + 1, oi + 1]); low = min(hs)
+        field = (i // 11 * 7 + j // 8 * 13) % 10        # Strips of land, each sown with one thing.
+        return 'rock' if slope > 0.55 else 'mud' if low < -0.25 else 'forest' if woods[j, i] > 0.35 else 'wheat' if field < 2 and slope < 0.16 else 'plough' if field == 2 and slope < 0.16 else 'meadow' if (i // 3 + j // 5) % 7 else 'grass'
     def ground(self):
-        gy, gx = np.gradient(self.h, CELL); steep = np.hypot(gx, gy); rng = np.random.default_rng(4)
+        gy, gx = np.gradient(self.h, CELL); rng = np.random.default_rng(4)
         woods = ndimage.gaussian_filter(rng.standard_normal(self.h.shape), 9, mode='reflect'); woods /= woods.std(); self.woods = woods
         for pj in range(SIDE // PIECE):
             for pi in range(SIDE // PIECE):
@@ -147,9 +156,7 @@ class Country:
                     for i in range(pi * PIECE, (pi + 1) * PIECE):
                         hs = [self.h[j, i], self.h[j, i + 1], self.h[j + 1, i + 1], self.h[j + 1, i]]
                         if max(hs) < WATER - 3: continue
-                        slope = max(steep[j, i], steep[j + 1, i + 1]); low = min(hs)
-                        field = (i // 11 * 7 + j // 8 * 13) % 10        # Strips of land, each sown with one thing.
-                        kind = 'rock' if slope > 0.55 else 'mud' if low < -0.25 else 'forest' if woods[j, i] > 0.35 else 'wheat' if field < 2 and slope < 0.16 else 'plough' if field == 2 and slope < 0.16 else 'meadow' if (i // 3 + j // 5) % 7 else 'grass'
+                        kind = self.kind(i, j)
                         p = [(i * CELL, hs[0], j * CELL), ((i + 1) * CELL, hs[1], j * CELL), ((i + 1) * CELL, hs[2], (j + 1) * CELL), (i * CELL, hs[3], (j + 1) * CELL)]
                         nrm = []
                         for (a, b) in ((j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i)): v = np.array((-gx[a, b], 1.0, -gy[a, b])); nrm.append(v / np.linalg.norm(v))
@@ -240,8 +247,11 @@ class Country:
             if rng.random() > (0.5 if dense > 0.35 else 0.0 if field else 0.05 if dense > -0.4 else 0.008): continue
             if near < 70 and count < 2600:
                 kind = rng.choice(['pine', 'pine', 'pine2', 'tree', 'tree2']) if dense > 0.35 else rng.choice(['tree', 'tree2', 'bush', 'pine'])
-                self.things.append((kind, x, y - 0.1, z, rng.uniform(0, 360), rng.uniform(0.8, 1.35), bool(near < 26))); count += 1
-            else: far.setdefault((int(x // (CELL * PIECE)), int(z // (CELL * PIECE))), []).append((x, y - 0.2, z, rng.uniform(0, 2 * math.pi), rng.uniform(8.0, 17.0), rng.random()))
+                one = (kind, x, y - 0.1, z, rng.uniform(0, 360), rng.uniform(0.8, 1.35), bool(near < 26)); count += 1
+                if self.rails.away(x, z) > 10.0: self.things.append(one)      # None on the railway; the others stand where they would without it.
+            else:
+                one = (x, y - 0.2, z, rng.uniform(0, 2 * math.pi), rng.uniform(8.0, 17.0), rng.random())
+                if self.rails.away(x, z) > 10.0: far.setdefault((int(x // (CELL * PIECE)), int(z // (CELL * PIECE))), []).append(one)
         # One fir, a unit high; then all of a piece at once.
         one = Shape(); bark, green, pale = Material('bark', 'Ground/bark'), Material('needles', 'Ground/needles', rough=0.9), Material('needles2', 'Ground/needles', colour=(1.5, 1.6, 0.9), rough=0.9)
         one.lathe(bark, [(0.0, 0.022), (0.5, 0.012)], 4, metres=0.1); one.lathe(green, [(0.14, 0.2), (0.4, 0.08), (0.4, 0.15), (0.68, 0.05), (0.68, 0.1), (1.0, 0.004)], 6, metres=0.16)
@@ -262,7 +272,7 @@ class Country:
             last = None
             for i in range(0, n, 1):
                 a, b = self.path[i - 1], self.path[(i + 1) % n]; way = (b - a) / np.linalg.norm(b - a); x, z = self.path[i] + np.array((-way[1], way[0])) * side * (ROAD / 2 + 5.5); gi, gj = int(x / CELL), int(z / CELL)
-                fenced = (gi // 11 * 7 + gj // 8 * 13) % 10 < 3 and self.woods[gj, gi] <= 0.35 and all(math.hypot(x - px, z - pz) > reach - 10 for px, pz, reach in self.pads) and (side > 0 or i % 9)
+                fenced = (gi // 11 * 7 + gj // 8 * 13) % 10 < 3 and self.woods[gj, gi] <= 0.35 and all(math.hypot(x - px, z - pz) > reach - 10 for px, pz, reach in self.pads) and (side > 0 or i % 9) and self.rails.away(x, z) > 7.0
                 if not fenced: last = None; continue
                 y = self.height(x, z); post = np.array((x, y, z)); s.box(wood, (x - 0.06, y - 0.2, z - 0.06), (x + 0.06, y + 1.15, z + 0.06), 1.0, 'b')
                 if last is not None:
@@ -273,7 +283,8 @@ class Country:
             x, z = rng.uniform(40, SIZE - 40), rng.uniform(40, SIZE - 40); i, j = int(x / CELL), int(z / CELL)
             if (i // 11 * 7 + j // 8 * 13) % 10 >= 2 or self.woods[j, i] > 0.35 or self.near[j, i] < 14 or self.near[j, i] > 160 or rng.random() > 0.12: continue
             y = self.height(x, z)
-            if y > 1.0: s.place((x, y, z), rng.uniform(0, 360)).lathe(hay, [(0.0, 0.0), (0.0, 0.8), (1.4, 0.8), (1.4, 0.0)], 9, (0, 0.8, 0), axis='x', metres=2.0)
+            turn = rng.uniform(0, 360) if y > 1.0 else 0.0
+            if y > 1.0 and self.rails.away(x, z) > 9.0: s.place((x, y, z), turn).lathe(hay, [(0.0, 0.0), (0.0, 0.8), (1.4, 0.8), (1.4, 0.0)], 9, (0, 0.8, 0), axis='x', metres=2.0)
         s.place(); self.save(s, 'Fences')
 
     def farm(self):
@@ -515,10 +526,18 @@ class Country:
             if near and not kind.startswith('#') and kind != 'bush': s.place().box(plain, (x - 0.25, y, z - 0.25), (x + 0.25, y + 4.0, z + 0.25), 50.0)
         for (x, y, z, heading), boxes in [(self.farm_at, self.farm_solids), (self.station_at, self.station_solids)] + list(self.sites.values()):
             for centre, extent in boxes: s.place((x, y, z), heading).box(plain, tuple(cc - e / 2 for cc, e in zip(centre, extent)), tuple(cc + e / 2 for cc, e in zip(centre, extent)), 50.0)
-        s.place().save('Country/Solid')
+        s.place()
+        for points in self.soups:
+            for tri in points.reshape(-1, 3, 3):
+                n = np.cross(tri[1] - tri[0], tri[2] - tri[0]); long = np.linalg.norm(n)
+                if long > 1e-6: s.soup(plain, tri, [n / long] * 3, [(0, 0)] * 3)
+        rows = []      # The bed of the railway: one walks on it, and a car bumps over it.
+        for along in np.arange(railway.MOUTHS[0] - railway.DEEP, railway.MOUTHS[1] + railway.DEEP, railway.STEP):
+            p, y, way = self.rails.at(along); r = np.array((-way[1], way[0])); rows.append([(p[0] + r[0] * e, y + up, p[1] + r[1] * e) for e, up in ((-3.4, -0.75), (-1.9, -0.13), (1.9, -0.13), (3.4, -0.75))])
+        s.grid(plain, rows, 50.0, inside=(SIZE / 2, -9000, SIZE / 2)); s.save('Country/Solid')
 
     def build(self):
-        self.ground(); self.road(); self.woods_and_fields(); self.farm(); self.station(); self.village(); self.sawmill(); self.airfield(); self.signal_hill(); self.chapel(); self.quarry(); self.lake_side(); self.solid()
+        self.ground(); self.road(); self.woods_and_fields(); self.farm(); self.station(); self.village(); self.sawmill(); self.airfield(); self.signal_hill(); self.chapel(); self.quarry(); self.lake_side(); railway.track(self); railway.portals(self); railway.beside(self); self.solid()
         self.marks['start'] = self.place(9, -0.2); self.marks['sign'] = self.place(0, ROAD / 2 + 2.6); self.marks['car'] = self.place(9, 1.7)      # One stands at the door of the car.
         return self
 

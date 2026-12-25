@@ -1213,6 +1213,10 @@ void Game::addLines()
         for (std::size_t i = 0; i < course_.size() && body != nullptr; ++i) { if (const float away = flatDistance(course_[i], body->transform().worldPosition()); away < best) { best = away; playerAt_ = (i + 1) % course_.size(); } }
         for (std::size_t i = 1; i < words.size(); ++i) { if (Car* car = carOf(words[i])) { car->follow(course_, true); racers_.push_back(car->entity().handle()); } }
     });
+    now("railway", [this](const Words& words) {
+        // railway Seconds: puts the clock the trains of the lake country go by to so many seconds after the first of them.
+        if (!words.empty()) { trainsAhead_ = static_cast<double>(numberOf(words[0], 0.0f)) - world().time(); }
+    });
     now("train", [this](const Words& words) {
         // train Line Place [metres before]: the train of that line is soon at the stop nearest to the place.
         if (words.size() < 2) { return; }

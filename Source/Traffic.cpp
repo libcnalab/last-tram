@@ -4,6 +4,7 @@
 #include "Car.hpp"
 #include "Game.hpp"
 #include "Person.hpp"
+#include "Railway.hpp"
 #include "Roads.hpp"
 #include "Country.hpp"
 
@@ -298,7 +299,7 @@ void Traffic::roam(const Vector3& centre)
         if (line.size() < 8) { continue; }
         const std::size_t at = static_cast<std::size_t>(between ? 2 + dice_.below(static_cast<int>(line.size()) - 6) : dice_.below(static_cast<int>(line.size())));
         const float away = flatDistance(line[at], centre);
-        if (away < (between ? 200.0f : 280.0f) || away > 460.0f) { continue; }
+        if (away < (between ? 200.0f : 280.0f) || away > 460.0f || flatDistance(line[at], Railway::crossing()) < 30.0f) { continue; }
         bool taken = false;
         world().each<Car>([&](const Car& other) { taken = taken || flatDistance(other.transform().worldPosition(), line[at]) < 40.0f; });
         if (taken) { continue; }

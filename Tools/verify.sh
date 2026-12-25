@@ -31,6 +31,7 @@ world = json.load(open(sys.argv[1])); by = {e['name']: e for e in world['entitie
 def text(name): return by[name]['components']['CNA.Text']['text']
 def part(name, kind): return by[name]['components']['LastTram.' + kind]
 def near(a, b, metres): return sum((p - q) ** 2 for p, q in zip(by[a]['position'], by[b]['position'])) ** 0.5 < metres
+def flat(a, b): p, q = by[a]['position'], by[b]['position']; return ((p[0] - q[0]) ** 2 + (p[2] - q[2]) ** 2) ** 0.5
 def turned(q, v):
     x, y, z, w = q; ux, uy, uz = v; cx, cy, cz = y * uz - z * uy, z * ux - x * uz, x * uy - y * ux
     return (ux + 2 * (w * cx + y * cz - z * cy), uy + 2 * (w * cy + z * cx - x * cz), uz + 2 * (w * cz + x * cy - y * cx))
@@ -230,7 +231,10 @@ play pullout Scenes/Dev/PullOut.cnascene 300 $'30 +U\n34 -U'
 play pullmob Scenes/Dev/PullMob.cnascene 300 $'30 +U\n34 -U'
 play stepped Scenes/Dev/Enter.cnascene 290 $'30 +U\n34 -U\n200 +U\n204 -U'
 play east Scenes/Dev/East.cnascene 6000 ''
-played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east enter entered stepped pullout pullmob
+play waits Scenes/Dev/Crossing.cnascene 960 ''
+play goes Scenes/Dev/Crossing.cnascene 2100 ''
+play sunday Scenes/Dev/NoTrain.cnascene 960 ''
+played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east waits goes sunday enter entered stepped pullout pullmob
 # Whoever sat at the wheel is out of the car and gone, and the car is the player's; two of the mob do not run, and make him pay for it.
 expect pullout "part('Start', 'Car')['driver'] == 'Player' and part('Rider0', 'Person')['mind'] == 'Flee' and abs(by['Rider0']['position'][0] - 129.5) + abs(by['Rider0']['position'][2] - 289.7) > 6"
 expect pullmob "part('Rider0', 'Person')['mind'] == 'Attack' and part('Rider1', 'Person')['mind'] == 'Attack' and part('Emil', 'Person')['health'] < 100"
@@ -238,6 +242,11 @@ expect pullmob "part('Rider0', 'Person')['mind'] == 'Attack' and part('Rider1', 
 expect enter "by['Leaf L']['active'] or any(e['name'] == 'Leaf L' and e['active'] for e in world['entities'])"
 expect entered "part('Start', 'Car')['driver'] == 'Player' and not any(e['name'] in ('Leaf L', 'Leaf R') and e['active'] for e in world['entities'])"
 expect stepped "part('Start', 'Car')['driver'] == 'None' and 285 < by['Emil']['position'][2] < 288.9 and not any(e['name'] in ('Leaf L', 'Leaf R') and e['active'] for e in world['entities'])"
+# The railway: with a train on the crossing the bell rings, and who drives on Shore Road stands before it; when it is through
+# he goes on. Whoever was on the rails is dead, and a car left there lies beside them, the worse for it. On the day of the race no train runs.
+expect waits "9.5 < flat('Waits', 'Level Crossing') < 17 and abs(part('Waits', 'Car')['health'] - 100) < 1 and by['Level Crossing']['components']['LastTram.LevelCrossing'] is not None and flat('Goods 2', 'Level Crossing') < 40"
+expect goes "flat('Waits', 'Level Crossing') > 40 and part('Waits', 'Car')['health'] > 99 and part('Tramp', 'Person')['health'] <= 0 and part('Stuck', 'Car')['health'] < 60"
+expect sunday "flat('Waits', 'Level Crossing') > 25 and by['Goods 0']['position'][1] < -50 and part('Tramp', 'Person')['health'] > 0 and part('Stuck', 'Car')['health'] > 99"
 # East of the channel, where no two blocks are as wide: after a hundred seconds every car that drives is on a street,
 # and everybody on foot is on a street or its pavement, none in the middle of a block.
 expect east "$(python3 -B "$root/Tools/on_streets.py" "$work/east.json")"

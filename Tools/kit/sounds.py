@@ -102,6 +102,19 @@ def make():
     for k in np.arange(0.1, 2.3, 0.6):
         for d in (0, 0.09): i = int((k + d) * RATE); n = int(0.08 * RATE); clack[i:i + n] += np.exp(-np.arange(n) / RATE * 60) * np.sin(2 * np.pi * 240 * np.arange(n) / RATE)
     save('train', loop(band(noise(2.4, 37), 30, 400) * 0.9 + clack * 1.2 + band(noise(2.4, 38), 1500, 5000) * 0.06, 0.2), 0.7)
+    # A steam engine: four strokes to a turn of its wheels, one of them always the strongest, and what hisses between them.
+    x = t(2.05); beat = x * 8.0; k = np.floor(beat); phase = beat - k; hard = np.array((1.0, 0.72, 0.86, 0.68))[k.astype(int) % 4]
+    save('steam', loop((band(noise(2.05, 80), 120, 1500) * np.exp(-phase * 5.5) * 1.3 + np.sin(2 * np.pi * 88 * x) * np.exp(-phase * 9) * 0.9) * hard + band(noise(2.05, 81), 2500, 7000) * 0.06, 0.05), 0.8)
+    # Its whistle: five notes at once, long, long, short, long, as before every road it comes to.
+    x = t(6.4); wind = np.zeros_like(x)
+    for begin, long in ((0.0, 1.35), (1.75, 1.35), (3.45, 0.45), (4.2, 2.0)):
+        u = x - begin; on = np.clip(u / 0.09, 0, 1) * np.clip((long - u) / 0.22, 0, 1) * (u > 0) * (u < long); bend = 1.0 - 0.035 * np.exp(-np.clip(u, 0, 9) * 14) - 0.05 * np.clip((u - long + 0.25) / 0.25, 0, 1)
+        note = sum(w * np.sin(2 * np.pi * f * np.cumsum(bend) / RATE) for f, w in ((311, 1.0), (370, 0.9), (415, 0.8), (494, 0.75), (622, 0.5), (988, 0.12))); wind += on * (note + 0.7 * band(noise(6.4, 82), 500, 4000))
+    save('steamwhistle', fade(wind, 0.01, 0.3), 0.85)
+    # The bell at a crossing, a little more than two strokes a second.
+    x = t(2.2); strike = np.zeros_like(x)
+    for k in range(5): u = x - k * 0.44; strike += (u >= 0) * sum(w * np.sin(2 * np.pi * f * u) * np.exp(-np.clip(u, 0, 9) * d) for f, w, d in ((1180, 1.0, 7), (1790, 0.6, 9), (2960, 0.45, 13), (4300, 0.25, 20)))
+    save('crossingbell', strike, 0.55)
     # A tug: the slow beat of one big cylinder, and the steam it lets go with each.
     x = t(2.4); beat = (x * 2.5) % 1.0; save('tug', loop(band(noise(2.4, 70), 50, 500) * np.exp(-beat * 5) * 1.2 + np.sin(2 * np.pi * 62 * x) * np.exp(-beat * 9) + band(noise(2.4, 71), 1500, 5000) * np.exp(-((beat - 0.1) ** 2) * 160) * 0.25, 0.2), 0.6)
     # What is always there: a town, and the rain on it.
