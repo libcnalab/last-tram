@@ -23,7 +23,7 @@ def _blade(draw, x, y, lean, tall, wide, low, high, bend=0.5):
     return last[0], last[1]
 
 def picture():
-    side = CELL * FINER; rng = random.Random(31); sheet = np.zeros((ROWS * CELL, COLUMNS * CELL, 4), np.float32); soil, green, pale, straw = (0.21, 0.21, 0.11), (0.29, 0.34, 0.16), (0.42, 0.43, 0.22), (0.5, 0.46, 0.27)
+    side = CELL * FINER; rng = random.Random(31); sheet = np.zeros((ROWS * CELL, COLUMNS * CELL, 4), np.float32); soil, green, pale, straw = (0.17, 0.19, 0.08), (0.22, 0.31, 0.11), (0.34, 0.41, 0.17), (0.5, 0.46, 0.27)
     def mix(a, b, t): return tuple(p + (q - p) * t for p, q in zip(a, b))
     def grass(draw, count, tall, wide=9.0):
         for _ in range(count):

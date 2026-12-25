@@ -118,6 +118,9 @@ people walk.
 - **Trees that look like trees.** Firs have whorls of boughs with needles, where they were rings of cones. From
   seventy metres on, a tree is two cards that cross, with its own likeness on them; so are the woods, which are mixed
   now and take a fifth of the space on disk they took.
+- **Trees give shade.** Their leaves are pictures with holes, which cast no shadow, and under a full crown lay that of
+  bare boughs. Each kind has a solid shape beside it now that is never seen and casts for it (`cards.shade`).
+- **One green for the grass and for what it stands on**, and the fields' borders and the weeds in the road of the same.
 - **Rain that wets the streets.** Wet stones are dark and mirror what stands over them: lit windows, lamps, signals and
   cars, drawn out into streaks, and strongest where water stands. Drops strike the ground, it thunders, no stars are
   out, and tyres hold a third less. It rains in the chapters of the last nights; for a free ride one chooses **FAIR,

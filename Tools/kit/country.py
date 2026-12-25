@@ -309,7 +309,7 @@ class Country:
                 if fenced: run.append((x, z)); continue
                 self.fence('Rails', run); run = []
             self.fence('Rails', run)
-        hay = Material('hay', 'Ground/meadow', colour=(1.6, 1.3, 0.6)); rng = random.Random(4)
+        hay = Material('hay', 'Ground/meadow', colour=(3.4, 1.95, 2.6)); rng = random.Random(4)
         for _ in range(4000):
             x, z = rng.uniform(40, SIZE - 40), rng.uniform(40, SIZE - 40); i, j = int(x / CELL), int(z / CELL)
             if (i // 11 * 7 + j // 8 * 13) % 10 >= 2 or self.woods[j, i] > 0.35 or self.near[j, i] < 14 or self.near[j, i] > 160 or rng.random() > 0.12 or self.unsown(x, z): continue
@@ -328,7 +328,7 @@ class Country:
         s.flat(M['mud'], -16, -16, 30, 14, 0.07, 4.0)
         for a, b, cc, d in ((-16, -16, 30, -16), (30, -16, 30, 14), (-16, -16, -16, 14), (-16, 14, 2, 14), (9, 14, 30, 14)):
             self.fenced((x, y, z, heading), 'Rails', (a, b), (cc, d))
-        for k in range(8): s.lathe(Material('hay', 'Ground/meadow', colour=(1.6, 1.3, 0.6)), [(0.0, 0.0), (0.0, 0.75), (1.3, 0.75), (1.3, 0.0)], 10, (24 + (k % 2) * 1.7, 0.76, -13 + (k // 2) * 1.5), axis='x', metres=2.0)
+        for k in range(8): s.lathe(Material('hay', 'Ground/meadow', colour=(3.4, 1.95, 2.6)), [(0.0, 0.0), (0.0, 0.75), (1.3, 0.75), (1.3, 0.0)], 10, (24 + (k % 2) * 1.7, 0.76, -13 + (k // 2) * 1.5), axis='x', metres=2.0)
         # A lane from the road to the gate, with the farm's name where it begins.
         s.flat(Material('dirt', 'Ground/dirt', rough=1.0), -43.0, 17.4, 8.0, 21.4, 0.06, 4.0); s.flat(Material('dirt', 'Ground/dirt', rough=1.0), 3.0, 13.6, 8.0, 17.4, 0.06, 4.0)
         for q in (-1.3, 1.3): s.rod(M['planks'], (-36.0 + q, 0, 24.0), (-36.0 + q, 3.4, 24.0), 0.09, 6)
@@ -660,7 +660,7 @@ def pines():
                             n = face * 0.6 * up + out * 0.5 + np.array((0, 0.3 if up > 0 else 0.0, 0)); n /= np.linalg.norm(n); s.soup(leaf, [p[i] for i in order], [n] * 6, [uv[i] for i in order])
         s.save('Props/' + name); props.TREES[name] = s
     if 'Tree' not in props.TREES: props.trees()
-    cards.picture(props.TREES); cards.far()
+    cards.picture(props.TREES); cards.far(props.TREES)
 
 def beside(land, which, lx, lz, turn=0.0):
     """A place given as the farm or the station has it, in the land. @return x, y, z and a heading turned as much as it."""

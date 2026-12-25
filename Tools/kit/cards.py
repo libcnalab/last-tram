@@ -62,8 +62,30 @@ def soup(name):
 def afar(model):
     """What a scene adds to the thing that shows a tree: from here on it is two cards. Of what is not a tree, nothing."""
     name = model.split('/')[-1].split('.')[0]
-    return {'farModel': Asset(f'Models/Props/{name}Far.glb'), 'farDistance': 50.0 if name.startswith('Street') else 75.0} if name in TREES else {}
+    return {'farModel': Asset(f'Models/Props/{name}Far.glb'), 'farDistance': 50.0 if name.startswith('Street') else 75.0, 'shadowModel': Asset(f'Models/Props/{name}Shade.glb')} if name in TREES else {}
 
-def far():
+def shade(shape):
+    """What casts a tree's shadow. Its leaves are pictures with holes, which cast none: here is a solid triangle for every
+    tuft in them, as large as what there is of leaves in that place. Nobody sees it."""
+    s, solid, seen = Shape(), Material('shade', colour=(0.1, 0.1, 0.1), rough=1.0), set(); n = 3
+    # The corners of the nine small triangles of a large one, and places all over each of them, by their shares of its corners.
+    small = [((i, j), (i + 1, j), (i, j + 1)) for i in range(n) for j in range(n - i)] + [((i + 1, j), (i + 1, j + 1), (i, j + 1)) for i in range(n - 1) for j in range(n - 1 - i)]
+    corners = np.array([[(1 - (i + j) / n, i / n, j / n) for i, j in one] for one in small]); spread = np.array([(a, b, 1 - a - b) for a in np.linspace(0.05, 0.9, 7) for b in np.linspace(0.05, 0.95 - a, 7)]); at = np.einsum('ps,ksc->kpc', spread, corners)
+    for material, soups in shape.parts.items():
+        if getattr(material, 'alpha', None) != 'MASK':
+            for P, N, U in soups: s.soup(solid, P, N, U)
+            continue
+        holes = np.asarray(Image.open(ASSETS / 'Textures' / (material.maps + material.ext)).convert('RGBA'), np.float32)[..., 3] > 128; h, w = holes.shape; out = []
+        for P, _, U in soups:
+            for p, u in zip(np.asarray(P, float).reshape(-1, 3, 3), np.asarray(U, float).reshape(-1, 3, 2)):
+                key = tuple(np.round(p.mean(0), 3))
+                if key in seen: continue        # Its back.
+                seen.add(key); uv = at @ u; there = holes[(uv[..., 1] * h).astype(int) % h, (uv[..., 0] * w).astype(int) % w].mean(1)
+                for share, one in zip(there, corners @ p):
+                    if share > 0.15: middle = one.mean(0); out += list(middle + (one - middle) * min(1.0, 1.1 * share ** 0.5))
+        s.soup(solid, np.array(out), np.tile((0.0, 1.0, 0.0), (len(out), 1)), np.zeros((len(out), 2)))
+    return s
+
+def far(shapes):
     """Each tree as cards, a model of its own, for the trees that stand by themselves."""
-    for name in TREES: s = Shape(); s.soup(CARD, *soup(name)); s.save('Props/' + name + 'Far')
+    for name in TREES: s = Shape(); s.soup(CARD, *soup(name)); s.save('Props/' + name + 'Far'); shade(shapes[name]).save('Props/' + name + 'Shade')
