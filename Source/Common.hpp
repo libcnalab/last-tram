@@ -52,6 +52,13 @@ private:
     return nullptr;
 }
 /** @brief Plays the sound of a child of that name, if there is one. */
+/** @brief Whether this is the game as a web page: it begins with the lowest level of graphics, and there is nothing to quit to. */
+#if defined(__EMSCRIPTEN__)
+inline constexpr bool kInPage = true;
+#else
+inline constexpr bool kInPage = false;
+#endif
+
 inline void playSound(const Entity& entity, std::string_view name)
 {
     if (const Entity* child = childOf(entity, name)) { if (AudioSource* source = child->get<AudioSource>()) { source->play(); } }

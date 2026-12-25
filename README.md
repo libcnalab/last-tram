@@ -58,6 +58,18 @@ sky's light as one colour from everywhere. On Windows 10 itself it was run once,
 no driver: Direct3D 9 refused a texture there, the game went on with the renderer that needs no graphics card, and
 drew the street. On a Windows machine with a graphics card nobody has run it yet.
 
+**As a web page**, against the SDK that `cna-game-sdk-web` writes to `build/sdk-web` in CNA Studio, with Emscripten,
+ffmpeg and Pillow at hand:
+
+    Tools/web.sh DIRECTORY
+    python3 -m http.server --directory DIRECTORY      # then open http://localhost:8000
+
+`DIRECTORY` can be put on any web server. It is 175 MB, some 75 MB of them over the wire if the server compresses what it sends.
+The page asks before it loads, begins on the lowest level of graphics, and leaves alone the keys a browser keeps for
+itself: one crouches with Q only, as Ctrl and W would close the page, and the limiter is T instead of F5. It was
+played in Chrome without a window, from the intro through the menu into a ride by day and by night; how fast it is
+with a graphics card, how it sounds, and other browsers nobody has tried.
+
 The keys are those of the game it takes after, as far as they could be found out:
 
 | On foot | |

@@ -199,6 +199,7 @@ void Menu::showCar(int index)
 
 void Menu::onStart()
 {
+    if (kInPage) { if (Entity* quit = world().find("Quit")) { quit->setEnabled(false); } }  // One leaves a page by closing it.
     input().holdPointer(false);
     world().setTimeScale(1.0f);
     Progress& progress = world().progress();
@@ -315,7 +316,7 @@ void Menu::onUi(const UiEvent& event)
         for (std::size_t i = 0; i < std::size(kBinds); ++i) { if (name.substr(5) == kBinds[i].action) { asking_ = static_cast<int>(i); asked_ = true; } }
         showKeys();
     }
-    else if (name == "Quit") { world().quit(); }
+    else if (name == "Quit" && !kInPage) { world().quit(); }
     else if (name == "NextCar") { showCar(car_ + 1); }
     else if (name == "PreviousCar") { showCar(car_ - 1); }
     else if (name.starts_with("Back")) { open("Main"); }

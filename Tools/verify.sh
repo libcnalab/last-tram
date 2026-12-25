@@ -256,4 +256,16 @@ expect outrun "by['Start']['position'][0] - by['Officer']['position'][0] > 15 an
 expect push "abs(by['Start']['position'][0] - 129.5) < 0.2 and by['Officer']['position'][0] < 134"
 # A car of the town goes round one that was left in its lane, and does not touch it.
 expect round "by['Mover']['position'][0] > 135 and abs(by['Left']['position'][0] - 120.0) < 0.3"
+# All of the above runs without pictures. With them the models come by another way, and once physics got the town's
+# ground without its points: everybody fell through it, and nothing up here saw it. So one ride is drawn, by the
+# software renderer on a virtual display: the player and every car stand on the ground.
+if command -v xvfb-run > /dev/null; then
+    : > drawn.keys
+    env -u DISPLAY -u WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 timeout 200 xvfb-run -a -s "-screen 0 640x480x24" \
+        "$game" "--project=$root/LastTram.cnaproject" --scene=Scenes/FreeRide.cnascene --lockstep --frames=150 --size=320x180 --input-script=drawn.keys \
+        "--save-directory=$work/drawn-save" --dump-world=drawn.json > drawn.log 2>&1 || { echo "drawn: the game failed"; tail -20 drawn.log; exit 1; }
+    expect drawn "part('Emil', 'Person')['health'] == 100 and by['Emil']['position'][1] > -0.5 and all(e['position'][1] > -1.0 for e in world['entities'] if 'LastTram.Car' in e['components'])"
+else
+    echo "no xvfb-run here: nothing was tried with pictures"
+fi
 echo "Last Tram: a free ride, the tutorial, all seven chapters by themselves, what is told between them, the Blue Heron, the race and the country are right"
