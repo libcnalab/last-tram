@@ -39,8 +39,8 @@ published on Steam. In the order in which it seems worth doing:
 
 **What only the owner can say or do** (none of it blocks the work):
 
-- Studio has no remote, so **nobody else can build the game from this repository**: it needs Studio's local commits. Proposed: a
-  private repository for it. The owner has not decided; until then it is not pushed anywhere.
+- Studio is public since 2026-12-25: <https://github.com/libcna/cna-studio> (`develop`, and the old 1.0 on `archive/studio-1.0.0`). Whether its
+  later commits are to be pushed as they come, as the game's are, the owner has not said: ask with the first one.
 - How many frames a second the game makes on their desktop now; whether a real gamepad works.
 - How it sounds: horn, tunes of the wards, whistle, steam, crossing bell, rain, thunder, animals, breaking fences, the voices, the doors.
 - Whether "country with grass where a street should be, near the police station" was ever seen again.
@@ -63,9 +63,8 @@ Nothing of Mafia's names, story, characters, music or data may be used. Function
 
 - **The game**: this repository, remote `origin`, branch `develop`. The owner's
   standing word (2026-12-24): **commit and push as the work goes on, always after a batch has been verified.**
-- **CNA Studio**: `../cna-studio`, branch `develop`. **Commit locally only**: it has no
-  remote, the owner said not to push it, and a remote is theirs to set. So the game on the forge needs Studio
-  commits that are only here.
+- **CNA Studio**: `../cna-studio`, remote `origin` = `libcna/cna-studio`, branch `develop`, all of it pushed on 2026-12-25 at the
+  owner's word. The game needs a Studio at least as new as itself: when a change needs both, Studio's commit has to be there too.
 - This file is committed; `../cna-studio/handoff.md`, which only points here, is not.
 - The owner's standing goal: go on improving the game without end, compare its look and its logic with Mafia 1, and bring
   it nearer to what is published on Steam. Do not stop to ask what is next.

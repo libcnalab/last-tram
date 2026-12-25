@@ -4,7 +4,7 @@ A gangster story of 1931, in a town that never was: **Port Merrow**, a harbour o
 its elevated railway, its speakeasies and its police of the 9th Precinct. One walks, takes cars, rides the streetcar,
 works for Mr. Marchetti of the Blue Heron, and tells all of it to a newspaper reporter seven years later.
 
-It is made with [CNA Studio](../cna-studio) and runs on its game runtime, CnaGameplay. Nothing in it is taken from
+It is made with [CNA Studio](https://github.com/libcna/cna-studio) and runs on its game runtime, CnaGameplay. Nothing in it is taken from
 another game: the name, the town, the people and the story are its own, and so is every model, picture and sound that
 is not listed in [`docs/SOURCES.md`](docs/SOURCES.md).
 
