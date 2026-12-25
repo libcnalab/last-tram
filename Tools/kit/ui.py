@@ -97,7 +97,7 @@ The arrows or W A S D   gas, brake and back, steer
 Space   hand brake
 F5   keep under the limit
 K   horn
-C   look at the car another way
+C   look at the car another way, or out of it
 Right mouse button or U   get out
 
 ALWAYS

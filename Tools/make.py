@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kit import boats, cards, cars, city, export, facades, fringe, ground, maps, marks, meadow, music, play, prefabs, props, rail, railway, scenes, signs, sounds, weapons
+from kit import boats, cards, cars, city, export, facades, fringe, ground, icon, maps, marks, meadow, music, play, prefabs, props, rail, railway, scenes, signs, sounds, weapons
 from kit.scenes import Asset, Scene
 
 def city_scene(town):
@@ -111,7 +111,7 @@ def city_scene(town):
 
 def main(words):
     every = not words
-    if every or 'pictures' in words: facades.all(); signs.make(); ground.make(); marks.make(); facades.sheet('trims1'); facades.sheet('trims2'); fringe.picture(); meadow.models(); rail.make(); railway.make(); maps.make()
+    if every or 'pictures' in words: facades.all(); signs.make(); ground.make(); marks.make(); icon.make(); facades.sheet('trims1'); facades.sheet('trims2'); fringe.picture(); meadow.models(); rail.make(); railway.make(); maps.make()
     if every or 'props' in words or 'city' in words or 'scenes' in words or 'cars' in words: props.make()
     if every or 'sounds' in words: sounds.make(); music.make()
     if every or 'city' in words or 'scenes' in words or 'cars' in words:

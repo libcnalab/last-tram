@@ -9,4 +9,4 @@ project(LastTram LANGUAGES CXX)
 
 find_package(CnaGameplay 0.1 REQUIRED CONFIG)
 
-cna_gameplay_add_game(LastTram)
+cna_gameplay_add_game(LastTram TITLE "Last Tram" EXCLUDE Scenes/Dev)      # Scenes/Dev only tries things.

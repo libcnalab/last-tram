@@ -27,11 +27,12 @@ Vector3 FollowCamera::aimPoint() const
 
 void FollowCamera::onLateUpdate(float elapsed)
 {
-    const Entity* followed = target.get();
+    Entity* followed = target.get();
     if (followed == nullptr) { return; }
+    if (!begun_) { view_ = std::clamp(static_cast<int>(world().settings().number("carView", 0.0)), 0, 3); }
     const Player* player = followed->get<Player>();
     const Person* person = followed->get<Person>();
-    const Car* car = player != nullptr ? player->car() : nullptr;
+    Car* car = player != nullptr ? player->car() : nullptr;
     const Game* game = theOnly<Game>(world());
     const bool free = game == nullptr || game->playerActs();
     const bool aims = person != nullptr && person->isAiming() && car == nullptr;
@@ -52,7 +53,11 @@ void FollowCamera::onLateUpdate(float elapsed)
     if (car != nullptr)
     {
         feet = car->transform().worldPosition();
-        if (free && input().wasPressed("Camera")) { view_ = (view_ + 1) % 3; }
+        if (free && input().wasPressed("Camera")) { view_ = (view_ + 1) % 4; world().settings().set("carView", Studio::JsonValue{view_}); }
+        const float turned = headingOf(car->ahead());
+        // In it, the world turns round whoever looks, and so do the eyes with the car.
+        if (seated_) { heading_ += std::remainder(turned - carHeading_, 2.0f * kPi); }
+        carHeading_ = turned;
         wanted = (view_ == 1 ? 4.3f : view_ == 2 ? 10.0f : 6.6f) + std::fabs(car->speed()) * 0.12f;
         high = view_ == 1 ? 1.5f : view_ == 2 ? 2.7f : 1.75f;
         // A look to the left or the right out of it, or behind with both: as long as the key is held.
@@ -61,11 +66,18 @@ void FollowCamera::onLateUpdate(float elapsed)
         // Left alone, it swings round behind the car again.
         if (idle_ > 1.2f && std::fabs(car->speed()) > 1.5f)
         {
-            const Vector3 ahead = car->ahead() * (car->speed() < -1.0f ? -1.0f : 1.0f);
-            heading_ = turnTowards(heading_, headingOf(ahead), elapsed * 1.8f);
-            down_ += (0.2f - down_) * std::min(elapsed * 1.5f, 1.0f);
+            const Vector3 ahead = car->ahead() * (car->speed() < -1.0f && view_ != 3 ? -1.0f : 1.0f);
+            heading_ = turnTowards(heading_, headingOf(ahead), elapsed * (view_ == 3 ? 3.0f : 1.8f));
+            down_ += ((view_ == 3 ? 0.06f : 0.2f) - down_) * std::min(elapsed * 1.5f, 1.0f);
         }
+        if (view_ == 3) { lookOutOf(*car, *followed, real); return; }
     }
+    if (seated_)
+    {
+        // Out of it again: the picture draws back from where the head was.
+        lookIn();
+    }
+    if (car != nullptr) {}
     else if (const RailCar* rail = player != nullptr ? player->ride() : nullptr)
     {
         // Inside with whoever walks about in it; outside and above when they are only carried.
@@ -122,4 +134,61 @@ void FollowCamera::onLateUpdate(float elapsed)
     }
     transform().position = place;
     transform().rotation = combine(axisAngle({1.0f, 0.0f, 0.0f}, -down_), axisAngle({0.0f, 1.0f, 0.0f}, heading_ + kPi));
+}
+
+void FollowCamera::lookIn()
+{
+    seated_ = false;
+    away_ = 0.4f;
+    if (Camera* camera = entity().get<Camera>()) { camera->fieldOfView = outside_; }
+    if (Entity* one = world().find(car_)) { if (Car* car = one->get<Car>()) { car->showInside(false); } }
+    if (Entity* one = world().find(who_)) { if (ModelRenderer* shown = one->get<ModelRenderer>()) { shown->model = figure_; } }
+}
+
+void FollowCamera::lookOutOf(Car& car, Entity& who, float real)
+{
+    Camera* camera = entity().get<Camera>();
+    if (!seated_)
+    {
+        seated_ = true;
+        heading_ = headingOf(car.ahead());
+        down_ = 0.06f;
+        sway_ = {};
+        carSpeed_ = car.ahead() * car.speed();
+        if (camera != nullptr) { outside_ = camera->fieldOfView; }
+        car_ = car.entity().handle();
+        who_ = who.handle();
+        car.showInside(true);
+        // Of oneself one sees the arms. The rest would be before the eyes, which are farther back than a head could be.
+        if (ModelRenderer* shown = who.get<ModelRenderer>()) { figure_ = shown->model; shown->model = AssetRef{Uuid::parse(Stock::kArms)}; }
+    }
+    if (camera != nullptr) { camera->fieldOfView = 64.0f; }
+    down_ = std::clamp(down_, -0.6f, 0.9f);
+    const Studio::WorldTransform at = car.transform().world();
+    // Its own seat, and the height of the eyes over it that this car has.
+    Vector3 eye{-0.33f, 1.36f, 0.3f};
+    if (const Entity* eyes = childOf(car.entity(), "Eyes")) { eye = eyes->transform().position; }
+    if (const Entity* seat = who.parent()) { eye.x = seat->transform().position.x; }
+    // Whoever brakes nods, and is thrown to the outside of a bend: a hand's breadth, no more.
+    const Vector3 speed = car.ahead() * car.speed();
+    if (real > 0.0f)
+    {
+        const Vector3 lost = (speed - carSpeed_) * (-1.0f / real);
+        const Quaternion back{-at.rotation.x, -at.rotation.y, -at.rotation.z, at.rotation.w};
+        const Vector3 felt = rotate(back, lost), to{std::clamp(felt.x * 0.008f, -0.07f, 0.07f), 0.0f, std::clamp(felt.z * 0.01f, -0.09f, 0.06f)};
+        sway_ += (to - sway_) * std::min(real * 4.0f, 1.0f);
+        carSpeed_ = speed;
+    }
+    Vector3 place = at.position + rotate(at.rotation, eye + sway_);
+    if (shake_ > 0.0f)
+    {
+        place += Vector3{dice().between(-1.0f, 1.0f), dice().between(-1.0f, 1.0f), dice().between(-1.0f, 1.0f)} * (shake_ * 0.03f);
+        shake_ = std::max(shake_ - real * 3.0f, 0.0f);
+    }
+    transform().position = place;
+    // The car leans and pitches, and the one in it with it; which way they look is theirs.
+    const float aside = heading_ - headingOf(car.ahead());
+    transform().rotation = combine(combine(axisAngle({1.0f, 0.0f, 0.0f}, -down_), axisAngle({0.0f, 1.0f, 0.0f}, aside)), at.rotation);
+    middle_ = at.position + Vector3{0.0f, 1.5f, 0.0f};
+    begun_ = true;
 }

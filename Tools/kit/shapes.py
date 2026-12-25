@@ -93,6 +93,25 @@ class Shape:
         """@param points Three to a triangle, anticlockwise from outside."""
         points = np.asarray(points, float) @ self.turn.T + self.at; normals = np.asarray(normals, float) @ self.turn.T
         self.parts.setdefault(material, []).append((points, normals, np.asarray(uvs, float)))
+    def finer(self, longest=80.0):
+        """The same with no side of a triangle longer than this. Fog is reckoned at the corners and laid between them: a
+        quay in two triangles, whose corners are all far away, is in the fog where one stands on it. Two triangles that
+        share a side divide it alike, so no gap opens between them."""
+        for material, soups in self.parts.items():
+            rows = np.concatenate([np.hstack([p, n, t]).reshape(-1, 3, 8) for p, n, t in soups])
+            while True:
+                far = np.linalg.norm(np.roll(rows[:, :, :3], -1, 1) - rows[:, :, :3], axis=2) > longest + 1e-6; many = far.sum(1)
+                if not many.any(): break
+                out = [rows[many == 0]]; mid = (rows + np.roll(rows, -1, 1)) / 2
+                for count in (1, 2, 3):
+                    t, f = rows[many == count], far[many == count]
+                    if not len(t): continue
+                    k = np.argmax(f, 1) if count == 1 else np.argmin(f, 1) if count == 2 else np.zeros(len(t), int); i = np.arange(len(t)); m = mid[many == count]      # Turned so that the odd side comes first.
+                    a, b, c = (t[i, (k + s) % 3] for s in range(3)); ab, bc, ca = (m[i, (k + s) % 3] for s in range(3))
+                    for one in {1: ((a, ab, c), (ab, b, c)), 2: ((a, b, bc), (a, bc, ca), (ca, bc, c)), 3: ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca))}[count]: out.append(np.stack(one, 1))
+                rows = np.concatenate(out)
+            rows = rows.reshape(-1, 8); self.parts[material] = [(rows[:, :3], rows[:, 3:6], rows[:, 6:])]
+        return self
     def quad(self, material, a, b, c, d, uv=None, normal=None):
         """Anticlockwise from outside: bottom left, bottom right, top right, top left. @param uv Of these four, or metres to a picture."""
         a, b, c, d = (np.asarray(p, float) for p in (a, b, c, d))

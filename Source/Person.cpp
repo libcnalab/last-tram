@@ -10,6 +10,7 @@
 #include "Moves.hpp"
 #include "Player.hpp"
 #include "Roads.hpp"
+#include "Traffic.hpp"
 
 CNA_GAMEPLAY_COMPONENT(Person, "LastTram.Person")
 CNA_GAMEPLAY_COMPONENT(Usable, "LastTram.Usable")
@@ -45,6 +46,7 @@ void Person::describe(ComponentType<Person>& type)
     type.field("accuracy", &Person::accuracy).range(0.0f, 1.0f);
     type.field("sight", &Person::sight).tooltip("How far it sees, in metres.");
     type.field("follows", &Person::follows);
+    type.field("grit", &Person::grit).range(0.0f, 1.0f).tooltip("How likely it is that somebody of the street fights for the car he is had out of.");
     type.field("keep", &Person::keep).tooltip("Stays when it is far away or dead: somebody of a mission.");
     type.field("spare", &Person::spare).tooltip("Rounds that are not in the weapon. Only whoever plays counts them.");
     type.field("bounty", &Person::bounty).tooltip("One of the town's gangsters: in a free ride there is money for whoever outlives him.");
@@ -268,6 +270,90 @@ void Person::attack(Entity& whom)
     look_ = 0.0f;
 }
 
+void Person::defend(Entity& thief, Car& own)
+{
+    attack(thief);
+    robbed_ = own.entity().handle();
+    tugs_ = after_ = 0.0f;
+    seenOff_ = false;
+    // Most have nothing but their fists. Some keep a bat under the seat, and a few what is against the law.
+    arm = Arm::None;
+    take(dice().chance(0.08f) ? Arm::Pistol : dice().chance(0.2f) ? Arm::Bat : Arm::Fists);
+    ready_ = 0.9f;
+    if (Game* game = theOnly<Game>(world())) { game->cry(*this, dice().below(4)); }
+}
+
+void Person::winBack(float elapsed)
+{
+    Entity* own = world().find(robbed_);
+    Entity* thief = world().find(foe_);
+    Car* car = own != nullptr ? own->get<Car>() : nullptr;
+    Person* by = thief != nullptr ? thief->get<Person>() : nullptr;
+    Game* game = theOnly<Game>(world());
+    const auto letGo = [&](int says, bool runs) {
+        robbed_ = {};
+        aim(std::nullopt);
+        take(Arm::None);
+        go({});
+        mind = calm_;
+        if (runs && thief != nullptr) { flee(thief->transform().worldPosition(), dice().between(8.0f, 13.0f)); }
+        if (game != nullptr && says >= 0) { game->cry(*this, says); }
+    };
+    if (car == nullptr || by == nullptr || car->isWreck()) { letGo(-1, car != nullptr); return; }
+    const Vector3 here = transform().worldPosition(), there = thief->transform().worldPosition();
+    const float off = flatDistance(here, there);
+    if (!by->isDead() && by->arm >= Arm::Pistol && arm < Arm::Pistol && !by->isSeated() && off < 25.0f) { letGo(5, true); return; }
+    if (health < 35.0f) { letGo(dice().chance(0.5f) ? 4 : 6, true); return; }
+    Player* player = thief->get<Player>();
+    const bool sits = player != nullptr && player->car() == car;
+    if (sits && std::fabs(car->speed()) > 3.0f)
+    {
+        // It drives off with him behind it. A gun he goes on firing as long as he sees it; else he runs until his breath is gone.
+        after_ += elapsed;
+        tugs_ = 0.0f;
+        if (after_ > 5.0f || off > (arm >= Arm::Pistol ? 40.0f : 18.0f)) { letGo(9, false); return; }
+        if (arm >= Arm::Pistol) { fight(elapsed); return; }
+        const Vector3 to = normalize(flat(there - here));
+        face(headingOf(to));
+        go(to * 4.2f);
+        return;
+    }
+    // While the thief is on his feet and near, it is he who has to be seen off; and not before he is does one get in.
+    // He does not run after him through half the town: his car stands open behind him.
+    const bool was = seenOff_;
+    seenOff_ = !sits && (by->isDead() || off > 9.0f || flatDistance(here, car->transform().worldPosition()) > 14.0f || (seenOff_ && off > 3.5f));
+    if (seenOff_ && !was) { after_ = 0.0f; }
+    if (!sits && !seenOff_) { tugs_ = 0.0f; fight(elapsed); return; }
+    const int side = car->sideOf(here);
+    const Vector3 door = car->door(side == 0), way = flat(door - here);
+    const float left = length(way);
+    if (left > 0.45f)
+    {
+        aim(std::nullopt);
+        after_ += elapsed;
+        if (after_ > 9.0f || left > 30.0f) { letGo(9, false); return; }
+        face(headingOf(way));
+        go(normalize(way) * std::clamp(left * 4.0f, 1.0f, 3.4f));
+        return;
+    }
+    go({});
+    const Vector3 middle = flat(car->transform().worldPosition() - here);
+    if (length(middle) > 0.1f) { face(headingOf(middle)); }
+    tugs_ += elapsed;
+    car->swing(side, 0.6f);
+    if (sits)
+    {
+        // A moment for whoever sits there to put his foot down.
+        if (tugs_ > 1.1f && player->isHadOut(*this, side)) { tugs_ = -1.0f; after_ = 0.0f; }
+        return;
+    }
+    if (tugs_ < 0.5f || car->atWheel() != nullptr) { if (tugs_ > 3.0f) { letGo(9, false); } return; }
+    letGo(7 + dice().below(2), false);
+    car->seat(*this, 0);
+    car->joinTown();
+    if (Traffic* town = theOnly<Traffic>(world())) { town->adopt(*car); }
+}
+
 void Person::flee(const Vector3& from, float seconds)
 {
     threat_ = from;
@@ -285,7 +371,7 @@ void Person::hear(const Vector3& where, Entity* by)
         if (Game* game = theOnly<Game>(world())) { game->rouse(transform().worldPosition(), *by); }
         return;
     }
-    if (faction == Faction::Civilian && away < 34.0f && mind != Mind::None)
+    if (faction == Faction::Civilian && away < 34.0f && mind != Mind::None && !(defends() && arm >= Arm::Pistol))
     {
         threat_ = where;
         mind = dice().chance(0.25f) && away < 9.0f ? Mind::Cower : Mind::Flee;
@@ -320,7 +406,8 @@ void Person::hurt(float amount, Entity* by, const Vector3& from, const Blow& blo
         return;
     }
     act("Hit");
-    if (faction == Faction::Civilian && mind != Mind::None) { threat_ = from; mind = Mind::Flee; mood_ = 10.0f; }
+    if (defends()) { mood_ = 8.0f; }  // He has had enough when he says so.
+    else if (faction == Faction::Civilian && mind != Mind::None) { threat_ = from; mind = Mind::Flee; mood_ = 10.0f; }
     else if (attacker != nullptr && mind != Mind::None && faction != Faction::Player && attacker->faction != faction) { foe_ = by->handle(); mind = Mind::Attack; mood_ = 8.0f; }
 }
 
@@ -591,7 +678,7 @@ void Person::think(float elapsed)
             break;
         }
         case Mind::Guard:
-        case Mind::Attack: fight(elapsed); break;
+        case Mind::Attack: if (defends()) { winBack(elapsed); } else { fight(elapsed); } break;
         case Mind::Follow:
         {
             const Entity* leader = follows.get();
@@ -891,6 +978,8 @@ void Person::show(float elapsed)
     ModelAnimation* animation = entity().get<ModelAnimation>();
     if (animation == nullptr) { return; }
     if (!isDead()) { lookAbout(*animation, elapsed); }
+    // Only who has the ground under him darkens it.
+    if (Entity* shade = childOf(entity(), "Shade")) { shade->setEnabled(!seated_ && !inside_); }
     // What is in the hand.
     if (shown_ != arm)
     {
@@ -903,7 +992,29 @@ void Person::show(float elapsed)
     if (const Entity* hand = childOf(entity(), "Hand")) { if (Entity* flash = childOf(*hand, "Flash")) { flash->setEnabled(flash_ > 0.0f); } }
     // On its way through the door it stoops; it sits when it is nearly there.
     if (seated_ && !inside_ && slide_ > 0.0f && (slidesOut_ ? slide_ < 0.55f : slide_ > 0.5f)) { animation->clip = "Sneak"; animation->speed = 1.2f; animation->loop = true; return; }
-    if (seated_ && !inside_) { animation->clip = driving_ ? "Drive" : standing_ ? idle : "Ride"; animation->speed = 1.0f; animation->loop = true; return; }
+    if (seated_ && !inside_)
+    {
+        animation->clip = driving_ ? "Drive" : standing_ ? idle : "Ride";
+        animation->speed = 1.0f;
+        animation->loop = true;
+        // Its hands go with the wheel: one up as the other comes down, and both to the side it is turned to.
+        const Entity* car = driving_ && entity().parent() != nullptr ? entity().parent()->parent() : nullptr;
+        const Car* held = car != nullptr ? car->get<Car>() : nullptr;
+        const float turned = held != nullptr && !aimed_ ? held->wheelTurned() : 0.0f;
+        if (turned != handled_)
+        {
+            handled_ = turned;
+            // From a quarter to two and a quarter to ten the one that rises goes more aside, and the one that sinks goes down more.
+            const auto follow = [&](const char* arm, float sinks) {
+                const bool down = sinks > 0.0f;
+                animation->turnJoint(arm, combine(axisAngle({1.0f, 0.0f, 0.0f}, sinks * (down ? 0.3f : 0.03f)), axisAngle({0.0f, 1.0f, 0.0f}, turned * (down ? 0.42f : 0.36f))));
+            };
+            follow("LeftArm", turned);
+            follow("RightArm", -turned);
+        }
+        return;
+    }
+    if (handled_ != 0.0f) { handled_ = 0.0f; animation->turnJoint("LeftArm", {}); animation->turnJoint("RightArm", {}); }
     const bool holds = aimed_.has_value() && acting_ <= 0.0f;
     if (holds != over_)
     {

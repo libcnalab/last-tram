@@ -27,6 +27,8 @@ it, only slower. More of them are in [`docs/pictures`](docs/pictures).
 | The Merrow at dusk, with the town in it | A bookstall and a florist's pails before the shops |
 | ![The menu](docs/pictures/menu.jpg) | ![A crossing in the old town](docs/pictures/crossing.jpg) |
 | The menu | A crossing in the old town |
+| ![Out of the car](docs/pictures/from-the-seat.jpg) | ![The car encyclopedia](docs/pictures/car-encyclopedia.jpg) |
+| From the seat, in the rain: the wiper keeps the glass clear | The car encyclopedia, on the quay at sunset |
 | ![At the wheel](docs/pictures/at-the-wheel.jpg) | ![The plan of Port Merrow](docs/pictures/map-of-the-town.jpg) |
 | At the wheel: the radar, speed, petrol, health, money | The plan one unfolds with Tab: police in blue, the mob in red |
 | ![A talk in the street](docs/pictures/talking-in-the-street.jpg) | ![Downtown by night](docs/pictures/street-by-night.jpg) |
@@ -84,7 +86,7 @@ ffmpeg and Pillow at hand:
     Tools/web.sh DIRECTORY
     python3 -m http.server --directory DIRECTORY      # then open http://localhost:8000
 
-`DIRECTORY` can be put on any web server. It is 175 MB, some 75 MB of them over the wire if the server compresses what it sends.
+`DIRECTORY` can be put on any web server. It is 194 MB, some 90 MB of them over the wire if the server compresses what it sends.
 The page asks before it loads, begins on the lowest level of graphics, and leaves alone the keys a browser keeps for
 itself: one crouches with Q only, as Ctrl and W would close the page, and the limiter is T instead of F5. It was
 played in Chrome without a window, from the intro through the menu into a ride by day and by night; how fast it is
@@ -112,7 +114,7 @@ The keys are those of the game it takes after, as far as they could be found out
 | F5 | the limiter: under forty miles an hour, which the police let pass |
 | K | horn |
 | G; B and V; X | gears by hand, and back; up and down; the clutch |
-| C | another view of the car |
+| C | another view of the car: from behind, nearer, farther off, and from its seat with the hands on the wheel |
 | Q; E; both | look to the left; to the right; behind |
 | Left mouse button or F | fire out of the car, where the picture looks |
 | Right mouse button or U | get out; beside a pump, fill the tank; before a garage, have the car mended |

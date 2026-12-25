@@ -101,7 +101,9 @@ bool Player::pullsOut(Person& person, Car& from)
             from.unseat(*out, pulledTo_);
             out->shaken();
             if (out->faction == Faction::Police || out->faction == Faction::Mob) { out->attack(entity()); }
-            else { out->mind = Mind::Flee; out->hear(transform().worldPosition(), nullptr); }
+            // Not everybody lets go of what he has paid for; before a gun nearly everybody does.
+            else if (out->faction == Faction::Civilian && person.arm < Arm::Pistol && dice().chance(out->grit)) { out->defend(entity(), from); }
+            else { out->flee(transform().worldPosition(), dice().between(7.0f, 12.0f)); }
         }
         pulled_ = {};
         return false;
@@ -122,7 +124,7 @@ bool Player::pullsOut(Person& person, Car& from)
         if (rider == driver || rider == &person || rider->faction == Faction::Friends) { continue; }
         from.unseat(*rider, from.door(boardSide_ != 0));
         if (rider->faction == Faction::Police || rider->faction == Faction::Mob) { rider->attack(entity()); }
-        else { rider->mind = Mind::Flee; rider->hear(transform().worldPosition(), nullptr); }
+        else { rider->flee(transform().worldPosition(), dice().between(7.0f, 12.0f)); }
     }
     return true;
 }
@@ -155,6 +157,25 @@ void Player::getOut()
     if (Car* in = car()) { in->unseat(*entity().get<Person>()); }
     car_ = {};
     leaving_ = 0.0f;
+    thrown_.reset();
+}
+
+bool Player::isHadOut(Person& by, int side)
+{
+    Car* in = car();
+    Person& person = *entity().get<Person>();
+    if (in == nullptr || leaving_ > 0.0f || person.isSliding() || person.isDead()) { return false; }
+    leaving_ = 0.55f;
+    in->hold(1.2f);
+    in->swing(side, 1.4f);
+    // Past whoever pulls, towards the rear, where the door is not in the way.
+    thrown_ = in->door(side == 0) - in->ahead() * 1.3f;
+    const auto ground = raycast(world(), *thrown_ + Vector3{0.0f, 1.0f, 0.0f}, {0.0f, -1.0f, 0.0f}, 3.0f, &in->entity());
+    if (ground) { thrown_->y = ground->point.y; }
+    person.aim(std::nullopt);
+    person.slideOut(*thrown_);
+    by.act("Punch");
+    return true;
 }
 
 void Player::stepOut()
@@ -380,7 +401,16 @@ void Player::onUpdate(float elapsed)
     {
         prompt_.clear();
         leaving_ -= elapsed;
-        if (leaving_ <= 0.0f) { leaving_ = 0.0f; in->unseat(*person); car_ = {}; }
+        if (leaving_ > 0.0f) { return; }
+        leaving_ = 0.0f;
+        in->unseat(*person, thrown_);
+        car_ = {};
+        if (thrown_)
+        {
+            person->hurt(12.0f, nullptr, in->transform().worldPosition());
+            if (FollowCamera* camera = theOnly<FollowCamera>(world())) { camera->shake(0.8f); }
+        }
+        thrown_.reset();
         return;
     }
     leaving_ = 0.0f;

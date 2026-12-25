@@ -6,6 +6,8 @@
 
 #include <optional>
 
+class Car;
+
 /** @brief Whose side somebody is on. */
 enum class Faction { Civilian, Police, Friends, Rivals, Player, Mob };  // Mob: gangsters of the town, who mind their own business until they are shot at.
 /** @brief What somebody has in hand. */
@@ -59,6 +61,7 @@ public:
     EntityRef follows;       ///< Whom it goes after, when its mind is to follow.
     bool keep = false;       ///< Stays in the scene when it is far away or dead: somebody of a mission.
     Vector3 paceTo;          ///< Where it goes to and comes back from, when its mind is to pace: so far from where it stands.
+    float grit = 0.33f;      ///< How likely it is, from 0 to 1, that somebody of the street fights for the car he is had out of.
     bool bounty = false;     ///< One of the town's gangsters: in a free ride there is money for whoever outlives him.
 
     /** @brief Gives it another mind, and that is what it comes back to when a fight or a fright is over. */
@@ -124,6 +127,11 @@ public:
     void hear(const Vector3& where, Entity* by);
     /** @brief Goes for that one, with whatever it holds, until one of the two is down. */
     void attack(Entity& whom);
+    /** @brief Fights for the car he was had out of: with his fists or with what lay under the seat, until he sits in it
+     *  again, has had enough, or looks into a gun. */
+    void defend(Entity& thief, Car& own);
+    /** @brief Whether he is at that. */
+    [[nodiscard]] bool defends() const { return mind == Mind::Attack && world().find(robbed_) != nullptr; }
     /** @brief Runs from there for so many seconds, whoever it is. */
     void flee(const Vector3& from, float seconds);
     /** @brief Begins to walk round the blocks, from a place on the pavement of one. */
@@ -146,6 +154,11 @@ private:
     void think(float elapsed);
     void walkRound(float elapsed);
     void fight(float elapsed);
+    /** @brief What one does who wants his car back: the thief out of it, or down, and in at the door. */
+    void winBack(float elapsed);
+    EntityHandle robbed_;       // The car that was taken from him.
+    bool seenOff_ = false;      // Whether the thief is far enough for him to turn back.
+    float tugs_ = 0.0f, after_ = 0.0f;  // Seconds he has been pulling at its door; and seconds he has been running after it.
     void move(float elapsed);
     void show(float elapsed);
     /** @brief What it stands like now: nobody keeps one stance for long, and no two change it together. */
@@ -170,6 +183,7 @@ private:
     std::optional<Vector3> aimed_;
     Arm shown_ = Arm::None;
     int loaded_ = 0;
+    float handled_ = 0.0f;   // How far its arms follow the wheel of a car.
     float ready_ = 0.0f, reloading_ = 0.0f, flash_ = 0.0f, dead_ = 0.0f, acting_ = 0.0f, speaking_ = 0.0f;
     bool gesturing_ = false, mouthing_ = false, crouched_ = false, standing_ = false, inside_ = false;
     float aisleWide_ = 0.6f, aisleLong_ = 4.0f, turnedIn_ = 0.0f;

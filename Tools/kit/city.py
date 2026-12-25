@@ -346,6 +346,7 @@ class City:
         self.keep(shape, name)
     def keep(self, shape, name):
         if not name.startswith(('RiverWater', 'Skyline')) and name not in ('Land', 'Sea', 'River', 'Quay', 'TramTrack', 'TramWires', 'Tunnel'): shape = bent(shape)
+        if not name.startswith('Solid'): shape.finer()
         shape.save('City/' + name); self.models.append(name)
     def pools(self):
         """The light each street lamp throws on the ground, as a picture laid under it: all of them one mesh, one draw.
@@ -1046,7 +1047,9 @@ class City:
                 if c > at: s.flat(M['yard'], at, zc - half, c, zc + half, -0.05, 6.0)
                 at = d
             if at < b: s.flat(M['yard'], at, zc - half, b, zc + half, -0.05, 6.0)
-        self.finish(s, 'Land'); s = Shape(); s.flat(SEA, -900, quay, W + 900, D + 1500, -0.55, 8.0); self.finish(s, 'Sea')
+        self.finish(s, 'Land'); s = Shape(); 
+        for k, (a, b) in enumerate(zip(np.linspace(-900, W + 900, 7)[:-1], np.linspace(-900, W + 900, 7)[1:])): s.flat(Material(f'sea{k}', colour=SEA.colour, rough=SEA.rough, shine=SEA.shine), float(a), quay, float(b), D + 1500, -0.55, 8.0)      # In pieces, each of which fades into the sky behind it.
+        self.finish(s, 'Sea')
         # To the north the town ends at a pavement, and the streets that go on leave it there; to the west and the east
         # streets go on with houses that nobody can reach.
         s = Shape(); gaps = [(street_x(i) - half, street_x(i) + half) for i in EXITS] + [(street_x(r) + half, street_x(r + 1) - half) for r in RIVERS]; at = -half - WALK

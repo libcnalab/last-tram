@@ -1,7 +1,7 @@
 """The motor cars of 1931, built from a few numbers each. They look to -Z; lengths are metres."""
 import math
 import numpy as np
-from . import signs
+from . import cockpit, signs
 from .shapes import Material, Palette, Shape
 from .city import SIGNS
 
@@ -84,6 +84,8 @@ class Car:
         rows = []
         for k in range(7 if fine else 3):
             u = k / (6 if fine else 2); a = arch(w0 + (w1 - w0) * u ** 0.8, 0.56, h0 + (h1 - h0) * u, n); rows.append([(x, y, zn + 0.05 + (c.cowl - zn - 0.05) * u) for x, y in a])
+        # On to the glass as it is at the cowl: what it ends in there is closed by the board inside.
+        last = arch(w1, 0.56, h1, n); reach = [0.05, 0.1 + (c.rake if c.kind != 'roadster' else 0.02) * (h1 - c.belt) / (c.header - c.belt if c.kind != 'roadster' else 0.37)]; rows += [[(x, y, c.cowl + z) for x, y in last] for z in reach]
         s.grid(body, rows, inside=(0, 0.6, (zn + c.cowl) / 2))
         shell = arch(w0 + 0.025, 0.5, h0 + 0.03, n); s.grid(CHROME, [[(x, y, zn + d) for x, y in shell] for d in (0.0, 0.08)], inside=(0, 0.7, zn))
         s.grid(CHROME, [[(x * f, 0.5 + (y - 0.5) * f + (1 - f) * 0.34, zn - 0.012 * (f < 1)) for x, y in shell] for f in (1.0, 0.86)], inside=(0, 0.8, zn + 1))
@@ -128,17 +130,12 @@ class Car:
         tub = Material('lining', 'Ground/leather', colour=(0.35, 0.3, 0.27), two_sided=True)
         s.grid(tub, [[(x, y, z) for x, z in ring(c.cowl + 0.03, c.tail - 0.03, c.half - 0.035, 0.14, 2)] for y in (c.sill + 0.02, c.belt - 0.01)], close=True, inside=(0, 30, 0.5))
         s.flat(tub, -c.half + 0.06, c.cowl + 0.05, c.half - 0.06, c.tail - 0.05, c.sill + 0.03, 1.0)
-        # Seats, a wheel to steer with, a board with dials.
+        # Seats, and the board before them.
         rows = [c.cowl + 0.95] + ([c.tail - 0.42] if c.kind in ('sedan',) else [])
         for z in rows:
             s.box(SEAT, (-c.half + 0.1, c.sill + 0.03, z - 0.5), (c.half - 0.1, c.sill + 0.36, z), 0.8, 'b'); s.box(SEAT, (-c.half + 0.1, c.sill + 0.3, z - 0.02), (c.half - 0.1, c.belt + 0.06, z + 0.14), 0.8, 'b')
         s.box(BLACK, (-c.half + 0.06, c.belt - 0.3, c.cowl + 0.04), (c.half - 0.06, c.belt - 0.02, c.cowl + 0.16), 1.0)
-        column = (np.array((-0.33, c.belt - 0.3, c.cowl + 0.1)), np.array((-0.33, c.belt + 0.02, c.cowl + 0.48))); s.rod(BLACK, *column, 0.016, 5)
-        way = column[1] - column[0]; way /= np.linalg.norm(way); side = np.array((1.0, 0, 0)); other = np.cross(way, side)
-        for k in range(12 if fine else 6):
-            a0, a1 = (2 * math.pi * k / (12 if fine else 6), 2 * math.pi * (k + 1) / (12 if fine else 6)); p = lambda a: column[1] + (side * math.cos(a) + other * math.sin(a)) * 0.2
-            s.rod(BLACK, p(a0), p(a1), 0.014, 4)
-            if k % 4 == 0: s.rod(BLACK, column[1], p(a0), 0.009, 3)
+        cockpit.column(s, c, BLACK)      # The wheel at its end is a thing of its own, which turns: see `cockpit`.
         if open_:
             s.box(CHROME, (-c.half + 0.04, c.belt, c.cowl + 0.02), (c.half - 0.04, c.belt + 0.03, c.cowl + 0.05), 1.0)
             wind = [(-c.half + 0.06, c.belt + 0.03, c.cowl + 0.03), (c.half - 0.06, c.belt + 0.03, c.cowl + 0.03), (c.half - 0.09, c.belt + 0.4, c.cowl + 0.12), (-c.half + 0.09, c.belt + 0.4, c.cowl + 0.12)]; s.quad(GLASS, *wind, 1.0)
@@ -148,7 +145,7 @@ class Car:
             s.grid(body, [[(x, y, z) for x, z in ring(c.cowl + 1.1, c.tail + g, h, 0.3, n)] for y, h, g in ((c.belt - 0.02, c.half - 0.012, 0.0), (c.belt + 0.03, c.half - 0.1, -0.06), (c.belt + 0.05, 0.2, -0.5))], close=True, inside=(0, 0.8, 1.0))
             s.flat(body, -0.2, c.cowl + 1.2, 0.2, c.tail - 0.6, c.belt + 0.05, 1.0)
             return
-        z0, z1 = c.cowl + 0.1, c.tail - (0.02 if c.kind != 'coupe' else 0.75); r = 0.12 if c.kind != 'coupe' else 0.2
+        z0, z1 = c.cowl + 0.1, cockpit.wall_of(c); r = 0.12 if c.kind != 'coupe' else 0.2
         levels = [(c.belt, c.half - 0.012, 0.0, 0.0), (c.header, c.half - 0.06, c.rake, c.back)]
         s.grid(GLASS, [[(x, y, z) for x, z in ring(z0 + f, z1 - b, h - 0.008, r, n)] for y, h, f, b in levels], close=True, inside=(0, 1.3, 0.6))
         crown = [(c.header, c.half - 0.06, c.rake, c.back, r), (c.header + 0.07, c.half - 0.07, c.rake + 0.01, c.back + 0.01, r), (c.top - 0.03, c.half - 0.14, c.rake + 0.08, c.back + 0.1, r + 0.05), (c.top, c.half - 0.3, c.rake + 0.3, c.back + 0.34, r + 0.1)]
@@ -201,12 +198,12 @@ class Car:
         for sgn in (-1, 1):
             for z, w in ((c.cowl + 0.14 + c.rake / 2, 0.1), (z1 - 0.06, 0.12)): x = sgn * (c.half - 0.012); s.box(body, (min(x, x + sgn * 0.02), c.belt, z - w / 2), (max(x, x + sgn * 0.02), c.header, z + w / 2), 1.0, 'tb')
         s.box(SEAT, (-c.half + 0.1, c.sill + 0.03, c.cowl + 0.6), (c.half - 0.1, c.sill + 0.36, c.cowl + 1.05), 0.8, 'b'); s.box(SEAT, (-c.half + 0.1, c.sill + 0.3, c.cowl + 1.05), (c.half - 0.1, c.belt + 0.1, c.cowl + 1.2), 0.8, 'b')
-        s.box(UNDER, (-c.half + 0.05, c.sill - 0.02, c.cowl + 0.05), (c.half - 0.05, c.sill, z1 - 0.05), 1.0)
+        s.box(UNDER, (-c.half + 0.05, c.sill - 0.02, c.cowl + 0.05), (c.half - 0.05, c.sill, z1 - 0.05), 1.0); s.box(BLACK, (-c.half + 0.06, c.belt - 0.3, c.cowl + 0.04), (c.half - 0.06, c.belt - 0.02, c.cowl + 0.16), 1.0); cockpit.column(s, c, BLACK)
     def load(self, s, fine):
         c = self; z0, z1 = c.cowl + 1.38, c.zr + c.bed; w = 0.95; y = 0.72
         s.box(WOOD, (-w, y - 0.08, z0), (w, y, z1), 1.5); s.box(UNDER, (-0.42, 0.5, z0), (0.42, y - 0.08, z1 - 0.1), 1.0)
         if c.kind == 'van':
-            van = paint('paint', c.colour); s.box(van, (-w, y, z0), (w, c.header + 0.2, z1), 2.0, 'b')
+            van = paint('paint', c.colour); s.box(van, (-w, y, z0), (w, c.header + 0.12, z1), 2.0, 'b')
             for sgn in (-1, 1):
                 if c.sign: x = sgn * (w + 0.004); ww = 1.9; h = ww / signs.shape(c.sign); zz = (z0 + z1) / 2; s.quad(SIGNS, (x, 1.3, zz + ww / 2 * sgn), (x, 1.3, zz - ww / 2 * sgn), (x, 1.3 + h, zz - ww / 2 * sgn), (x, 1.3 + h, zz + ww / 2 * sgn), signs.uv(c.sign))
             return
@@ -232,12 +229,12 @@ MODELS = {
     'Delmar': (dict(wheelbase=2.55, tail=1.45, top=1.86, header=1.72, belt=1.14, half=0.66, hood=(0.3, 1.14, 0.5, 1.22), nose=0.26, radius=0.4, wheels=(0.05, 0.05, 0.05), pillars=(0.4, 0.98)), {'Black': (0.02, 0.02, 0.022), 'Green': (0.05, 0.09, 0.05), 'Brown': (0.14, 0.08, 0.04)}, 24, 3.2, 1100),
     'Sovereign': (dict(wheelbase=3.6, tail=2.2, cowl=-0.45, nose=0.38, hood=(0.38, 1.26, 0.62, 1.32), half=0.75, pillars=(0.55, 1.45), white=True, lamp=0.13, fenders=(0.012, 0.012, 0.016)), {'Black': (0.02, 0.02, 0.022), 'Navy': (0.02, 0.04, 0.1), 'Silver': (0.5, 0.52, 0.55)}, 36, 4.6, 2300),
     'Wren': (dict(kind='roadster', wheelbase=2.35, tail=1.4, half=0.58, belt=0.95, hood=(0.28, 1.02, 0.46, 1.08), cowl=-0.25, radius=0.36, wheels=(0.6, 0.55, 0.4)), {'Red': (0.45, 0.04, 0.03), 'Yellow': (0.6, 0.45, 0.06), 'Green': (0.05, 0.16, 0.08)}, 31, 5.0, 800),
-    'Baron': (dict(kind='coupe', wheelbase=3.0, tail=1.55, cowl=-0.15, nose=0.36, hood=(0.34, 1.16, 0.56, 1.22), top=1.6, header=1.48, pillars=(), white=True, half=0.7, lamp=0.12), {'Black': (0.02, 0.02, 0.022), 'Wine': (0.16, 0.02, 0.05), 'Cream': (0.6, 0.52, 0.36)}, 38, 5.8, 1500),
+    'Baron': (dict(kind='coupe', wheelbase=3.0, tail=1.55, cowl=-0.15, nose=0.36, hood=(0.34, 1.16, 0.56, 1.22), top=1.64, header=1.52, pillars=(), white=True, half=0.7, lamp=0.12), {'Black': (0.02, 0.02, 0.022), 'Wine': (0.16, 0.02, 0.05), 'Cream': (0.6, 0.52, 0.36)}, 38, 5.8, 1500),
     'Harrow': (dict(kind='roadster', wheelbase=3.0, tail=1.9, half=0.68, belt=1.0, hood=(0.32, 1.1, 0.52, 1.16), cowl=-0.3, wheels=(0.55, 0.5, 0.4)), {'Green': (0.05, 0.12, 0.07), 'Tan': (0.4, 0.3, 0.18), 'Blue': (0.04, 0.07, 0.16)}, 30, 4.4, 1250),
     'Calder': (dict(wheelbase=3.05, tail=1.8, cowl=-0.38, nose=0.32, hood=(0.35, 1.22, 0.58, 1.28), half=0.71, pillars=(0.48, 1.2), lamp=0.115), {'Grey': (0.2, 0.21, 0.23), 'Black': (0.02, 0.02, 0.022), 'Plum': (0.14, 0.04, 0.1)}, 32, 4.6, 1600),
-    'Tolland': (dict(kind='truck', wheelbase=2.9, radius=0.4, track=0.74, bed=0.7, half=0.68, header=1.6, hood=(0.33, 1.18, 0.55, 1.24), cowl=-0.55, sill=0.46, belt=1.1), {'Blue': (0.05, 0.09, 0.16), 'Brown': (0.16, 0.09, 0.05), 'Grey': (0.22, 0.22, 0.2)}, 25, 3.6, 1500),
+    'Tolland': (dict(kind='truck', wheelbase=2.9, radius=0.4, track=0.74, bed=0.7, half=0.68, header=1.7, hood=(0.33, 1.18, 0.55, 1.24), cowl=-0.55, sill=0.46, belt=1.1), {'Blue': (0.05, 0.09, 0.16), 'Brown': (0.16, 0.09, 0.05), 'Grey': (0.22, 0.22, 0.2)}, 25, 3.6, 1500),
     # Those of which there are one or two in the whole town: built to be fast and nothing else.
-    'Ardent': (dict(kind='coupe', wheelbase=3.1, tail=1.5, cowl=-0.05, nose=0.42, hood=(0.33, 1.1, 0.55, 1.16), top=1.5, header=1.4, pillars=(), white=True, half=0.7, lamp=0.12, rake=0.12, wheels=(0.6, 0.6, 0.62)), {'Silver': (0.55, 0.57, 0.6), 'Black': (0.02, 0.02, 0.022)}, 52, 9.0, 1400),
+    'Ardent': (dict(kind='coupe', wheelbase=3.1, tail=1.5, cowl=-0.05, nose=0.42, hood=(0.33, 1.1, 0.55, 1.16), top=1.56, header=1.45, pillars=(), white=True, half=0.7, lamp=0.12, rake=0.12, wheels=(0.6, 0.6, 0.62)), {'Silver': (0.55, 0.57, 0.6), 'Black': (0.02, 0.02, 0.022)}, 52, 9.0, 1400),
     'Vandal': (dict(kind='roadster', wheelbase=2.5, tail=1.3, half=0.58, belt=0.92, hood=(0.3, 1.04, 0.5, 1.1), cowl=-0.1, nose=0.36, radius=0.4, wheels=(0.7, 0.1, 0.08), spare=False), {'Black': (0.02, 0.02, 0.022), 'Flame': (0.5, 0.12, 0.02)}, 48, 10.0, 850),
     'Brannock': (dict(kind='roadster', wheelbase=2.95, tail=1.45, half=0.54, belt=0.88, hood=(0.28, 0.96, 0.44, 1.0), cowl=0.05, nose=0.46, radius=0.41, wheels=(0.75, 0.72, 0.6), spare=False, lamp=0.09), {'Red': (0.5, 0.03, 0.02), 'White': (0.7, 0.7, 0.66)}, 62, 12.0, 900),
     'Cab': (dict(colour=(0.62, 0.42, 0.04), sign='taxi', wheels=(0.6, 0.4, 0.04)), {'Yellow': (0.62, 0.42, 0.04)}, 29, 4.2, 1350),
@@ -246,8 +243,8 @@ MODELS = {
                 {'Black': (0.018, 0.02, 0.03)}, 43, 7.2, 1750),
     'Trooper': (dict(siren=True, sign='policecar', wheelbase=3.55, tail=2.15, cowl=-0.45, nose=0.38, hood=(0.38, 1.26, 0.62, 1.32), half=0.75, pillars=(0.55, 1.42), lamp=0.13, wheels=(0.02, 0.02, 0.02), fenders=(0.02, 0.02, 0.024)),
                 {'Blue': (0.03, 0.05, 0.12)}, 47, 7.6, 2150),
-    'Hauler': (dict(kind='truck', wheelbase=3.4, radius=0.44, track=0.78, bed=1.1, half=0.72, header=1.66, hood=(0.36, 1.25, 0.6, 1.3), cowl=-0.75, nose=0.3, sill=0.5, belt=1.16, lamp=0.1), {'Green': (0.06, 0.13, 0.09), 'Red': (0.3, 0.05, 0.04), 'Grey': (0.2, 0.2, 0.2)}, 21, 2.6, 2600),
-    'Parcel': (dict(kind='van', wheelbase=3.0, radius=0.42, track=0.76, bed=0.9, half=0.72, header=1.66, hood=(0.35, 1.22, 0.58, 1.28), cowl=-0.6, sill=0.48, belt=1.14, sign='bakery'), {'Cream': (0.6, 0.55, 0.42), 'Blue': (0.06, 0.1, 0.2)}, 23, 3.0, 2000),
+    'Hauler': (dict(kind='truck', wheelbase=3.4, radius=0.44, track=0.78, bed=1.1, half=0.72, header=1.78, hood=(0.36, 1.25, 0.6, 1.3), cowl=-0.75, nose=0.3, sill=0.5, belt=1.16, lamp=0.1), {'Green': (0.06, 0.13, 0.09), 'Red': (0.3, 0.05, 0.04), 'Grey': (0.2, 0.2, 0.2)}, 21, 2.6, 2600),
+    'Parcel': (dict(kind='van', wheelbase=3.0, radius=0.42, track=0.76, bed=0.9, half=0.72, header=1.76, hood=(0.35, 1.22, 0.58, 1.28), cowl=-0.6, sill=0.48, belt=1.14, sign='bakery'), {'Cream': (0.6, 0.55, 0.42), 'Blue': (0.06, 0.1, 0.2)}, 23, 3.0, 2000),
 }
 def dents(front, rear, half):
     """What a car looks like after it has run into something: its front pushed in, its tail, either side. Four forms of
@@ -286,6 +283,7 @@ def make():
     """@return For each model what a scene needs to put it together."""
     # The plain materials of all cars are one, by a palette: see `Palette`. So the models are saved last, when it is written.
     made, palette, later = {}, Palette('Palettes/Cars'), []
+    cockpit.picture(); cockpit.wet(); cockpit.clear(); cockpit.arms('Emil'); later += [(cockpit.shade(), 'Cars/Shade'), (palette.flatten(cockpit.steering()), 'Cars/Steer'), (palette.flatten(cockpit.wiper()), 'Cars/Wiper'), (palette.flatten(cockpit.needle(cockpit.SPEED[1] * cockpit.PLATE[0] * 0.8)), 'Cars/NeedleLong'), (palette.flatten(cockpit.needle(cockpit.FUEL[1] * cockpit.PLATE[0] * 0.8)), 'Cars/NeedleShort')]
     for name, (what, colours, speed, pull, mass) in MODELS.items():
         for tint, colour in colours.items():
             car = Car(**{**what, 'colour': colour}); kind = 'truck' if car.kind == 'van' else car.kind; van = car.kind == 'van'; car.kind = 'truck' if van else car.kind
@@ -294,9 +292,11 @@ def make():
             body.shapes = dents(car.zf - car.nose - 0.25, (car.zr + car.bed + 0.15) if car.kind == 'truck' else car.tail + 0.4, car.half); later.append((palette.flatten(body), f'Cars/{name}{tint}')); without, leaves, hinge = doors(car, body)
             later += [(palette.flatten(without), f'Cars/{name}{tint}Open')] + [(palette.flatten(leaf), f'Cars/{name}{tint}Door{side}') for leaf, side in zip(leaves, 'LR')]
             far = car.body(False) if not van else van_body(car, False); later.append((palette.flatten(far, True), f'Cars/{name}{tint}Far'))
+        view = Car(**what); sits, size = cockpit.seat_of(view); later.append((palette.flatten(cockpit.inside(view)), f'Cars/{name}Inside'))
+        if view.kind != 'roadster': later.append((cockpit.drops(view), f'Cars/{name}Drops'))
         later.append((palette.flatten(wheel(f'{name}Wheel', car.wheels, car.radius, 0.14 if car.kind != 'truck' else 0.2, car.white, car.kind != 'truck')), f'Cars/{name}Wheel'))
         made[name] = dict(colours=list(colours), speed=speed, pull=pull, mass=mass, wheelbase=car.wheelbase, track=car.track, radius=car.radius, front=car.zf - car.nose - 0.25, rear=(car.zr + car.bed + 0.15) if car.kind == 'truck' else car.tail + 0.4,
-                          half=car.half, sill=car.sill, belt=car.belt, top=car.top if car.kind not in ('roadster',) else car.belt + 0.4, cowl=car.cowl, seat=(-0.33, car.sill + 0.05, car.cowl + 0.72), triangles=body.triangles(), far=far.triangles(), hinge=hinge)
+                          half=car.half, eyes=cockpit.eyes_of(view), hub=tuple(cockpit.hub_of(view)), plate=tuple(cockpit.plate_of(view)), glass=(view.header, view.cowl + 0.1 + view.rake, math.degrees(math.atan2(view.rake, view.header - view.belt))) if view.kind != 'roadster' else None, size=size, sill=car.sill, belt=car.belt, top=car.top if car.kind not in ('roadster',) else car.belt + 0.4, cowl=car.cowl, seat=(-0.33, sits - 0.02, car.cowl + 0.72), triangles=body.triangles(), far=far.triangles(), hinge=hinge)
     palette.write()
     for shape, name in later: shape.save(name)
     return made

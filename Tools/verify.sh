@@ -246,6 +246,9 @@ play enter Scenes/Dev/Enter.cnascene 80 $'30 +U\n34 -U'
 play entered Scenes/Dev/Enter.cnascene 180 $'30 +U\n34 -U'
 play pullout Scenes/Dev/PullOut.cnascene 300 $'30 +U\n34 -U'
 play pullmob Scenes/Dev/PullMob.cnascene 300 $'30 +U\n34 -U'
+play pullback Scenes/Dev/PullBack.cnascene 300 $'30 +U\n34 -U'
+play wonback Scenes/Dev/PullBack.cnascene 1600 $'30 +U\n34 -U\n260 +S'
+play gotaway Scenes/Dev/PullBack.cnascene 480 $'30 +U\n34 -U\n112 +W'
 play stepped Scenes/Dev/Enter.cnascene 290 $'30 +U\n34 -U\n200 +U\n204 -U'
 play east Scenes/Dev/East.cnascene 6000 ''
 play waits Scenes/Dev/Crossing.cnascene 960 ''
@@ -255,10 +258,15 @@ play dry Scenes/Dev/Dry.cnascene 420 $'10 +W\n300 -W\n300 +Space'
 play rain Scenes/Dev/Rain.cnascene 420 $'10 +W\n300 -W\n300 +Space'
 play shower Scenes/Dev/Shower.cnascene 1500 ''
 play wheat Scenes/Dev/Wheat.cnascene 200 $'30 +W\n190 -W'
-played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east waits goes sunday wheat dry rain shower enter entered stepped pullout pullmob
+played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east waits goes sunday wheat dry rain shower enter entered stepped pullout pullmob pullback wonback gotaway
 # Whoever sat at the wheel is out of the car and gone, and the car is the player's; two of the mob do not run, and make him pay for it.
 expect pullout "part('Start', 'Car')['driver'] == 'Player' and part('Rider0', 'Person')['mind'] == 'Flee' and abs(by['Rider0']['position'][0] - 129.5) + abs(by['Rider0']['position'][2] - 289.7) > 6"
 expect pullmob "part('Rider0', 'Person')['mind'] == 'Attack' and part('Rider1', 'Person')['mind'] == 'Attack' and part('Emil', 'Person')['health'] < 100"
+# And one who will not have it has the thief out of the car again. Who runs from him then loses it, and he drives on past what stands before it;
+# who puts his foot down in time has the car, and leaves him standing in the road.
+expect pullback "part('Start', 'Car')['driver'] == 'None' and part('Rider0', 'Person')['mind'] == 'Attack' and part('Emil', 'Person')['health'] < 100 and by['Emil']['position'][1] < 0.3"
+expect wonback "part('Start', 'Car')['driver'] == 'Traffic' and by['Start']['position'][0] > 160 and part('Emil', 'Person')['health'] > 50"
+expect gotaway "part('Start', 'Car')['driver'] == 'Player' and by['Start']['position'][0] - by['Rider0']['position'][0] > 20 and part('Rider0', 'Person')['mind'] == 'Stand'"
 # Into a car by its door: it stands open while one gets in, and the car is in one piece again when one sits; and out of it the same way.
 expect enter "by['Leaf L']['active'] or any(e['name'] == 'Leaf L' and e['active'] for e in world['entities'])"
 expect entered "part('Start', 'Car')['driver'] == 'Player' and not any(e['name'] in ('Leaf L', 'Leaf R') and e['active'] for e in world['entities'])"

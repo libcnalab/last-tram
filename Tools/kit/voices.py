@@ -12,7 +12,8 @@ PIPER = DEPS / 'venvs' / 'piper' / 'bin' / 'piper'; MODEL = DEPS / 'piper-voices
 CAST = {'Emil': (21, 1.0, 'Emil'), 'Emil38': (21, 1.14, ''), 'Nico': (28, 0.96, 'Nico'), 'Leo': (36, 1.0, 'Leo'), 'Marchetti': (27, 1.16, 'Mr. Marchetti'), 'Silas': (26, 1.15, 'Silas Crane'),
         'Hobbs': (48, 1.05, 'Old Hobbs'), 'Petey': (35, 0.94, 'Petey'), 'Clara': (4, 1.02, 'Clara'), 'Ada': (9, 1.04, 'Miss Lindqvist'), 'Rourke': (31, 1.06, 'Rourke'), 'Pike': (42, 1.04, 'Inspector Pike'),
         'Farmer': (51, 1.05, 'Mr. Ashdown'), 'Baker': (44, 1.0, 'Mr. Winters'), 'Tailor': (70, 1.08, 'Mr. Rosen'), 'Druggist': (55, 1.0, 'Mr. Doyle'), 'Cop': (32, 1.0, 'Officer'), 'Thug': (53, 1.0, "Rourke's man"), 'Barman': (6, 1.0, 'Barman'), 'Driver': (7, 1.0, 'Driver'),
-        'Passer': (44, 0.98, 'Passer-by'), 'PasserLady': (4, 0.94, 'Passer-by'), 'Mobster': (53, 1.06, 'Man in a dark coat')}
+        'Passer': (44, 0.98, 'Passer-by'), 'PasserLady': (4, 0.94, 'Passer-by'), 'Mobster': (53, 1.06, 'Man in a dark coat'),
+        'Driver': (55, 0.88, 'Driver')}
 # What the town has to say to whoever speaks to it: how things are, where things are, and to be let alone. The game
 # reads the same lines from Source/City.hpp, so that what is heard is what is written.
 HELLO = ['Excuse me.', 'Good day to you.', 'A word, if you have a moment.', 'Pardon me.']
@@ -26,10 +27,13 @@ TOWN = ['Morning.', 'Have you a light? No? Never mind.', 'Mind the streetcar. It
         'A cab? Drive one yourself. There is always somebody who wants to be somewhere else.', 'My brother went out to Loon Corners. He says the air is free there, and nothing else is.']
 LAW = ['Move along.', 'Keep it under forty, and we shall get on.', 'I have my eye on you.', 'Nothing to see here.', 'If you have lost something, the precinct is on Market Street.', 'A quiet night is all I ask.']
 MOB = ['Walk on, friend.', 'You did not see us.', 'It is a fine evening. Do not spoil it.', 'You are in my light.', 'Ask at the Heron. Or better, do not ask.']
+# Whoever has his car taken from him: he will not have it, 0 to 3; he gives it up, 4 to 6; he has it back, 7 and 8; it is gone, 9.
+OWNER = ['Hey! That is my car!', 'Oh no, you do not!', 'Get your hands off my car!', 'Stop, thief! Stop him!', 'All right! Take it! Take it!',
+         'Do not shoot! It is only a car.', 'Enough! I have had enough.', 'And stay out of it!', 'Find yourself another one!', 'I shall remember your face, mister!']
 def chatter():
     """Every one of those lines, spoken. @return For each sound the name it has in a scene, and its file."""
     out = []
-    for letter, who, lines in (('H', 'Emil', HELLO), ('T', 'Passer', TOWN), ('F', 'PasserLady', TOWN), ('L', 'Cop', LAW), ('M', 'Mobster', MOB)):
+    for letter, who, lines in (('H', 'Emil', HELLO), ('T', 'Passer', TOWN), ('F', 'PasserLady', TOWN), ('L', 'Cop', LAW), ('M', 'Mobster', MOB), ('D', 'Driver', OWNER)):
         for k, words in enumerate(lines): out.append((f'Chat {letter}{k}', say(who, words)[0]))
     return out
 

@@ -70,6 +70,9 @@ namespace Stock
     inline constexpr const char* kBurnt = "a27400d8-dd73-55fb-848a-c0ad010992a7";
     /** @brief The glass of a car that a shot has gone through. */
     inline constexpr const char* kShattered = "95f0abaa-7a06-5c42-8275-fb354399417c";
+    /** @brief The glass of a car for whoever looks out through it; and what one sees of oneself then: two arms. */
+    inline constexpr const char* kPane = "598a212d-320c-54b8-9fc6-d1f28ccb7d6f";
+    inline constexpr const char* kArms = "f394e5da-d285-5821-926c-48c1f9e565f8";
     /** @brief A model of car: the prefabs it comes as, by colour, and how it goes. */
     struct CarModel { const char* name; const char* prefabs[6]; float topSpeed, length; const char* says; };
     inline constexpr CarModel kCars[] = {
@@ -132,4 +135,5 @@ namespace Talk
     inline constexpr const char* kTown[] = {"Morning.", "Have you a light? No? Never mind.", "Mind the streetcar. It does not mind you.", "Forty cents an hour, and glad of it, the way things are.", "If it is a doctor you want, Saint Bride's is on the island, at the north end.", "Voss on Quay Street mends anything with wheels. He is on the island, by the water.", "Harlow sells a gun to anybody with the money. On the island, round the back of Voss's.", "Petrol? There are pumps on Chapel Street, and more at the garage on the island.", "Market Street goes under the river now. Since twenty-seven. I still take the bridge.", "Keep under forty past the Ninth Precinct, mister. They have a new car.", "They say the Blue Heron serves more than coffee. I would not know.", "Those men in the long cars are best let alone. You did not hear that from me.", "The boats? Coal for the gas works, mostly. Up the river and down again.", "It will rain on the lake by evening. It always does.", "I have nothing to say to you.", "Do I know you? I think not.", "The elevated is quicker, if you can bear the stairs.", "Shore Road on a Sunday, that is the place to be. If you have a car that goes.", "A cab? Drive one yourself. There is always somebody who wants to be somewhere else.", "My brother went out to Loon Corners. He says the air is free there, and nothing else is."};
     inline constexpr const char* kLaw[] = {"Move along.", "Keep it under forty, and we shall get on.", "I have my eye on you.", "Nothing to see here.", "If you have lost something, the precinct is on Market Street.", "A quiet night is all I ask."};
     inline constexpr const char* kMob[] = {"Walk on, friend.", "You did not see us.", "It is a fine evening. Do not spoil it.", "You are in my light.", "Ask at the Heron. Or better, do not ask."};
+    inline constexpr const char* kOwner[] = {"Hey! That is my car!", "Oh no, you do not!", "Get your hands off my car!", "Stop, thief! Stop him!", "All right! Take it! Take it!", "Do not shoot! It is only a car.", "Enough! I have had enough.", "And stay out of it!", "Find yourself another one!", "I shall remember your face, mister!"};
 }

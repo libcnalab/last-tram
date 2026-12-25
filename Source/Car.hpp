@@ -68,6 +68,10 @@ public:
     /** @brief Whether whoever plays changes its gears himself, and which he is in: -1 backwards, 0 none, 1 to 5. */
     [[nodiscard]] bool isManual() const { return manual_; }
     [[nodiscard]] int gear() const;
+    /** @brief Shows what it is like for the one who looks out of it, or no longer: its board, its ceiling, and glass one sees through. */
+    void showInside(bool on);
+    /** @brief How far its wheel is turned, in radians as the driver sees it: to the left it is more than nought. */
+    [[nodiscard]] float wheelTurned() const { return turned_; }
     float dented = 0.0f;  ///< How much of it is pushed in, all four sides together: 0 as it left the works, 4 a heap.
     bool locked = false;  ///< It stands at a kerb with its doors shut: who wants it has to force one, which takes a moment.
     [[nodiscard]] bool isLeaking() const { return leaking_; }
@@ -101,7 +105,8 @@ protected:
 
 private:
     void steer(float step);
-    [[nodiscard]] float roomAhead(float reach) const;
+    /** @param left Whether what is in the way is a car that nobody sits in: that one does not drive on. */
+    [[nodiscard]] float roomAhead(float reach, bool& left) const;
     void knockDown();
 
     std::vector<Vector3> points_;
@@ -115,7 +120,10 @@ private:
     /** @brief Somebody of the street gets out of the way: away from @p from, for so long. */
     void scare(Person& one, const Vector3& from, float seconds);
     float held_ = 0.0f;       // Seconds it has stood where it did not mean to: before something that does not move, or against a wall.
-    float evade_ = 0.0f;      // Seconds left of getting round it: first back, then forward and aside.
+    float evade_ = 0.0f;      // Seconds it has at most to get round it: first back, then forward and aside, then straight again.
+    bool backs_ = false;      // Whether it is still at the first of these.
+    Vector3 evadeFrom_;       // Where it began the one it is at.
+    float evadeWas_ = 0.0f, jammed_ = 0.0f;  // Where its nose pointed before; and seconds it has not got back, as something stands there too.
     float evadeTo_ = 1.0f;    // To which side: -1 left, 1 right; the other one each time, and to the left the first.
     bool atLight_ = false;    // Whether it waits because a light is red: that is no reason to go round anybody.
     std::vector<Vector3> trail_;
@@ -143,6 +151,12 @@ private:
     float hold_ = 0.0f;
     float shaken_ = 0.0f;        // Seconds its driver sits still after a hard knock.
     bool shattered_ = false;     // Whether a shot has gone through its glass.
+    bool within_ = false;        // Whether somebody looks out of it: then there is an inside to it.
+    float turned_ = 0.0f, wipes_ = 0.0f;  // How far the wheel is turned; and where the wiper is on its way there and back.
+    /** @brief Gives it the glass it has now: broken, or whole, or as one sees it from behind it. */
+    void glaze();
+    /** @brief Turns its wheel, and what moves on its board while that is seen. */
+    void showHelm(const Vehicle& vehicle, float elapsed);
     bool honking_ = false;       // Whether whoever plays has the horn down.
     float dents_[4] = {0.0f, 0.0f, 0.0f, 0.0f};  // How far its front, its tail, its left and its right side are pushed in: 0 not, 1 as far as tin goes.
     /** @brief A knock that took so much speed, from that side of the car: it shows. */

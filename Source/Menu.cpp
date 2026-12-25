@@ -40,7 +40,10 @@ void Menu::open(const char* page)
     for (const char* name : kPages) { if (Entity* entity = world().find(std::string{name} + "Page")) { entity->setEnabled(page_ == name); } }
     const char* first = page_ == "Main" ? (world().progress().isSaved() ? "Continue" : "New") : page_ == "Chapters" ? "Chapter1" : page_ == "Rides" ? "Ride" : page_ == "Album" ? "NextCar" : page_ == "Options" ? "OptControls" : page_ == "Controls" ? "BackControls" : page_ == "Audio" ? "Sound" : page_ == "Video" ? "Fullscreen" : page_ == "Game" ? "Metric" : "BackCredits";
     if (Entity* entity = world().find(first)) { world().ui().focus(entity); }
+    // The album has a place of its own, on the quay, where a car stands on the ground.
     if (Entity* stage = world().find("Stage")) { stage->setEnabled(page_ == "Album"); }
+    const Entity* from = world().find(page_ == "Album" ? "Album View" : "Street View");
+    if (Entity* camera = world().find("Camera"); camera != nullptr && from != nullptr) { camera->transform().position = from->transform().position; camera->transform().rotation = from->transform().rotation; }
     // The name of the game stands over the short pages only: the long ones need its room.
     for (const char* name : {"Name", "Where"}) { if (Entity* entity = world().find(name)) { entity->setEnabled(page_ != "Controls" && page_ != "Audio" && page_ != "Video" && page_ != "Game" && page_ != "Credits"); } }
     if (page_ == "Album") { showCar(car_); }

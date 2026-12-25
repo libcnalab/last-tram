@@ -7,7 +7,8 @@
 // with instead of the project's own; KEYS is what is done after the first picture: names of keys pressed one after
 // another, NAME:SECONDS for one that is held, wait:SECONDS for nothing. Whatever the page says in its console that is an error, and an exception, fails it.
 //
-// Needs Playwright (NODE_PATH names where it is) and Google Chrome. It is drawn by SwiftShader, on the processor: so it
+// Needs Playwright (NODE_PATH names where it is), Google Chrome, and a screen, if only one of `xvfb-run -a`: without one
+// Chrome has no WebGL. It is drawn by SwiftShader, on the processor: so it
 // says whether the page works and nothing about how fast it is.
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';

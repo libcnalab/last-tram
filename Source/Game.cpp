@@ -465,6 +465,17 @@ void Game::chat(Person& who, const Person& to)
     answerer_ = who.entity().handle();
 }
 
+void Game::cry(Person& who, int line)
+{
+    chat_ = std::string{"Driver:  "} + Talk::kOwner[line];
+    chatLeft_ = 2.6f;
+    answerIn_ = 0.0f;
+    answerer_ = who.entity().handle();
+    const std::string name = "Chat D" + std::to_string(line);
+    sound(name);
+    who.speak(1.6f, name);
+}
+
 void Game::count(const char* what, double more)
 {
     if (!extreme) { return; }

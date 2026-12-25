@@ -69,6 +69,11 @@ void Traffic::describe(ComponentType<Traffic>& type)
     type.field("reach", &Traffic::reach).tooltip("Metres round the player in which the town is alive.");
 }
 
+void Traffic::adopt(const Car& car)
+{
+    if (std::ranges::find(driving_, car.entity().handle()) == driving_.end()) { driving_.push_back(car.entity().handle()); }
+}
+
 void Traffic::drive(const Vector3& centre, const Vector3& look)
 {
     std::erase_if(driving_, [&](const EntityHandle& handle) {

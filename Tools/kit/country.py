@@ -139,7 +139,7 @@ class Country:
     def height_of(self, h, x, z):
         fx, fz = np.clip(x / CELL, 0, SIDE - 1e-3), np.clip(z / CELL, 0, SIDE - 1e-3); i, j = int(fx), int(fz); u, v = fx - i, fz - j
         return float(h[j, i] * (1 - u) * (1 - v) + h[j, i + 1] * u * (1 - v) + h[j + 1, i] * (1 - u) * v + h[j + 1, i + 1] * u * v)
-    def save(self, shape, name): on_sheets(shape).save('Country/' + name); self.models.append(name)
+    def save(self, shape, name): (on_sheets(shape) if name == 'Hills' else on_sheets(shape).finer()).save('Country/' + name); self.models.append(name)
 
     def kind(self, i, j, h=None):
         """What grows on a square of the ground. @param h The ground as it was before, when that is what is asked."""
@@ -176,10 +176,14 @@ class Country:
         s = Shape()
         for x0, z0, x1, z1 in ((-600, -600, SIZE + 600, 0), (-600, 0, 0, SIZE + 1.0), (SIZE, 0, SIZE + 600, SIZE + 1.0)): s.flat(lake, x0, z0, x1, z1, WATER, 8.0)
         self.save(s, 'LakeBeyond')      # As far as the town and no farther: under it Market Street goes down into the tunnel, and that is dry.
-        s = Shape(); mid = SIZE / 2; rows = []          # Hills that close the view all round: one sheet, higher the farther it is.
+        # Hills that close the view all round: one sheet, higher the farther it is, which comes down to the water at both its ends.
+        s = Shape(); mid = SIZE / 2; rows = []; ends = 0.5 * math.pi + 0.45, 2.5 * math.pi - 0.45
+        rise = lambda a: 0.5 - 0.5 * math.cos(math.pi * min(1.0, min(a - ends[0], ends[1] - a) / 0.75))
         for r, base, more in ((SIZE * 0.7, -3.0, 0.0), (SIZE * 0.9, 22.0, 30.0), (SIZE * 1.15, 70.0, 70.0), (SIZE * 1.5, 150.0, 110.0)):
-            rows.append([(mid + r * math.cos(a), base + more * (0.5 + 0.5 * math.sin(a * 5 + r * 0.01) * math.cos(a * 3)) * min(1.0, (abs(a - 1.5 * math.pi) < 1.9) + 0.0 + max(0.0, 1 - (abs(a - 1.5 * math.pi) - 1.9) * 3)), mid + r * math.sin(a)) for a in np.linspace(0.5 * math.pi + 0.55, 2.5 * math.pi - 0.55, 60)])
-        s.grid(ground('forest'), rows, 60.0, inside=(mid, -90000, mid))
+            back = lambda a: min(1.0, (abs(a - 1.5 * math.pi) < 1.9) + max(0.0, 1 - (abs(a - 1.5 * math.pi) - 1.9) * 3))
+            rows.append([(mid + r * math.cos(a), -3.0 + (3.0 + base + more * (0.5 + 0.5 * math.sin(a * 5 + r * 0.01) * math.cos(a * 3)) * back(a)) * rise(a), mid + r * math.sin(a)) for a in np.linspace(*ends, 60)])
+        # Each few degrees of them are a thing of their own: they fade into the sky behind them, and that is not of one colour.
+        for k in range(0, 59, 3): s.grid(Material(f'forest{k:02d}', 'Ground/forest'), [row[k:k + 4] for row in rows], 60.0, inside=(mid, -90000, mid))
         self.save(s, 'Hills')
 
     def surface(self, s, rows, along):

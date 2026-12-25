@@ -66,6 +66,8 @@ public:
     void rouse(const Vector3& where, Entity& by);
     /** @brief Somebody in the street is spoken to, and answers: a line at the foot of the window. */
     void chat(Person& who, const Person& to);
+    /** @brief The owner of a car calls out: one of `Talk::kOwner`. */
+    void cry(Person& who, int line);
     /** @brief The road of the country, as the cars there follow it. */
     [[nodiscard]] static std::vector<Vector3> countryRoad();
 

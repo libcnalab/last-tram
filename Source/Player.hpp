@@ -38,6 +38,8 @@ public:
     [[nodiscard]] bool isOnFoot() const { return car() == nullptr && ride() == nullptr; }
     /** @brief Out of the car and beside it, at once: for the story, and for the law. */
     void getOut();
+    /** @brief Somebody has it out of the car by the collar, at the door he stands at: 0 the left one, 1 the right one. @return Whether he has got hold of it. */
+    bool isHadOut(Person& by, int side);
     /** @brief Opens the door and gets out by it. */
     void stepOut();
     /** @brief Steps into a streetcar or a car of the elevated, at the place inside that is nearest to where it stands. */
@@ -58,6 +60,7 @@ private:
     EntityHandle pulled_;        // Whom it has by the collar.
     Vector3 pulledTo_;
     float boardFor_ = 0.0f;      // Seconds since it set out.
+    std::optional<Vector3> thrown_;  // Where it is thrown, when it does not leave the car of its own will.
     float leaving_ = 0.0f;       // Seconds until it stands beside the car it gets out of.
     /** @brief What it holds: another weapon, a fresh magazine, away with it; and the shot. @param seated In a car or on a train. */
     void arms(Person& person, Game* game, const FollowCamera* camera, float elapsed, bool seated);

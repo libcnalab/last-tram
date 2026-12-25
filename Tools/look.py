@@ -12,7 +12,7 @@ from kit.scenes import Asset, Scene
 from look_times import TIMES
 def write(x, y, z, yaw, pitch, time='day', view=55.0):
     sky, bright, colour, strength, sun, ambient, fog, start, end, glow, lamps = TIMES[time]
-    s = Scene('Dev/Look', ambientColor=ambient, environmentMap=Asset(f'Textures/Sky/{sky}.cnaenv'), environmentIntensity=bright, fogEnabled=True, fogColor=fog, fogStart=start, fogEnd=end,
+    s = Scene('Dev/Look', ambientColor=ambient, environmentMap=Asset(f'Textures/Sky/{sky}.cnaenv'), environmentIntensity=bright, fogEnabled=True, fogFromSky=1.0, fogColor=fog, fogStart=start, fogEnd=end,
               shadowDistance=70.0, lightsPerSurface=6 if lamps else 1, glow=glow)
     s.add('Sun', (0, 50, 0), turn=sun, Light={'kind': 'Directional', 'color': colour, 'intensity': strength})
     s.add('Camera', (x, y, z), turn=(yaw, pitch), Camera={'projection': 'Perspective', 'fieldOfView': view, 'nearPlane': 0.2, 'farPlane': 2500.0, 'clearColor': fog})

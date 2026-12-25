@@ -15,7 +15,7 @@ HOURS = {
 def scene(name, hour='day', at=(130.0, 0.2, 289.6), turn=180, town=True, cars=10, walkers=14, police=0.1, story=None, **game):
     """@param at Where the player stands. @param story The lines of the scene's Sequence. @return The scene and the player."""
     sky, bright, colour, strength, sun, ambient, fog, start, end, glow, lamps = HOURS[hour]
-    s = Scene(name, ambientColor=ambient, environmentMap=Asset(f'Textures/Sky/{sky}.cnaenv'), environmentIntensity=bright, fogEnabled=True, fogColor=fog, fogStart=start, fogEnd=end,
+    s = Scene(name, ambientColor=ambient, environmentMap=Asset(f'Textures/Sky/{sky}.cnaenv'), environmentIntensity=bright, fogEnabled=True, fogFromSky=1.0, fogColor=fog, fogStart=start, fogEnd=end,
               shadowDistance=60.0, lightsPerSurface=lamps, glow=glow)
     s.add('Sun', (0, 50, 0), turn=sun, Light={'kind': 'Directional', 'color': colour, 'intensity': strength})
     ui.hud(s, time=hour, scene=f'Scenes/{name}.cnascene', **game)
@@ -188,10 +188,14 @@ done 1
 def menu():
     """What one sees first: the avenue at dusk, and the pages of the menu over it."""
     sky, bright, colour, strength, sun, ambient, fog, start, end, glow, lamps = HOURS['dusk']
-    s = Scene('Menu', ambientColor=ambient, environmentMap=Asset(f'Textures/Sky/{sky}.cnaenv'), environmentIntensity=bright, fogEnabled=True, fogColor=fog, fogStart=start, fogEnd=end, shadowDistance=60.0, lightsPerSurface=lamps, glow=glow)
+    s = Scene('Menu', ambientColor=ambient, environmentMap=Asset(f'Textures/Sky/{sky}.cnaenv'), environmentIntensity=bright, fogEnabled=True, fogFromSky=1.0, fogColor=fog, fogStart=start, fogEnd=end, shadowDistance=60.0, lightsPerSurface=lamps, glow=glow)
     s.add('Sun', (0, 50, 0), turn=sun, Light={'kind': 'Directional', 'color': colour, 'intensity': strength})
-    view = camera(s, 'Camera', (201.0, 2.2, 304.0), (150.0, 2.2, 281.0), 52); s.entities[-1]['components']['CNA.Camera']['isPrimary'] = True; s.entities[-1]['components']['CNA.AudioListener'] = {}
-    s.add('Stage', (1.9, -1.05, -8.2), parent=view, enabled=False)
+    view = camera(s, 'Camera', (177.6, 2.2, 262.0), (187.0, 2.2, 295.0), 52); s.entities[-1]['components']['CNA.Camera']['isPrimary'] = True; s.entities[-1]['components']['CNA.AudioListener'] = {}
+    # Where the camera stands for the pages of the menu, and for the album of cars, whose stage is the quay.
+    camera(s, 'Street View', (177.6, 2.2, 262.0), (187.0, 2.2, 295.0), 52); camera(s, 'Album View', (300.0, 1.75, 446.0), (311.0, 1.35, 441.0), 52)
+    stage = s.add('Stage', (308.2, 0.0, 444.3), enabled=False)
+    # The sun is behind it: a lamp for the side one looks at, and what little shade there is under a car.
+    s.add('Stage Lamp', (-5.5, 3.6, -1.2), parent=stage, Light={'kind': 'Point', 'color': [255, 226, 190, 255], 'intensity': 5.0, 'range': 15.0})
     s.add('City', SceneInclude={'scene': 'Scenes/City.cnascene'}); s.add('Traffic', G_Traffic={'cars': 8, 'walkers': 12, 'police': 0.0})
     s.add('Town Sound', AudioSource={'clip': Asset('Sounds/town.wav'), 'playOnAwake': True, 'loop': True, 'volume': 0.25, 'group': 'Ambience'})
     s.add('Music', AudioSource={'clip': Asset('Music/theme.wav'), 'playOnAwake': True, 'loop': True, 'volume': 0.6, 'group': 'Music'})

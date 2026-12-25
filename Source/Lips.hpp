@@ -11,6 +11,16 @@ namespace Lips
     struct Line { const char* name; const char* shapes; };
     /** @brief In the order of their names. */
     inline constexpr Line kLines[] = {
+        {"Chat D0", "DD1ueEDDDT0ccMSjNbhohS"},
+        {"Chat D1", "DDxxiqxxgRDOfXelt6pS"},
+        {"Chat D2", "DElFddVmukTq5CDidEShoaT"},
+        {"Chat D3", "DDDDT5pDEeeNDDDDDx4RCaSL"},
+        {"Chat D4", "DC5gy0VEDDsmFWeEDD1WWl"},
+        {"Chat D5", "DDjbqiEWWcaLDDEVcbSxohbWWlDagwhS"},
+        {"Chat D6", "DEeWsxpCDDDDEmlWt1lUihR"},
+        {"Chat D7", "DDaDEmu7xRJSb"},
+        {"Chat D8", "DDysWeWD5SCaqRhYgZS"},
+        {"Chat D9", "DDsOlqgpZ5hbdjDDqiUEbTDDqqa"},
         {"Chat F0", "CJg5rmeT"},
         {"Chat F1", "EUkWeipp72mEDDDDUkzxoJCDDEltTiRgxqcNM"},
         {"Chat F10", "EWeEc0LSRhZTOe1scLEUssNDRoyTcUTS5pDEWOEDDiphqarzTcz6ogJC"},

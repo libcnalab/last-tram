@@ -5,6 +5,8 @@
 
 #include <map>
 
+class Car;
+
 /** @brief A traffic signal at a crossing: red over green, lit as `Roads::isGreen` says for the street it watches. */
 class Signal final : public Behaviour
 {
@@ -37,6 +39,8 @@ public:
     float police = 0.1f;   ///< Of the cars and of those on foot, how many are of the police.
     float gang = 0.0f;     ///< And how many are of the town's gangsters, who leave one alone until they are shot at.
     float reach = 170.0f;  ///< Metres round the player.
+    /** @brief A car it is to look after from now on, as after those it has put on the road itself. */
+    void adopt(const Car& car);
 
 protected:
     void onStart() override;

@@ -151,11 +151,12 @@ people walk.
   raised in fear.
 - **Hands that hold**: fingers are bent as at rest, weapons lie in the fist, and a long one is held with both hands.
 - **On foot**: running, walking, jumping, going down on one's heels (smaller to hit, steadier, slower), getting into
-  any car and putting its driver out, fists, a pistol, a shotgun and a tommy gun, a weapon put away, drawn again or
+  any car and putting its driver out (one in three will not have it: he drags one out again and fights for it, with his
+  fists or what lay under the seat, and drives off with it when one runs; a drawn gun settles the matter), fists, a pistol, a shotgun and a tommy gun, a weapon put away, drawn again or
   dropped. A gun that is drawn is aimed where the cross is.
 - **The keys of the game it takes after**, as far as one guide to it tells them: the right mouse button or U to act, E
   to jump, Q or Ctrl to go down, Shift to walk, the wheel for another weapon, L to load, H to put it away, Y for what
-  one carries, F1 for what is asked, F5 for the limiter of a car, K for its horn, C for another view of it, Q and E to look out of it to the left and
+  one carries, F1 for what is asked, F5 for the limiter of a car, K for its horn, C for another view of it (the last of the four is from the seat: a board with dials that work, hands that turn the wheel, a mirror, and a wiper that keeps the glass clear in the rain), Q and E to look out of it to the left and
   the right, both to look behind.
 - **In the streetcar and on the elevated** one walks about between the benches while it goes, with the picture taken
   from inside; others sit there; one steps off where it stands. The cars have glass, a floor, benches and a ceiling.

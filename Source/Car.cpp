@@ -3,6 +3,7 @@
 
 #include "Game.hpp"
 #include "Person.hpp"
+#include "Weather.hpp"
 #include "Rail.hpp"
 #include "Railway.hpp"
 
@@ -121,7 +122,7 @@ void Car::mend()
     if (shattered_)
     {
         shattered_ = false;
-        if (ModelRenderer* shown = entity().get<ModelRenderer>()) { std::erase_if(shown->partMaterials, [](const auto& one) { return one.first == "glass"; }); }
+        glaze();
     }
     for (float& one : dents_) { one = 0.0f; }
     showDents();
@@ -292,7 +293,7 @@ void Car::hurt(float amount, Entity* by)
     if (by != nullptr && !shattered_ && !isWreck() && dice().chance(0.4f))
     {
         shattered_ = true;
-        if (ModelRenderer* shown = entity().get<ModelRenderer>()) { shown->partMaterials.emplace_back("glass", AssetRef{Uuid::parse(Stock::kShattered)}); }
+        glaze();
         playSound(entity(), "Glass");
     }
     // A shot now and then finds the tank, and what is in it runs out on the road.
@@ -369,19 +370,20 @@ void Car::follow(std::vector<Vector3> trail, bool round, float lane)
     if (driver == Driver::None || driver == Driver::Traffic) { driver = Driver::Script; }
 }
 
-float Car::roomAhead(float reach) const
+float Car::roomAhead(float reach, bool& left) const
 {
     // The nearest thing in the way: another car, somebody on foot.
     const Vector3 here = transform().worldPosition(), f = ahead(), r{-f.z, 0.0f, f.x};
     float room = reach;
-    const auto consider = [&](const Vector3& there, float half, float wide) {
+    left = false;
+    const auto consider = [&](const Vector3& there, float half, float wide, bool empty) {
         const Vector3 to = there - here;
         const float before = dot(to, f) - half - length_ * 0.5f, beside = std::fabs(dot(to, r));
-        if (before > -1.0f && before < room && beside < wide && std::fabs(to.y) < 3.0f) { room = std::max(before, 0.0f); }
+        if (before > -1.0f && before < room && beside < wide && std::fabs(to.y) < 3.0f) { room = std::max(before, 0.0f); left = empty; }
     };
-    world().each<Car>([&](const Car& other) { if (&other != this) { consider(other.transform().worldPosition(), other.length_ * 0.5f, 1.9f); } });
-    world().each<Person>([&](const Person& other) { if (!other.isSeated() && !other.isDead()) { consider(other.transform().worldPosition(), 0.3f, 1.5f); } });
-    world().each<RailCar>([&](const RailCar& other) { if (other.line != "el") { consider(other.transform().worldPosition(), 5.6f, 2.2f); } });
+    world().each<Car>([&](const Car& other) { if (&other != this) { consider(other.transform().worldPosition(), other.length_ * 0.5f, 1.9f, other.atWheel() == nullptr); } });
+    world().each<Person>([&](const Person& other) { if (!other.isSeated() && !other.isDead()) { consider(other.transform().worldPosition(), 0.3f, 1.5f, false); } });
+    world().each<RailCar>([&](const RailCar& other) { if (other.line != "el") { consider(other.transform().worldPosition(), 5.6f, 2.2f, false); } });
     return room;
 }
 
@@ -476,25 +478,48 @@ void Car::steer(float step)
     if (const int off = wheelsOff(); off > 0) { wanted = off > 2 ? 0.0f : std::min(wanted, off > 1 ? 2.5f : 7.0f); }
     if (shaken_ > 0.0f) { shaken_ -= step; wanted = 0.0f; }
     if (hold_ > 0.0f) { wanted = 0.0f; }
-    const float room = roomAhead(8.0f + now * 2.2f);
+    bool left = false;
+    const float room = roomAhead(8.0f + now * 2.2f, left);
     const float meant = wanted;
     wanted = std::min(wanted, std::max(room - 2.5f, 0.0f) * 0.8f);
     // A car that stands where it meant to drive, behind a wreck, a car left in the road, another that waits for it, or
     // with its nose against a wall, would stand there for good. After some seconds it does what a driver does: backs
-    // off a little with the wheel turned, and goes round. Not at a red light, where standing is what one does.
-    const bool standing = std::fabs(now) < 0.4f && meant > 2.0f && !arrived_ && !atLight_;
+    // off with the wheel turned, and goes round. Not at a red light, where standing is what one does; unless it is a
+    // car nobody sits in that keeps it from there.
+    const bool standing = std::fabs(now) < 0.4f && meant > 2.0f && !arrived_ && (!atLight_ || (left && room < 6.0f));
     held_ = standing ? held_ + step : std::max(held_ - step * 2.0f, 0.0f);
-    if (held_ > 5.0f && evade_ <= 0.0f) { held_ = 0.0f; evade_ = 3.8f; evadeTo_ = -evadeTo_; }
+    if (held_ > (left ? 2.5f : 5.0f) && evade_ <= 0.0f)
+    {
+        held_ = jammed_ = 0.0f;
+        evade_ = 9.0f;
+        evadeTo_ = -evadeTo_;
+        backs_ = true;
+        evadeFrom_ = here;
+        evadeWas_ = headingOf(f);
+    }
     if (evade_ > 0.0f)
     {
         evade_ -= step;
-        const bool back = evade_ > 2.4f;
-        // Backwards with the wheel one way brings the nose round to the other; then out beside what stood in the way,
-        // and straight again beside it. The streets take it from there.
-        vehicle.steering = back ? -evadeTo_ : evade_ > 1.2f ? 0.0f : -evadeTo_ * 0.5f;
-        vehicle.throttle = back ? -0.7f : (room > 1.2f ? 0.6f : 0.0f);
-        vehicle.brake = !back && room <= 1.2f ? 0.6f : 0.0f;
+        const float gone = flatDistance(here, evadeFrom_), askew = std::remainder(headingOf(f) - evadeWas_, 2.0f * kPi);
+        if (backs_)
+        {
+            // Backwards with the wheel one way brings the nose round to the other: until it points past what stood in
+            // the way, or until there is something behind too.
+            jammed_ = std::fabs(now) < 0.25f ? jammed_ + step : 0.0f;
+            if (std::fabs(askew) > 0.62f || gone > 6.5f || jammed_ > 1.1f || evade_ < 4.5f) { backs_ = false; evadeFrom_ = here; }
+            vehicle.steering = -evadeTo_;
+            vehicle.throttle = now > 0.5f ? 0.0f : now > -2.6f ? -0.8f : 0.0f;
+            vehicle.brake = now > 0.5f ? 0.8f : 0.0f;
+            vehicle.handBrake = 0.0f;
+            return;
+        }
+        // Out beside it, and there straight again. The streets take it from where it is past.
+        const bool out = gone < 4.0f;
+        vehicle.steering = now < -0.3f ? 0.0f : out ? 0.0f : std::fabs(askew) > 0.08f ? -evadeTo_ * 0.8f : 0.0f;
+        vehicle.throttle = room > 1.2f && now < 4.5f ? 0.7f : 0.0f;
+        vehicle.brake = room <= 1.2f && now > 0.3f ? 0.8f : 0.0f;
         vehicle.handBrake = 0.0f;
+        if ((!out && std::fabs(askew) <= 0.08f && gone > 9.0f) || (room <= 1.2f && std::fabs(now) < 0.2f)) { evade_ = 0.0f; }
         return;
     }
 
@@ -566,11 +591,49 @@ void Car::onFixedUpdate(float step)
     else if (driver != Driver::Player) { vehicle->throttle = 0.0f; vehicle->steering = 0.0f; vehicle->brake = 0.0f; vehicle->handBrake = 1.0f; }
 }
 
+void Car::glaze()
+{
+    ModelRenderer* shown = entity().get<ModelRenderer>();
+    if (shown == nullptr || blown_) { return; }
+    std::erase_if(shown->partMaterials, [](const auto& one) { return one.first == "glass"; });
+    if (shattered_ || within_) { shown->partMaterials.emplace_back("glass", AssetRef{Uuid::parse(shattered_ ? Stock::kShattered : Stock::kPane)}); }
+}
+
+void Car::showInside(bool on)
+{
+    if (within_ == on) { return; }
+    within_ = on;
+    if (Entity* inside = childOf(entity(), "Inside")) { inside->setEnabled(on); }
+    glaze();
+}
+
+void Car::showHelm(const Vehicle& vehicle, float elapsed)
+{
+    // No more than hands go without letting go of it.
+    turned_ = approach(turned_, -0.6f * vehicle.steering, elapsed * 2.6f);
+    if (const Entity* column = childOf(entity(), "Column")) { if (Entity* wheel = childOf(*column, "Steer")) { wheel->transform().rotation = axisAngle({0.0f, 0.0f, 1.0f}, turned_); } }
+    const Entity* inside = within_ ? childOf(entity(), "Inside") : nullptr;
+    if (inside == nullptr) { return; }
+    // From nought at the lower left over two thirds of the circle, as the dial on the picture does.
+    const auto point = [&](const char* name, float share) {
+        if (Entity* needle = childOf(*inside, name)) { needle->transform().rotation = axisAngle({0.0f, 0.0f, 1.0f}, (120.0f - 240.0f * std::clamp(share, 0.0f, 1.0f)) * kPi / 180.0f); }
+    };
+    point("Speedo", std::fabs(speed()) * 2.237f / 100.0f);
+    point("Petrol", fuel / kTank);
+    // The wiper goes while it rains, and lies at the side when it does not.
+    const Weather* weather = theOnly<Weather>(world());
+    const bool rains = weather != nullptr && weather->rain > 0.05f && !blown_;
+    if (rains || std::fmod(wipes_, 2.0f) > 0.05f) { wipes_ += elapsed * 1.7f; }
+    if (Entity* drops = childOf(*inside, "Wet Glass")) { drops->setEnabled(rains && !shattered_); }
+    if (const Entity* hung = childOf(*inside, "Wiper")) { if (Entity* blade = childOf(*hung, "Blade")) { blade->transform().rotation = axisAngle({0.0f, 0.0f, 1.0f}, 1.15f * std::cos(wipes_ * kPi)); } }
+}
+
 void Car::onUpdate(float elapsed)
 {
     leaves(elapsed);
     Vehicle* vehicle = entity().get<Vehicle>();
     if (vehicle == nullptr || elapsed <= 0.0f) { return; }
+    showHelm(*vehicle, elapsed);
     const Game* game = theOnly<Game>(world());
     const bool manned = atWheel() != nullptr && !atWheel()->isDead() && !isWreck();
     if (driver == Driver::Player && manned)
