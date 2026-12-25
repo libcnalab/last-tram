@@ -196,6 +196,112 @@ void Player::stepOut()
     }
 }
 
+void Player::leaveDoor()
+{
+    for (EntityHandle* one : {&entering_, &behind_})
+    {
+        if (const Entity* at = world().find(*one)) { if (const Door* door = at->get<Door>()) { door->open(0.0f); } }
+        *one = {};
+    }
+    if (Entity* dark = world().find("HudDark")) { dark->setEnabled(false); }
+}
+
+void Player::lightRoom()
+{
+    const bool under = transform().worldPosition().y < -25.0f;  // The tunnel under the river is not so deep.
+    if (under == outside_.has_value()) { return; }
+    Studio::SceneEnvironment air = world().environment();
+    if (under)
+    {
+        outside_ = air;
+        air.environmentIntensity = std::min(air.environmentIntensity, 0.2f);  // Not none: it is what light the walls throw back.
+        air.lightsPerSurface = 5;  // Its walls are lit by all of its lamps. There is little else to be drawn.
+        air.glow = 1.0f;
+        air.fogEnabled = false;
+    }
+    else
+    {
+        const float wet = air.wetness;  // It may have rained meanwhile.
+        air = *outside_;
+        air.wetness = wet;
+        outside_.reset();
+    }
+    world().setEnvironment(air);
+    if (Entity* sun = world().find("Sun")) { if (Light* light = sun->get<Light>()) { light->setEnabled(!under); } }
+    if (Entity* town = world().find("Town Sound"))
+    {
+        if (AudioSource* sound = town->get<AudioSource>())
+        {
+            if (under) { townHeard_ = sound->volume; }
+            sound->volume = under ? townHeard_ * 0.2f : townHeard_;
+        }
+    }
+}
+
+bool Player::goingIn(Person& person, float elapsed)
+{
+    constexpr float kOpens = 0.5f, kDark = 0.55f, kThrough = 0.9f, kLight = 0.35f, kShuts = 0.7f;  // Seconds.
+    const auto doorOf = [this](EntityHandle which) { const Entity* at = world().find(which); return at != nullptr ? at->get<Door>() : nullptr; };
+    const auto darken = [this](float share) {
+        Entity* dark = world().find("HudDark");
+        if (dark == nullptr) { return; }
+        dark->setEnabled(share > 0.0f);
+        if (UiImage* image = dark->get<UiImage>()) { image->color.a = static_cast<std::uint8_t>(std::lround(std::clamp(share, 0.0f, 1.0f) * 255.0f)); }
+    };
+    doorFor_ += elapsed;
+    if (const Door* door = doorOf(entering_))
+    {
+        prompt_.clear();
+        // Up to the threshold, and no further: the house behind it is a block, and the room is somewhere else.
+        const Studio::WorldTransform place = door->entity().transform().world();
+        const Vector3 way = flat(place.position + rotate(place.rotation, {0.0f, 0.0f, 0.65f}) - transform().worldPosition());
+        person.go(length(way) > 0.15f ? normalize(way) * std::min(length(way) * 4.0f, 2.0f) : Vector3{});
+        person.face(headingOf(length(way) > 0.6f ? way : rotate(place.rotation, {0.0f, 0.0f, -1.0f})));
+        // The picture comes round behind whoever goes, or one would see no more than a face that waits.
+        if (FollowCamera* camera = theOnly<FollowCamera>(world()))
+        {
+            const float to = headingOf(rotate(place.rotation, {0.0f, 0.0f, -1.0f})), off = std::remainder(to - camera->heading(), 6.2831853f);
+            camera->lookAlong(camera->heading() + off * (1.0f - std::exp(-4.0f * elapsed)));
+        }
+        // It opens for one who stands before it, or who cannot come nearer.
+        if (doorFor_ < 0.0f && length(way) < 0.45f) { doorFor_ = 0.0f; }
+        if (doorFor_ >= 0.0f && doorFor_ - elapsed < 0.0f) { playSound(door->entity(), "DoorSound"); }
+        door->open(doorFor_ / kOpens);
+        darken((doorFor_ - kDark) / (kThrough - kDark));
+        if (doorFor_ < kThrough) { return true; }
+        door->open(0.0f);
+        entering_ = {};
+        person.go({});
+        const Entity* at = world().find(door->to);
+        if (at == nullptr) { darken(0.0f); return false; }
+        // Where it leads, turned as what stands there is turned; and the picture looks the same way.
+        const Studio::WorldTransform there = at->transform().world();
+        transform().setWorldPosition(there.position);
+        const float heading = headingOf(rotate(there.rotation, {0.0f, 0.0f, 1.0f}));
+        person.face(heading);
+        transform().rotation = turned(heading);
+        if (FollowCamera* camera = theOnly<FollowCamera>(world())) { camera->lookAlong(heading); }
+        // The other side of the same door falls shut behind whoever has come through it.
+        float nearest = 3.0f;
+        world().each<Door>([&](Door& one) {
+            const float away = length(one.entity().transform().worldPosition() - there.position);
+            if (away < nearest) { nearest = away; behind_ = one.entity().handle(); }
+        });
+        doorFor_ = 0.0f;
+        if (const Door* other = doorOf(behind_)) { other->open(1.0f); }
+        return true;
+    }
+    if (const Door* door = doorOf(behind_))
+    {
+        darken(1.0f - doorFor_ / kLight);
+        door->open(1.0f - doorFor_ / kShuts);
+        if (doorFor_ < kShuts) { return doorFor_ < kLight; }
+        playSound(door->entity(), "DoorSound");
+        leaveDoor();
+    }
+    return false;
+}
+
 void Player::use(Person& person)
 {
     // The nearest thing that can be used: something of the story first, then a car.
@@ -224,16 +330,10 @@ void Player::use(Person& person)
         prompt_ = door->prompt;
         if (input().wasPressed("Use"))
         {
-            if (const Entity* at = world().find(door->to))
-            {
-                // Where it leads, turned as what stands there is turned; and the picture looks the same way.
-                const Studio::WorldTransform there = at->transform().world();
-                transform().setWorldPosition(there.position);
-                const float heading = headingOf(rotate(there.rotation, {0.0f, 0.0f, 1.0f}));
-                person.face(heading);
-                transform().rotation = turned(heading);
-                if (FollowCamera* camera = theOnly<FollowCamera>(world())) { camera->lookAlong(heading); }
-            }
+            leaveDoor();
+            entering_ = door->entity().handle();
+            doorFor_ = -1.2f;  // As long as it may take to walk up to it: see `goingIn`.
+            person.aim(std::nullopt);
         }
         return;
     }
@@ -401,8 +501,11 @@ void Player::onUpdate(float elapsed)
     Person* person = entity().get<Person>();
     Game* game = theOnly<Game>(world());
     bar_ = -1.0f;
-    if (person == nullptr || person->isDead()) { prompt_.clear(); return; }
-    if (game != nullptr && !game->playerActs()) { person->go({}); person->aim(std::nullopt); prompt_.clear(); return; }
+    lightRoom();
+    const bool inDoor = world().find(entering_) != nullptr || world().find(behind_) != nullptr;
+    if (person == nullptr || person->isDead()) { if (inDoor) { leaveDoor(); } prompt_.clear(); return; }
+    if (game != nullptr && !game->playerActs()) { if (inDoor) { leaveDoor(); } person->go({}); person->aim(std::nullopt); prompt_.clear(); return; }
+    if (inDoor && goingIn(*person, elapsed)) { return; }
     // On a gamepad the four ways of the D-pad are the questions, as long as somebody waits for one, and nothing else.
     for (int i = 0; i < 4 && game != nullptr && game->isAsking(); ++i)
     {

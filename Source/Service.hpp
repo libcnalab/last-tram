@@ -20,12 +20,15 @@ public:
 /**
  * @brief A door one goes through: in the street, into a room; in the room, back into the street.
  *
- * It says where one stands afterwards, by the name of something that is there and looks the way one is to look.
+ * It says where one stands afterwards, by the name of something that is there and looks the way one is to look. It stands
+ * at the foot of its wall and looks out of it; its child `Leaf` is hung at its hinge and swings away from whoever comes.
  */
 class Door final : public Component
 {
 public:
     static void describe(ComponentType<Door>& type);
+    /** @param share How far its leaf stands open, from 0 to 1. */
+    void open(float share) const;
     std::string to;                 ///< The name of an entity: where one stands afterwards, and as it is turned.
     std::string prompt = "Go in";   ///< What the player is told.
     float reach = 1.8f;             ///< Metres.

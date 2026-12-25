@@ -67,17 +67,19 @@ def city_scene(town):
     for k, (x, y, z) in enumerate(town.tunnel_lamps): s.add(f'Tunnel Light {k}', (x, y, z), parent=tube, Light={'kind': 'Point', 'color': [255, 214, 150, 255], 'intensity': 2.4, 'range': 13.0, 'drawDistance': 130.0})
     # Rooms one walks into: each lies deep under its house, where nothing of the town is, and a door in the street and
     # one in the room lead from one to the other.
-    from kit import rooms, prefabs as figures
-    built = rooms.make(); under = s.add('Rooms')
-    for name, x, z, looks in town.doors:
+    from kit import doorways, rooms, prefabs as figures
+    built = rooms.make(); under = s.add('Rooms'); doorways.make(town.doors, built)
+    for d in town.doors:
+        (name, x, z, looks), (wx, wz, turn) = d.stands(), city.laid(d.x, d.z, 0 if d.out > 0 else 180); x, z, looks = city.laid(x, z, looks)
         room = built[name]; rx, ry, rz = round(x - room.wide / 2, 2), -40.0, round(z - room.deep / 2, 2); here = s.add(name, (rx, ry, rz), parent=under)
         s.add(name + ' Room', parent=here, ModelRenderer={'model': Asset(f'Models/Rooms/{name}.glb'), 'castShadows': False, 'getsWet': False, 'drawDistance': 34.0}); s.add(name + ' Solid', parent=here, ModelCollider={'model': Asset(f'Models/Rooms/{name}Solid.glb')})
-        for k, at in enumerate(room.lamps): s.add(f'{name} Lamp {k}', at, parent=here, Light={'kind': 'Point', 'color': [255, 214, 164, 255], 'intensity': 1.6, 'range': 8.0, 'drawDistance': 60.0})
+        for k, at in enumerate(room.lamps): s.add(f'{name} Lamp {k}', at, parent=here, Light={'kind': 'Point', 'color': [255, 220, 178, 255], 'intensity': 1.45, 'range': 8.0, 'drawDistance': 60.0})
         for who, called, px, pz, heading, idle in room.people: figures.person(s, who, (px, 0.05, pz), heading, parent=here, title=called, mind='Stand', idle=idle)
         for k, (kind, px, pz, reach) in enumerate(room.sold): s.add(f'{name} {kind}', (px, 0.1, pz), parent=here, G_Service={'kind': kind, 'reach': reach})
-        ahead = (0.0, 1.5) if looks == 0 else (0.0, -1.5)
+        ahead = (math.sin(math.radians(looks)) * 0.9, math.cos(math.radians(looks)) * 0.9)
         s.add(name + ' Inside', (room.entry[0], 0.1, room.entry[1]), parent=here, turn=180); s.add(name + ' Outside', (x + ahead[0], city.KERB + 0.05, z + ahead[1]), turn=looks)
-        s.add(name + ' Way In', (x, city.KERB + 1.0, z), G_Door={'to': name + ' Inside', 'prompt': 'Go in', 'reach': 1.9}); s.add(name + ' Way Out', (room.door[0], 1.0, room.door[1]), parent=here, G_Door={'to': name + ' Outside', 'prompt': 'Go out', 'reach': 1.5})
+        doorways.put(s, name + ' Way In', (wx, d.low, wz), turn, None, name + 'Passage', name + 'Leaf', d.wide, to=name + ' Inside', prompt='Go in', reach=2.3)
+        doorways.put(s, name + ' Way Out', (room.wide / 2, 0.0, room.deep), 180, here, 'Passage', 'Leaf', doorways.ROOM[0], to=name + ' Outside', prompt='Go out', reach=1.9)
     shops = s.add('Services')
     for k, (kind, x, z, reach) in enumerate(town.services): x, z, _ = city.laid(x, z); s.add(f'{kind} {k}', (x, city.KERB, z), parent=shops, G_Service={'kind': kind, 'reach': reach})
     things, lamps = s.add('Things'), s.add('Street Lamps')      # Not "Lamps": every car has a child of that name, and the game puts these out by day by theirs.

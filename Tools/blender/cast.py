@@ -5,12 +5,12 @@ SUIT, SHIRT, JACKET, OVERALL = 'male_elegantsuit01', 'male_casualsuit03', 'male_
 def man(name, age, skin, clothes, tints=None, hat='fedora01', hair='short02', **more):
     wear = list(clothes) + ([hat] if hat and hat.startswith('fedora') else [])
     return dict(name=name, gender=0.97, age=age, skin=skin, clothes=wear, hair=hair, tints=tints or {}, caps={hat: more.pop('capColour', (0.06, 0.07, 0.12))} if hat and not hat.startswith('fedora') else {}, **more)
-def woman(name, age, skin, wear, hair='waved', hat=None, **more):
-    """@param wear The colour of the skirt, that of the blouse, and its pattern: see blouse in people.py. @param hair 'waved' or 'knot': see dressed_hair in people.py. @param hat The colour of a bell of felt, or none."""
-    return dict(name=name, gender=0.03, age=age, skin=skin, clothes=['female_elegantsuit01', 'shoes04'], hair={'waved': 'long01', 'knot': 'ponytail01'}[hair], style=hair, caps={'cloche': hat} if hat else {}, wear=wear, eyebrows='eyebrow002', **more)
+def woman(name, age, skin, wear, hair='waved', hat=None, kind='cloche', **more):
+    """@param wear The colour of the skirt, that of the blouse, and its pattern: see blouse in people.py. @param hair 'waved' or 'knot': see dressed_hair in people.py. @param hat The colour of a bell of felt, or none. @param kind Another hat than that: see HATS in people.py."""
+    return dict(name=name, gender=0.03, age=age, skin=skin, clothes=['female_elegantsuit01', 'shoes04'], hair={'waved': 'long01', 'knot': 'ponytail01'}[hair], style=hair, caps={kind: hat} if hat else {}, wear=wear, eyebrows='eyebrow002', **more)
 # The colour of their eyes, those of nobody named here being brown: see EYES in people.py.
 LOOKS = dict(Emil='hazel', Marchetti='dark', Nico='dark', Leo='blue', Silas='grey', Hobbs='blue', Petey='green', Clara='brown', Rourke='green', Pike='grey', Ada='blue', Gunman1='brown', Gunman2='hazel', Gunman3='blue', Cop1='hazel', Cop2='grey',
-             Man1='blue', Man2='dark', Man3='green', Man4='dark', Man5='grey', Man6='dark', Lady1='blue', Lady2='hazel', Lady3='dark', Lady4='grey')
+             Man1='blue', Man2='dark', Man3='green', Man4='dark', Man5='grey', Man6='dark', Lady1='blue', Lady2='hazel', Lady3='dark', Lady4='grey', Nurse='blue')
 # The cloth of the suits is dark in its picture and the felt of the hats is not: one tint for both made hats like china.
 def suit(tint, hat=None): felt = hat or tuple(round(v * 0.42, 3) for v in tint); return {SUIT: tint, 'fedora01': felt, 'fedora_cocked': felt}
 
@@ -44,6 +44,8 @@ PEOPLE = [
     woman('Lady2', 0.55, 'middleage_caucasian_female', ((0.3, 0.23, 0.17), (0.72, 0.62, 0.48), 'plain'), 'knot', hat=(0.2, 0.07, 0.06), hairTint=(0.4, 0.33, 0.28), weight=0.62),
     woman('Lady3', 0.3, 'young_african_female', ((0.36, 0.2, 0.13), (0.83, 0.72, 0.5), 'checks'), 'waved', hairTint=(0.09, 0.075, 0.07)),
     woman('Lady4', 0.74, 'old_caucasian_female', ((0.13, 0.13, 0.145), (0.3, 0.3, 0.33), 'dots'), 'knot', hat=(0.05, 0.05, 0.055), hairTint=(0.7, 0.69, 0.67), weight=0.6, height=0.4),
+    # Who sits at the desk of St. Bride's.
+    woman('Nurse', 0.42, 'middleage_caucasian_female', ((0.8, 0.8, 0.78), (0.84, 0.84, 0.82), 'plain'), 'knot', hat=(0.7, 0.7, 0.69), kind='nursecap', hairTint=(0.3, 0.2, 0.13), weight=0.5),
 ]
 for person in PEOPLE: person['eyes'] = LOOKS.get(person['name'], 'brown')
 # Leather, and what is seen above it: stockings, or the socks of those who work.
@@ -52,5 +54,5 @@ for person in PEOPLE:
     elif 'shoes01' in person['clothes']: person['shoes'] = ((0.2, 0.135, 0.09), (0.2, 0.19, 0.18))
 # How high MakeHuman's slider has to stand for each to be as tall as people were: men from 1.66 to 1.88 metres, women from 1.55 to
 # 1.65. The same place of it makes somebody of thirty taller by a head than somebody of twenty.
-TALL = dict(Marchetti=0.5, Nico=0.636, Leo=0.673, Silas=0.45, Hobbs=0.42, Petey=0.65, Clara=0.635, Rourke=0.621, Pike=0.572, Ada=0.594, Gunman1=0.592, Gunman2=0.55, Gunman3=0.615, Cop1=0.599, Cop2=0.55, Man1=0.539, Man2=0.627, Man3=0.55, Man4=0.601, Man5=0.42, Man6=0.612, Lady1=0.638, Lady2=0.55, Lady3=0.686, Lady4=0.418)
+TALL = dict(Marchetti=0.5, Nico=0.636, Leo=0.673, Silas=0.45, Hobbs=0.42, Petey=0.65, Clara=0.635, Rourke=0.621, Pike=0.572, Ada=0.594, Gunman1=0.592, Gunman2=0.55, Gunman3=0.615, Cop1=0.599, Cop2=0.55, Man1=0.539, Man2=0.627, Man3=0.55, Man4=0.601, Man5=0.42, Man6=0.612, Lady1=0.638, Lady2=0.55, Lady3=0.686, Lady4=0.418, Nurse=0.58)
 for person in PEOPLE: person['height'] = TALL.get(person['name'], person.get('height', 0.55))

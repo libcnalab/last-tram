@@ -33,7 +33,7 @@ namespace City
         {"garage", 124.48f, 317.20f},
         {"garageVoss", 882.96f, 352.60f},
         {"gate", 175.36f, 319.89f},
-        {"gunsmith", 870.96f, 292.80f},
+        {"gunsmith", 874.80f, 292.80f},
         {"heron", 129.84f, 292.20f},
         {"hospital", 870.96f, 48.28f},
         {"orpheum", 137.52f, 277.30f},
@@ -125,6 +125,7 @@ namespace Stock
         {"Lady2", "603e1a6d-c552-5e62-9ea3-3409f7b65a4d"},
         {"Lady3", "22a1e5ef-6d5a-508f-80aa-adc4911dfbc1"},
         {"Lady4", "50834d0a-6f3d-56e3-9211-522c38248f25"},
+        {"Nurse", "b1e36a67-2cb6-5473-9e92-123ab0245ed8"},
     };
 }
 

@@ -260,6 +260,10 @@ people walk.
 - **Three rooms one walks into** from the street, each by a door and out again by the room's own: St. Bride's, with a
   sister at her desk who sees to one for money, and beds; Harlow's, with his counter and what hangs behind it, where
   the guns are bought; and Voss's workshop, with a chassis up on blocks. They lie under their houses.
+- **Their doors open**: one walks up to the door, its leaf swings in, behind it are a passage and what one would see of
+  the room; it grows dark, one stands inside, and the door falls shut behind. The same on the way out. In a room neither
+  the sun nor the sky is seen: its lamps light it at noon as at night, and the town is heard through the wall. The
+  sister wears white and a cap.
 - **The country has traffic and people**: cars on the roads between the town and Shore Road, which drive on into the
   streets or round the lake; and at the village, the sawmill and the flying club people who go to and fro.
 - **A watch**: a time one was given stands on the window and runs down. One fare in three is in a hurry and pays double
@@ -316,13 +320,15 @@ people walk.
 
 ## There is not
 
-- Rooms other than the Blue Heron and those three: the warehouse and the depot hall are places out of doors. One does
-  not see a door open: one stands before it, and then inside.
+- Rooms other than the Blue Heron and those three: the warehouse and the depot hall are places out of doors. All other
+  doors in the streets are part of the picture of their house. What one sees behind an open one is a picture too, taken
+  of the room at night: whoever moves about in it does not move there.
 - A conversation: people in the street say one thing to one word, and then it is over.
 - Boats one can board; and whoever falls into the river is fished out, he does not swim.
 - Names for the three who can play: they are One, Two and Three. And nothing in the story itself is timed.
 - Whatever else the options of the other game hold: only miles or kilometres and the subtitles could be found out.
-- A small map in a corner while one drives; the map is a sheet that one unfolds. No map of the country.
+- A plan of the streets in a corner while one drives: there is the radar, and the two maps, of the town and of the
+  country, are sheets that one unfolds.
 
 ## How it looks beside what it takes after
 

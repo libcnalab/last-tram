@@ -1,6 +1,6 @@
 """Rooms one goes into. The first is the Blue Heron: a bar that is not one, behind a shop that sells nothing."""
 import math, random
-from . import signs
+from . import doorways, signs
 from .city import BLACK, GILT, SIGNS, board
 from .shapes import Material, Shape
 
@@ -87,7 +87,7 @@ class Room:
     @ivar people Who is there: a figure, a name, x, z, the heading, and how they stand.
     @ivar sold What money buys there: a kind of service, x, z, and how near one has to be."""
     def __init__(self, name, wide, deep, high=3.3, paper=(0.5, 0.5, 0.46), floor='floor', panel='panel'):
-        self.name, self.wide, self.deep, self.high = name, wide, deep, high
+        self.name, self.wide, self.deep, self.high, self.paper = name, wide, deep, high, paper
         self.s, self.solid, self.lamps, self.people, self.sold = Shape(), Shape(), [], [], []
         self.plain = Material('solid', colour=(1.0, 0.2, 0.8)); s = self.s
         wall = Material('wall' + name, 'Ground/plaster', colour=paper); low = g(panel)
@@ -97,8 +97,8 @@ class Room:
             for y0, y1, m, metres in ((0, 1.1, low, 1.6), (1.1, high, wall, 2.6)): s.quad(m, (a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1]), (a[0], y1, a[1]), metres)
             lo = (min(a[0], b[0]) - (0.3 if out[0] > 0 else 0), 0, min(a[1], b[1]) - (0.3 if out[1] > 0 else 0)); hi = (max(a[0], b[0]) + (0.3 if out[0] < 0 else 0), high, max(a[1], b[1]) + (0.3 if out[1] < 0 else 0))
             self.solid.box(self.plain, lo, hi, 50.0)
-        # The door one came in by, with its frame; and the place before it.
-        oak = g('oak'); m = wide / 2; s.box(g('panel', colour=(0.6, 0.5, 0.45)), (m - 0.55, 0, deep - 0.08), (m + 0.55, 2.2, deep - 0.02), 1.2); s.box(oak, (m - 0.65, 0, deep - 0.1), (m + 0.65, 2.3, deep - 0.01), 1.2, 'bn')
+        # Where the door is one came in by (see `doorways`), and the place before it.
+        m = wide / 2; w, h = doorways.ROOM; doorways.pierce(s, m - w / 2, m + w / 2, 0.0, h, deep - 0.05, deep + 0.05)
         self.door = (m, deep - 0.45); self.entry = (m, deep - 1.3)
     def box(self, material, low, high, metres=1.5, skip='', solid=True):
         self.s.box(material, low, high, metres, skip)
@@ -106,15 +106,15 @@ class Room:
     def lamp(self, x, z):
         shade = Material('shade', colour=(0.1, 0.25, 0.14), rough=0.4, two_sided=True); bulb = Material('bulb', colour=(1.0, 0.9, 0.7), glow=(1.0, 0.8, 0.5)); top = self.high
         self.s.rod(BLACK, (x, top, z), (x, top - 0.9, z), 0.008, 3); self.s.lathe(shade, [(top - 1.05, 0.28), (top - 0.93, 0.1), (top - 0.89, 0.03)], 10, (x, 0, z)); self.s.lathe(bulb, [(top - 1.05, 0.05), (top - 0.99, 0.06), (top - 0.95, 0.0)], 8, (x, 0, z))
-        self.lamps.append((x, top - 1.2, z))
+        self.lamps.append((x, top - 0.45, z))      # Higher than its bulb: what stands right under a point of light is white with it.
     def save(self): self.s.save('Rooms/' + self.name); self.solid.save('Rooms/' + self.name + 'Solid'); return self
 
 def hospital():
     """St. Bride's, as far as a patient who can walk gets: a desk with a sister behind it, a bench to wait on, and beyond a
     screen the first beds of a ward."""
-    r = Room('Hospital', 13.0, 9.0, 3.4, (0.62, 0.66, 0.62), 'floor'); s = r.s; oak = g('oak'); white = Material('enamelwhite', colour=(0.82, 0.82, 0.78), rough=0.4); linen = Material('linen', colour=(0.78, 0.78, 0.74), rough=0.9)
+    r = Room('Hospital', 13.0, 9.0, 3.4, (0.62, 0.66, 0.62), 'floor'); s = r.s; oak = g('oak'); white = Material('enamelwhite', colour=(0.56, 0.56, 0.53), rough=0.4); linen = Material('linen', colour=(0.52, 0.52, 0.49), rough=0.9)
     r.box(oak, (4.2, 0, 2.6), (8.8, 1.05, 3.2), 1.4); r.box(white, (4.1, 1.05, 2.5), (8.9, 1.1, 3.3), 1.6)                         # The desk,
-    s.box(white, (5.9, 1.9, 0.04), (7.1, 3.1, 0.08), 1.0, 'n'); cross = Material('redcross', colour=(0.62, 0.04, 0.04), rough=0.4, glow=(0.9, 0.08, 0.06))
+    s.box(white, (5.9, 1.9, 0.04), (7.1, 3.1, 0.08), 1.0, 'n'); cross = Material('redcross', colour=(0.62, 0.04, 0.04), rough=0.4, glow=(0.4, 0.03, 0.02))
     s.box(cross, (6.36, 2.05, 0.08), (6.64, 2.95, 0.11), 1.0, 'n'); s.box(cross, (6.05, 2.36, 0.08), (6.95, 2.64, 0.11), 1.0, 'n')    # the cross on the wall behind it,
     for x in (0.5, 10.4): r.box(oak, (x, 0.4, 6.2), (x + 2.1, 0.46, 6.7), 1.0); r.box(oak, (x, 0, 6.2), (x + 0.08, 0.4, 6.7), 1.0, 'b'); r.box(oak, (x + 2.02, 0, 6.2), (x + 2.1, 0.4, 6.7), 1.0, 'b')    # benches,
     for k, x in enumerate((0.4, 3.0, 9.0, 11.2)):                                                                                   # and beds along the north wall, a screen between the ward and the desk.
@@ -124,7 +124,7 @@ def hospital():
             for b in (0.3, 2.24): s.box(white, (a, 0, b), (a + 0.06, 0.95 if b < 1 else 0.6, b + 0.06), 1.0, 'b')
     for x in (2.2, 10.6): r.box(linen, (x, 0.15, 0.3), (x + 0.04, 1.9, 2.5), 1.2)
     for x, z in ((3.0, 2.0), (6.5, 4.6), (10.0, 2.0), (6.5, 7.4)): r.lamp(x, z)
-    r.people += [('Lady2', 'Sister', 6.5, 2.05, 0, 'Wait'), ('Man4', 'Patient', 1.55, 6.9, 180, 'Sad')]
+    r.people += [('Nurse', 'Sister', 6.5, 2.05, 0, 'Wait'), ('Man4', 'Patient', 1.55, 6.9, 180, 'Sad')]
     r.sold.append(('doctor', 6.5, 3.9, 2.2))
     return r.save()
 

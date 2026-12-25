@@ -110,6 +110,7 @@ def loading(s, root):
 def hud(s, **game):
     """All that a scene in which one plays shows over the picture, and the `Game` that fills it in."""
     root = s.add('Hud', UiElement=element(100, 100, stretch='Both'), G_Game=game)
+    s.add('HudDark', parent=root, enabled=False, UiElement=element(100, 100, stretch='Both'), UiImage={'texture': Asset('Sprites/white.png'), 'color': [0, 0, 0, 0]})      # What a door is gone through in.
     bars = s.add('HudBars', parent=root, enabled=False, UiElement=element(100, 100, stretch='Both'))
     for name, anchor in (('BarTop', 'Top'), ('BarBottom', 'Bottom')): s.add(name, parent=bars, UiElement=element(100, 86, anchor, stretch='Width'), UiImage={'texture': Asset('Sprites/white.png'), 'color': [0, 0, 0, 255]})
     label(s, root, 'HudGoal', (24, 18), 760, 30, 'TopLeft', '', 22, 'Left', font=BOLD)

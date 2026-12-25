@@ -53,6 +53,17 @@ private:
     void use(Person& person);
     /** @brief What there is of the way to a car's door and through it. @return Whether it is on such a way. */
     bool gettingIn(Person& person, float elapsed);
+    /** @brief What there is of the way through a door: up to it as it opens, the dark, and in. @return Whether it is on such a way. */
+    bool goingIn(Person& person, float elapsed);
+    /** @brief Lets go of whatever door it was in, shut, and of the dark. */
+    void leaveDoor();
+    /** @brief A room lies deep under its house: neither the sky nor the sun is seen there, lamps burn at noon, and the town is heard through a wall. */
+    void lightRoom();
+    std::optional<Studio::SceneEnvironment> outside_;  // The light of the street, while it is in a room.
+    float townHeard_ = 0.5f;                           // How loud the town was there.
+    EntityHandle entering_;      // The door it goes through; and the one it has come out of, which falls shut behind it.
+    EntityHandle behind_;
+    float doorFor_ = 0.0f;       // Seconds since it took hold of the first; since it came out of the second.
     EntityHandle boarding_;      // The car it is on its way into.
     int boardSide_ = 0;          // By which of its doors.
     /** @brief Has whoever sits at the wheel out of the car, and those beside him after him. @return Whether that still goes on. */

@@ -9,7 +9,7 @@ class Prefab(Scene):
         text = json.dumps({'formatVersion': 1, 'prefabId': ident('prefab/' + self.name), 'name': self.name.split('/')[-1]}, indent=1)[:-2] + ',\n "entities": [\n' + ',\n'.join('  ' + json.dumps(e, separators=(',', ':')) for e in self.entities) + '\n ]\n}\n'
         path = ROOT / 'Assets' / 'Prefabs' / (self.name + '.cnaprefab'); write_if_new(path, text); sidecar(path, 'Prefab', '')
 
-PEOPLE = ['Emil', 'Marchetti', 'Nico', 'Leo', 'Silas', 'Hobbs', 'Petey', 'Clara', 'Rourke', 'Pike', 'Ada', 'Gunman1', 'Gunman2', 'Gunman3', 'Cop1', 'Cop2', 'Man1', 'Man2', 'Man3', 'Man4', 'Man5', 'Man6', 'Lady1', 'Lady2', 'Lady3', 'Lady4']
+PEOPLE = ['Emil', 'Marchetti', 'Nico', 'Leo', 'Silas', 'Hobbs', 'Petey', 'Clara', 'Rourke', 'Pike', 'Ada', 'Gunman1', 'Gunman2', 'Gunman3', 'Cop1', 'Cop2', 'Man1', 'Man2', 'Man3', 'Man4', 'Man5', 'Man6', 'Lady1', 'Lady2', 'Lady3', 'Lady4', 'Nurse']
 WALKS = {'Marchetti': 'WalkStern', 'Clara': 'WalkCasual', 'Ada': 'WalkCasual', 'Lady1': 'WalkCasual', 'Lady3': 'WalkCasual', 'Man1': 'WalkCasual', 'Man3': 'WalkCasual', 'Man6': 'WalkCasual', 'Rourke': 'WalkStern', 'Gunman1': 'WalkStern', 'Gunman2': 'WalkStern', 'Cop1': 'WalkStern', 'Cop2': 'WalkStern'}
 
 def shade(s, parent, at, size, far, of='Under'):

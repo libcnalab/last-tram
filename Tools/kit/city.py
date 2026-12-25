@@ -4,8 +4,9 @@ East is +x, south is +z, metres. The streets lie on a grid; `LAYOUT` says what s
 """
 import json, math, random
 import numpy as np
-from . import docks, homes, signs, wares, windows
+from . import docks, doorways, homes, signs, wares, windows
 from .facades import BACKDOOR, BACKS, BARRED, HATCH, WINDOW, on_sheets, BAY, FLOOR, HIGH, STREET, WIDE
+from .doorways import Doorway
 from .shapes import Material, Shape
 
 ROAD, WALK, KERB = 12.0, 4.0, 0.15           # The road between kerbs, the pavement on each side, and how high it is.
@@ -71,30 +72,31 @@ def laid(x, z, turn=0.0):
     """Where something of the plan stands, and how it is turned."""
     if not is_bent(x, z): return x, z, turn
     bx, bz = bend(x, z); return round(float(bx), 3), round(float(bz), 3), round(turn + turned(x, z), 1)
+def split(rows, axis, at):
+    """Triangles, cut along the plane where this axis is `at`."""
+    d = rows[:, :, axis] - at; d[np.abs(d) < 1e-4] = 0; across = (d.min(1) < 0) & (d.max(1) > 0)
+    if not across.any(): return rows
+    t, d = rows[across], d[across]; more = [rows[~across]]; zero = (d == 0).any(1)
+    if zero.any():      # Through a corner: in two.
+        a, da = t[zero], d[zero]; k = np.argmax(da == 0, 1); i = np.arange(len(a)); p, q, r = a[i, k], a[i, (k + 1) % 3], a[i, (k + 2) % 3]; dq, dr = da[i, (k + 1) % 3], da[i, (k + 2) % 3]
+        m = q + (r - q) * (dq / (dq - dr))[:, None]; more += [np.stack((p, q, m), 1), np.stack((p, m, r), 1)]
+    if (~zero).any():      # Through two sides: in three.
+        a, da = t[~zero], d[~zero]; sign = np.sign(da); alone = np.argmax(sign != np.sign(sign.sum(1))[:, None], 1); i = np.arange(len(a)); p, q, r = a[i, alone], a[i, (alone + 1) % 3], a[i, (alone + 2) % 3]
+        dp, dq, dr = da[i, alone], da[i, (alone + 1) % 3], da[i, (alone + 2) % 3]; pq = p + (q - p) * (dp / (dp - dq))[:, None]; pr = p + (r - p) * (dp / (dp - dr))[:, None]
+        more += [np.stack((p, pq, pr), 1), np.stack((pq, q, r), 1), np.stack((pq, r, pr), 1)]
+    return np.concatenate(more)
 def bent(shape, every=9.0):
     """A shape of the plan as it lies in the town. It is cut along lines nine metres apart first, the same lines for all
     shapes: so what is long can bend, and two that met along an edge still do. What is small is left whole: over two and
     a half metres no street leaves a straight line by more than a few millimetres."""
     out = Shape(); out.shapes = shape.shapes; w, n, e, s = BENT
-    def divide(rows, axis, at):
-        d = rows[:, :, axis] - at; d[np.abs(d) < 1e-4] = 0; across = (d.min(1) < 0) & (d.max(1) > 0)
-        if not across.any(): return rows
-        t, d = rows[across], d[across]; more = [rows[~across]]; zero = (d == 0).any(1)
-        if zero.any():      # Through a corner: in two.
-            a, da = t[zero], d[zero]; k = np.argmax(da == 0, 1); i = np.arange(len(a)); p, q, r = a[i, k], a[i, (k + 1) % 3], a[i, (k + 2) % 3]; dq, dr = da[i, (k + 1) % 3], da[i, (k + 2) % 3]
-            m = q + (r - q) * (dq / (dq - dr))[:, None]; more += [np.stack((p, q, m), 1), np.stack((p, m, r), 1)]
-        if (~zero).any():      # Through two sides: in three.
-            a, da = t[~zero], d[~zero]; sign = np.sign(da); alone = np.argmax(sign != np.sign(sign.sum(1))[:, None], 1); i = np.arange(len(a)); p, q, r = a[i, alone], a[i, (alone + 1) % 3], a[i, (alone + 2) % 3]
-            dp, dq, dr = da[i, alone], da[i, (alone + 1) % 3], da[i, (alone + 2) % 3]; pq = p + (q - p) * (dp / (dp - dq))[:, None]; pr = p + (r - p) * (dp / (dp - dr))[:, None]
-            more += [np.stack((p, pq, pr), 1), np.stack((pq, q, r), 1), np.stack((pq, r, pr), 1)]
-        return np.concatenate(more)
     for material, soups in shape.parts.items():
         rows = np.concatenate([np.hstack([p, nn, t]).reshape(-1, 3, 8) for p, nn, t in soups]); low, high = rows[:, :, :3].min(1), rows[:, :, :3].max(1)
         inside = (high[:, 0] > w) & (low[:, 0] < e) & (high[:, 2] > n) & (low[:, 2] < s); moved = rows[inside].copy()
         if len(moved):
             big = (np.ptp(moved[:, :, 0], 1) > 2.5) | (np.ptp(moved[:, :, 2], 1) > 2.5); small, moved = moved[~big], moved[big]
             for axis, a, b in ((0, w, e), (2, n, s)):
-                for at in np.arange(math.ceil(a / every) * every, b, every): moved = divide(moved, axis, at)
+                for at in np.arange(math.ceil(a / every) * every, b, every): moved = split(moved, axis, at)
             moved = np.concatenate([small, moved])
             x, z = moved[:, :, 0].copy(), moved[:, :, 2].copy(); h = 0.05; (x0, z0), (x1, z1), (x2, z2), (x3, z3) = bend(x - h, z), bend(x + h, z), bend(x, z - h), bend(x, z + h)
             xx, zx, xz, zz = (x1 - x0) / (2 * h), (z1 - z0) / (2 * h), (x3 - x2) / (2 * h), (z3 - z2) / (2 * h); area = xx * zz - xz * zx; nx, nz = moved[:, :, 3].copy(), moved[:, :, 5].copy()
@@ -315,7 +317,7 @@ class City:
         self.flocks = []      # Where pigeons are: x, y, z, and how far round it.
         self.held, self.joined = [], {}      # Models that `settle` saves: see `finish`.
         self.tunnel_lamps = []   # Lamps that burn by day too: where each hangs.
-        self.doors = []          # Rooms one walks into: which, where its door is in the street, and which way one looks who comes out of it (0 south, 180 north).
+        self.doors = []          # Rooms one walks into: a `Doorway` for each, where its door is in the street.
         self.services = []  # Where money buys something: what, where, and how near one has to be.
         self.hides = []     # Houses as boxes one cannot see through: see `hiding`.
         self.slabs = []     # What stops things and is no box: triangles, three corners each, solid from the side they go round anticlockwise.
@@ -332,7 +334,14 @@ class City:
                 for low, high in spans: reach = max(reach, high) if low < reach + 0.02 else reach
                 return reach > b - 0.02
             w, e, n, s = (0.0 if joined(at, axis, a, b) else inset for at, axis, a, b in ((x0, 0, z0, z1), (x1, 0, z0, z1), (z0, 1, x0, x1), (z1, 1, x0, x1)))
-            yield (x0 + w, -0.6, z0 + n), (x1 - e, top - 0.15, z1 - s)
+            low, high = (x0 + w, -0.6, z0 + n), (x1 - e, top - 0.15, z1 - s); door = next((d for d in self.doors if low[0] < d.x < high[0] and abs((z1 if d.out > 0 else z0) - d.z) < 0.3), None)
+            if door is None: yield low, high; continue
+            # One sees into a house by its door: round the passage behind it stand four boxes in place of one.
+            a, b, c = door.x - door.wide / 2 - 0.1, door.x + door.wide / 2 + 0.1, door.z - door.out * (doorways.DEEP + 0.1)
+            yield low, (a, high[1], high[2])
+            yield (b, low[1], low[2]), high
+            yield (a, door.high + 0.1, low[2]), (b, high[1], high[2])
+            yield ((a, low[1], low[2]), (b, door.high + 0.1, c)) if door.out > 0 else ((a, low[1], c), (b, door.high + 0.1, high[2]))
     def slab(self, a, b, c, d, both=False):
         """Four corners of something flat that stops things: a deck one stands on, a railing one cannot walk through."""
         a, b, c, d = (tuple(round(float(v), 3) for v in p) for p in (a, b, c, d)); self.slabs += [(a, b, c), (a, c, d)]
@@ -533,6 +542,8 @@ class City:
         elif kind == 'G': self.garage(s, x, z, X, Z, rng)
         elif kind == 'V': return      # Water: `river` makes all of it at once.
         if (i, j) in PUMPS: sgn = PUMPS[(i, j)]; self.pumps(s, (x + X) / 2, (Z + WALK) if sgn > 0 else (z - WALK), sgn)
+        for d in self.doors:
+            if x <= d.x <= X and z <= d.z <= Z: doorways.pierce(s, d.x - d.wide / 2, d.x + d.wide / 2, d.low, d.high, d.z - 0.05, d.z + 0.05)
         self.finish(s, f'Block{i:02d}{j:02d}')
     def pumps(self, s, cx, edge, sgn):
         """Two pumps at the kerb, as they stood before filling stations had yards of their own: one fills up from the street.
@@ -555,7 +566,7 @@ class City:
         s.box(M['limestone'], (cx - 6.2, KERB + 3.6, front), (cx + 6.2, KERB + 4.4, front + 3.7), 3.0); board(s, 'hospital', (cx, front + 3.7), KERB + 4.0, (0, 1), 8.6, 0.06)
         s.box(white, (cx - 1.5, 6.6, front + 0.05), (cx + 1.5, 9.6, front + 0.14), 1.0, 'n'); s.box(cross, (cx - 0.35, 7.0, front + 0.14), (cx + 0.35, 9.2, front + 0.2), 1.0, 'n'); s.box(cross, (cx - 1.1, 7.75, front + 0.14), (cx + 1.1, 8.45, front + 0.2), 1.0, 'n')
         for a in (-9.0, 9.0): self.prop('bench', cx + a, front + 6.0, 0); self.prop('tree2', cx + a * 1.9, Z - 6.0, rng.uniform(0, 360))
-        self.marks['hospital'] = (cx, front + 5.0); self.doors.append(('Hospital', cx, front + 0.7, 0))      # The doctor is within.
+        self.marks['hospital'] = (cx, front + 5.0); self.doors.append(Doorway('Hospital', cx - BAY / 2, front, 1, 1.24, KERB + 0.18, 2.92, ('homes3', 1.5 * BAY)))      # The doctor is within.
     def garage(self, s, x, z, X, Z, rng):
         """Voss Auto Repair: a hall with three doors to Quay Street and pumps before it; behind it a yard, and along the
         street to the north a row of shops, the gunsmith's among them."""
@@ -563,15 +574,15 @@ class City:
         h = self.house(s, 'W', x + 5 * BAY, Z - 9 * BAY, X - 5 * BAY, Z, 'nsew', rng, 1, 'works', 'gates1'); self.sawtooth(s, h, rng); board(s, 'garage', (cx, Z + 0.02), STREET + 0.1, (0, 1), 12.0, 0.24)
         for k in range(8): self.prop(rng.choice(['tyre', 'barrel', 'crate', 'tyre']), rng.uniform(x + 2, x + 5 * BAY - 2), rng.uniform(Z - 9 * BAY, Z - 3), rng.uniform(0, 360))
         self.pumps(s, cx - 13.0, Z + WALK, 1); self.service('repair', cx + 12.0, Z + WALK + 2.6, 7.5); self.marks['garageVoss'] = (cx + 12.0, Z + WALK + 2.6)
-        s.box(M['panel'], (cx + 19.9, KERB, Z), (cx + 21.1, KERB + 2.15, Z + 0.07), 1.2, 'n'); self.doors.append(('Workshop', cx + 20.5, Z + 0.7, 0))      # A door for those who come on foot.
+        self.doors.append(Doorway('Workshop', cx + 20.5, Z, 1, 1.1, KERB, KERB + 2.2))      # A door for those who come on foot.
         # The row to the north: the gunsmith in the middle of it, his three windows side by side.
         at = 0
         for k, n in enumerate((6, 5, 6, 5, 6)):
             a, b = x + at * BAY, x + (at + n) * BAY; at += n; mine = k == 2
             hh = self.house(s, 'S', a, z, b, z + deep, 'n' + ('w' if k == 0 else '') + ('e' if k == 4 else ''), rng, 3 if mine else None, 'dark' if mine else None, 'homes4' if mine else None)
             if mine:
-                board(s, 'guns', ((a + b) / 2, z - 0.02), STREET - 0.745, (0, -1), 9.0, 0.1); self.marks['gunsmith'] = ((a + b) / 2, z - 2.0)
-                self.doors.append(('Gunsmith', (a + b) / 2, z - 0.7, 180))      # What he sells, he sells over his counter.
+                board(s, 'guns', ((a + b) / 2, z - 0.02), STREET - 0.745, (0, -1), 9.0, 0.1); self.marks['gunsmith'] = (b - 1.5 * BAY, z - 2.0)
+                self.doors.append(Doorway('Gunsmith', b - 1.5 * BAY, z, -1, 1.24, KERB + 0.18, 2.92, ('homes4', 1.5 * BAY)))      # What he sells, he sells over his counter.
 
 
     def gable(self, s, h):

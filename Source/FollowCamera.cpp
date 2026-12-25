@@ -101,6 +101,7 @@ void FollowCamera::onLateUpdate(float elapsed)
     aside_ += (side - aside_) * std::min(real * 8.0f, 1.0f);
 
     const Vector3 focus = feet + Vector3{0.0f, high, 0.0f};
+    if (length(focus - middle_) > 8.0f) { begun_ = false; }  // Nobody walks that far between two pictures: it was put somewhere else, and so is the camera.
     middle_ = begun_ ? Vector3{focus.x, middle_.y + (focus.y - middle_.y) * (1.0f - std::exp(-10.0f * real)), focus.z} : focus;
     const Vector3 ahead = aheadOf(heading_), right{-ahead.z, 0.0f, ahead.x};
     const Vector3 back{-ahead.x * std::cos(down_), std::sin(down_), -ahead.z * std::cos(down_)};

@@ -33,7 +33,7 @@ P
 # expect <name> <python that is true>, with `world`, `by` (entities by name) and `text` (of a Text) at hand
 expect() {
     python3 - "$1.json" "$2" <<'P' || { echo "$1: not so: $2"; exit 1; }
-import json, sys
+import json, math, sys
 world = json.load(open(sys.argv[1])); by = {e['name']: e for e in world['entities']}
 def text(name): return by[name]['components']['CNA.Text']['text']
 def part(name, kind): return by[name]['components']['LastTram.' + kind]
@@ -101,13 +101,14 @@ play tunnelplayer Scenes/Dev/TunnelPlayer.cnascene 1100 '40 +W'
 played taxiwhole tunneltown bridgetown tunnelplayer
 play lock Scenes/Dev/Lock.cnascene 560 '30 +U'
 play clock Scenes/Dev/Clock.cnascene 300 ''
-play roomin Scenes/Dev/Rooms.cnascene 110 $'60 +U\n64 -U'
-play roomout Scenes/Dev/Rooms.cnascene 220 $'60 +U\n64 -U\n150 +U\n154 -U'
+play dooropen Scenes/Dev/Rooms.cnascene 130 $'60 +U\n64 -U'
+play roomin Scenes/Dev/Rooms.cnascene 230 $'60 +U\n64 -U'
+play roomout Scenes/Dev/Rooms.cnascene 420 $'60 +U\n64 -U\n240 +U\n244 -U'
 play dent Scenes/Dev/Dent.cnascene 420 '40 +W'
 play intro Scenes/Intro.cnascene 420 ''
 play extreme Scenes/FreeRideExtreme.cnascene 300 ''
 play gears Scenes/Dev/Gears.cnascene 420 $'30 +G\n34 -G\n60 +W'
-played lock gears clock intro extreme dent roomin roomout
+played lock gears clock intro extreme dent dooropen roomin roomout
 
 # A free ride: one walks, the town fills with cars and people, and nobody is hurt by standing about.
 expect ride "sum('LastTram.Car' in e['components'] for e in world['entities']) >= 12"
@@ -236,6 +237,7 @@ expect extreme "text('HudGoal').startswith('Free Ride Extreme.') and 'Fares' in 
 # A car that runs into a wall is pushed in, and shows it.
 expect dent "part('Start', 'Car')['dented'] > 0.05 and part('Start', 'Car')['health'] < 100"
 # Through the door of the hospital one stands in its room, deep under the house, where the sister is; and through the room's door in the street again.
+expect dooropen "by['Emil']['position'][1] > -1 and min((e for e in world['entities'] if e['name'] == 'Leaf'), key=lambda e: math.dist(e['position'], by['Emil']['position']))['rotation'][1] > 0.4"
 expect roomin "by['Emil']['position'][1] < -30 and near('Emil', 'Sister', 8) and part('Emil', 'Person')['health'] == 100"
 expect roomout "-1 < by['Emil']['position'][1] < 2"
 # Two officers to a car of the police.
