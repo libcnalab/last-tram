@@ -428,8 +428,12 @@ void Car::steer(float step)
             float most = -2.0f;
             // Below the ground there are only two ways: on through the tunnel, or back.
             const bool below = here.y < -1.2f;
-            for (int way = 0; way < 4; ++way) { if (Roads::leads(near, way) && !(below && way % 2 == 1) && dot(Roads::wayOf(way), f) > most) { most = dot(Roads::wayOf(way), f); best = way; } }
-            route(near, best, std::max(dot(here - near.at(), Roads::wayOf(best)) + 6.0f, 9.0f));
+            for (int way = 0; way < 4; ++way)
+            {
+                if (!Roads::leads(near, way) || (below && way % 2 == 1)) { continue; }
+                if (const float along = dot(Roads::bentWay(near.plan(), Roads::wayOf(way)), f); along > most) { most = along; best = way; }
+            }
+            route(near, best, std::max(dot(Roads::straight(here) - near.plan(), Roads::wayOf(best)) + 6.0f, 9.0f));
         }
         while (next_ < points_.size() && (flatDistance(points_[next_], here) < 4.5f || dot(points_[next_] - here, f) < 0.0f && flatDistance(points_[next_], here) < 12.0f)) { ++next_; }
         if (next_ >= points_.size())

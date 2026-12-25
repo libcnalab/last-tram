@@ -47,6 +47,69 @@ def ward(i, j):
 def street_x(i): return sum(block_w(k) + 2 * WALK + ROAD for k in range(i))      # The middle of the street west of column i.
 def street_z(j): return j * STEP_Z           # And of the one north of row j.
 SIZE_X, SIZE_Z = street_x(COLUMNS), ROWS * STEP_Z
+# Beyond the East Channel the streets are not straight. Everything there is laid out and built on a straight plan, as
+# the rest of the town is, and then the whole quarter is bent at once: its houses, its kerbs, its lamps, what stops
+# things and the ways cars and people take. `bend` says where a place of the plan lies in the town, `straight` the
+# other way round; the game has the same two (Roads::bend, Roads::straight). At its edges nothing moves, so the
+# bridges, the roads to the north and the quay meet it where they did.
+BENT = (street_x(12) + 10.0, 6.0, street_x(COLUMNS) - 8.0, SIZE_Z - 6.0); SWAY = (19.0, 15.0)      # West, north, east, south; and how far a street that runs north, or east, leaves its line.
+def bend(x, z):
+    x, z = np.asarray(x, float), np.asarray(z, float); w, n, e, s = BENT; u, v = np.clip((x - w) / (e - w), 0, 1), np.clip((z - n) / (s - n), 0, 1)
+    ease = lambda t: (lambda c: c * c * (3 - 2 * c))(np.clip(t, 0, 1))
+    much = ease(u / 0.17) * ease((1 - u) / 0.17) * ease(v / 0.2) * ease((1 - v) / 0.2)
+    return x + SWAY[0] * much * np.sin(2 * np.pi * v), z + SWAY[1] * much * np.sin(3 * np.pi * u)
+def straight(x, z):
+    px, pz = np.asarray(x, float), np.asarray(z, float)
+    for _ in range(24): bx, bz = bend(px, pz); px, pz = px + (x - bx), pz + (z - bz)
+    return px, pz
+def is_bent(x, z, margin=0.0): return BENT[0] - margin < x < BENT[2] + margin and BENT[1] - margin < z < BENT[3] + margin
+def turned(x, z):
+    """By how many degrees what stands there turns with its street, to the left."""
+    (ax, az), (bx, bz) = bend(x - 0.5, z), bend(x + 0.5, z); (cx, cz), (dx, dz) = bend(x, z - 0.5), bend(x, z + 0.5)
+    return float(np.degrees(-math.atan2(bz - az, bx - ax) + math.atan2(dx - cx, dz - cz)) / 2)
+def laid(x, z, turn=0.0):
+    """Where something of the plan stands, and how it is turned."""
+    if not is_bent(x, z): return x, z, turn
+    bx, bz = bend(x, z); return round(float(bx), 3), round(float(bz), 3), round(turn + turned(x, z), 1)
+def bent(shape, every=9.0):
+    """A shape of the plan as it lies in the town. It is cut along lines nine metres apart first, the same lines for all
+    shapes: so what is long can bend, and two that met along an edge still do. What is small is left whole: over two and
+    a half metres no street leaves a straight line by more than a few millimetres."""
+    out = Shape(); out.shapes = shape.shapes; w, n, e, s = BENT
+    def divide(rows, axis, at):
+        d = rows[:, :, axis] - at; d[np.abs(d) < 1e-4] = 0; across = (d.min(1) < 0) & (d.max(1) > 0)
+        if not across.any(): return rows
+        t, d = rows[across], d[across]; more = [rows[~across]]; zero = (d == 0).any(1)
+        if zero.any():      # Through a corner: in two.
+            a, da = t[zero], d[zero]; k = np.argmax(da == 0, 1); i = np.arange(len(a)); p, q, r = a[i, k], a[i, (k + 1) % 3], a[i, (k + 2) % 3]; dq, dr = da[i, (k + 1) % 3], da[i, (k + 2) % 3]
+            m = q + (r - q) * (dq / (dq - dr))[:, None]; more += [np.stack((p, q, m), 1), np.stack((p, m, r), 1)]
+        if (~zero).any():      # Through two sides: in three.
+            a, da = t[~zero], d[~zero]; sign = np.sign(da); alone = np.argmax(sign != np.sign(sign.sum(1))[:, None], 1); i = np.arange(len(a)); p, q, r = a[i, alone], a[i, (alone + 1) % 3], a[i, (alone + 2) % 3]
+            dp, dq, dr = da[i, alone], da[i, (alone + 1) % 3], da[i, (alone + 2) % 3]; pq = p + (q - p) * (dp / (dp - dq))[:, None]; pr = p + (r - p) * (dp / (dp - dr))[:, None]
+            more += [np.stack((p, pq, pr), 1), np.stack((pq, q, r), 1), np.stack((pq, r, pr), 1)]
+        return np.concatenate(more)
+    for material, soups in shape.parts.items():
+        rows = np.concatenate([np.hstack([p, nn, t]).reshape(-1, 3, 8) for p, nn, t in soups]); low, high = rows[:, :, :3].min(1), rows[:, :, :3].max(1)
+        inside = (high[:, 0] > w) & (low[:, 0] < e) & (high[:, 2] > n) & (low[:, 2] < s); moved = rows[inside].copy()
+        if len(moved):
+            big = (np.ptp(moved[:, :, 0], 1) > 2.5) | (np.ptp(moved[:, :, 2], 1) > 2.5); small, moved = moved[~big], moved[big]
+            for axis, a, b in ((0, w, e), (2, n, s)):
+                for at in np.arange(math.ceil(a / every) * every, b, every): moved = divide(moved, axis, at)
+            moved = np.concatenate([small, moved])
+            x, z = moved[:, :, 0].copy(), moved[:, :, 2].copy(); h = 0.05; (x0, z0), (x1, z1), (x2, z2), (x3, z3) = bend(x - h, z), bend(x + h, z), bend(x, z - h), bend(x, z + h)
+            xx, zx, xz, zz = (x1 - x0) / (2 * h), (z1 - z0) / (2 * h), (x3 - x2) / (2 * h), (z3 - z2) / (2 * h); area = xx * zz - xz * zx; nx, nz = moved[:, :, 3].copy(), moved[:, :, 5].copy()
+            moved[:, :, 3], moved[:, :, 5] = (zz * nx - zx * nz) / area, (-xz * nx + xx * nz) / area; long = np.linalg.norm(moved[:, :, 3:6], axis=2, keepdims=True); moved[:, :, 3:6] /= np.where(long > 0, long, 1)
+            moved[:, :, 0], moved[:, :, 2] = bend(x, z)
+        whole = np.concatenate([rows[~inside], moved]); out.parts[material] = [(whole[:, :, :3].reshape(-1, 3), whole[:, :, 3:6].reshape(-1, 3), whole[:, :, 6:].reshape(-1, 2))]
+    return out
+def bent_box(shape, material, low, high, every=9.0):
+    """What stops things, bent: a box whose sides follow the street, and a lid. Its lid is flat, so only its outline is cut."""
+    (x0, y0, z0), (x1, y1, z1) = low, high
+    def along(a, b): return [a, *(v for v in np.arange(math.ceil(a / every) * every, b, every) if a + 0.5 < v < b - 0.5), b]
+    xs, zs = along(x0, x1), along(z0, z1); ring = [(x, z1) for x in xs[:-1]] + [(x1, z) for z in zs[:0:-1]] + [(x, z0) for x in xs[:0:-1]] + [(x0, z) for z in zs[:-1]]      # Anticlockwise from above.
+    ring = [tuple(float(v) for v in bend(*p)) for p in ring]; mx, mz = (float(v) for v in bend((x0 + x1) / 2, (z0 + z1) / 2))
+    for (ax, az), (bx, bz) in zip(ring, ring[1:] + ring[:1]):
+        shape.quad(material, (ax, y0, az), (bx, y0, bz), (bx, y1, bz), (ax, y1, az), 50.0); shape.soup(material, [(ax, y1, az), (bx, y1, bz), (mx, y1, mz)], [(0, 1, 0)] * 3, [(0, 0)] * 3)
 LANE = 1.95                                  # From the middle of a street to that of a lane. One keeps right.
 MAIN_X, MAIN_Z = {2, 5, 9, 13, 16}, {2, 3, 5}     # Streets of asphalt; the others have setts.
 def walls(r): return street_x(r) + ROAD / 2 + WALK, street_x(r + 1) - ROAD / 2 - WALK      # The walls of a river, west and east.
@@ -236,6 +299,9 @@ class City:
         for kind in ('Street', 'Walk'):
             if name.startswith(kind) and name != kind + 's': self.joined.setdefault(kind + 's', Shape()).add(shape); return
         if name.startswith(('Block', 'Edge')): self.held.append((shape, name)); return
+        self.keep(shape, name)
+    def keep(self, shape, name):
+        if name not in ('Land', 'Sea', 'Skyline', 'River', 'RiverWater', 'Quay', 'TramTrack', 'TramWires', 'Tunnel'): shape = bent(shape)
         shape.save('City/' + name); self.models.append(name)
     def pools(self):
         """The light each street lamp throws on the ground, as a picture laid under it: all of them one mesh, one draw.
@@ -259,7 +325,7 @@ class City:
                     if any(street_x(gi) + half < mx < street_x(gi + 1) - half and abs(mz - street_z(gj)) < half for gi, gj in GREENS): h = KERB + 0.045      # A walk under trees is as high as the pavement, and its grass a little higher.
                     uv = lambda px, pz: ((px - lx) / (2 * reach) + 0.5, (pz - lz) / (2 * reach) + 0.5)
                     s.quad(light, (a, h, d), (b, h, d), (b, h, c), (a, h, c), (uv(a, d), uv(b, d), uv(b, c), uv(a, c)), (0, 1, 0))
-        s.save('City/Pools')
+        bent(s).save('City/Pools')
     def settle(self):
         """Saves what `finish` held back. A block is some twenty materials and most of them a few triangles: an awning,
         a sign, a strip of slate. Of each such material the whole town has less than one house has of brick, so all
@@ -273,9 +339,9 @@ class City:
             for material in list(shape.parts):
                 if total[key(material)] > 10000 or material.alpha: continue
                 details.parts.setdefault(one.setdefault(key(material), material), []).extend(shape.parts.pop(material))
-            if shape.parts: shape.save('City/' + name); self.models.append(name)
+            if shape.parts: self.keep(shape, name)
         self.held = []
-        for name, shape in [('Details', details), *self.joined.items()]: shape.save('City/' + name); self.models.append(name)
+        for name, shape in [('Details', details), *self.joined.items()]: self.keep(shape, name)
         self.joined = {}
 
     # --- houses -----------------------------------------------------------------------------------
@@ -573,6 +639,8 @@ class City:
                 s = Shape(); x0, z0 = x, z = street_x(i) + half, street_z(j) + half; x1, z1 = street_x(i + 1) - half, street_z(j + 1) - half; r = 2.6; ring = []
                 for cx, cz, a0 in ((x1 - r, z1 - r, 0), (x0 + r, z1 - r, 90), (x0 + r, z0 + r, 180), (x1 - r, z0 + r, 270)): ring += [(cx + r * math.cos(math.radians(a0 + a)), cz + r * math.sin(math.radians(a0 + a))) for a in range(0, 91, 18)]
                 stone = M['paving'] if LAYOUT[j][i] not in 'WRY' else M['slabs']; kerb = M['limestone']
+                for di, dj in ((0, 0), (1, 0), (0, 1), (1, 1)):      # Beyond the rounded kerb the crossing goes on into the corner.
+                    cx, cz = (x1 - r if di else x0), (z1 - r if dj else z0); s.flat(M['asphalt' if i + di in MAIN_X or j + dj in MAIN_Z else 'setts'], cx, cz, cx + r, cz + r, 0.0, 4.0)
                 # The ring between the kerb and the houses, as strips to the block's edge.
                 bx0, bz0 = self.origin(i, j); bx1, bz1 = bx0 + block_w(i), bz0 + BLOCK_D
                 for (ax, az), (bx, bz) in zip(ring, ring[1:] + ring[:1]):
@@ -592,7 +660,7 @@ class City:
                     if not (0 <= i - dx <= COLUMNS and 0 <= j - dz <= ROWS): continue      # Nobody comes from there.
                     if dz == 0 and link(min(i, i - dx), j) == ' ': continue                  # Nor over the water.
                     if above(i, j): continue                                                 # And where the tunnel passes under a street the two do not meet.
-                    rx, rz = -dz, dx; reach = ROAD / 2 + 0.7
+                    rx, rz = -dz, dx; reach = ROAD / 2 + 1.1
                     self.signals.append((i, j, way, street_x(i) - dx * reach + rx * reach, street_z(j) - dz * reach + rz * reach, math.degrees(math.atan2(dx, dz))))
         # What is seen between and beyond.
         # The ground itself, land by land; open where Market Street goes down into the tunnel and comes up out of it.
@@ -630,11 +698,11 @@ class City:
         self.prop('hydrant', x0 + 6, z1 - 0.7, rng.uniform(0, 360)); self.prop('mailbox', x1 - 4.4, z0 + 0.8, 180); self.prop('bin', x0 + 5, z0 + 0.8, 0)
         if kind in 'SDTBL': self.prop('newsstand', x1 - 9.5, z1 - 1.0, 180); self.prop('bench', x0 + 30, z0 + 0.9, 0)
         if kind in 'HRCSP':
-            for k in range(5):
+            for k in range(int((x1 - x0 - 19.0) / 14.5) + 1):      # As many as there is room for: no two columns of blocks are as wide.
                 if rng.random() < 0.6: self.prop(rng.choice(['streettree', 'streettree2']), x0 + 9 + k * 14.5, z0 + 0.9, rng.uniform(0, 360))
                 if rng.random() < 0.6: self.prop(rng.choice(['streettree', 'streettree2']), x0 + 13 + k * 14.5, z1 - 0.9, rng.uniform(0, 360))
         if kind in 'RW':
-            for k in range(3): self.prop(rng.choice(['bin', 'crate', 'barrel']), x0 + rng.uniform(8, 70), rng.choice([z0 + WALK - 0.5, z1 - WALK + 0.5]), rng.uniform(0, 360))
+            for k in range(3): self.prop(rng.choice(['bin', 'crate', 'barrel']), x0 + rng.uniform(8, x1 - x0 - 5), rng.choice([z0 + WALK - 0.5, z1 - WALK + 0.5]), rng.uniform(0, 360))
 
     # --- rails ------------------------------------------------------------------------------------
     @staticmethod
@@ -893,4 +961,8 @@ class City:
         for j in range(ROWS):
             for i in range(COLUMNS): self.block(i, j)
         self.streets(); self.river(); self.tunnel(); self.tram(); self.elevated(); self.around(); self.pools(); self.settle()
+        for kind, x, y, z, _ in self.props:      # Nothing stands where cars drive.
+            i, j = min(range(COLUMNS + 1), key=lambda k: abs(street_x(k) - x)), min(range(ROWS + 1), key=lambda k: abs(street_z(k) - z)); west = sum(x > street_x(k) for k in range(COLUMNS + 1)) - 1
+            inside = -ROAD / 2 < x < SIZE_X + ROAD / 2 and -ROAD / 2 < z < SIZE_Z + ROAD / 2 and y < 1.5; paved = 0 <= west < COLUMNS and link(west, j) == '-' and (west, j) not in GREENS
+            if inside and (abs(x - street_x(i)) < ROAD / 2 - 0.1 or paved and abs(z - street_z(j)) < ROAD / 2 - 0.1): raise SystemExit(f'a {kind} stands in the road, by the crossing {i}, {j}: {x}, {z}')
         return self

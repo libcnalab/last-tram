@@ -410,8 +410,9 @@ void Person::stroll(int column, int row, int side, float along, int direction)
     calm_ = Mind::Stroll;
     const Vector3 from = Roads::corner(column_, row_, direction_ > 0 ? side_ : side_ + 1), to = Roads::corner(column_, row_, direction_ > 0 ? side_ + 1 : side_);
     const Vector3 way = normalize(to - from);
-    transform().setWorldPosition(from + way * along_ + Vector3{-way.z, 0.0f, way.x} * lane_);
-    heading_ = headingOf(way);
+    const Vector3 plan = from + way * along_ + Vector3{-way.z, 0.0f, way.x} * lane_;
+    transform().setWorldPosition(Roads::bend(plan));
+    heading_ = headingOf(Roads::bentWay(plan, way));
     transform().rotation = turned(heading_);
     before_ = transform().worldPosition();
 }
@@ -441,7 +442,7 @@ void Person::walkRound(float elapsed)
     }
     const Vector3 right{-way.z, 0.0f, way.x};
     const Vector3 begin = crossing_ ? Roads::corner(column_, row_, direction_ > 0 ? side_ : side_ + 1) - way * far : from;
-    const Vector3 target = begin + way * std::min(along_ + 1.5f, far + 1.0f) + right * lane_;
+    const Vector3 target = Roads::bend(begin + way * std::min(along_ + 1.5f, far + 1.0f) + right * lane_);
     const Vector3 here = transform().worldPosition();
     Vector3 to_ = flat(target - here);
     const float gap = length(to_);

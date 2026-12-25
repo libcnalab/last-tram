@@ -93,7 +93,7 @@ void Traffic::drive(const Vector3& centre, const Vector3& look)
         if (!Roads::leads(from, way) || !Roads::isLevel(from, way)) { continue; }
         // As long as the stretch of street is: between two crossings that are not everywhere equally far apart.
         const float span = (way % 2 == 0 ? Roads::columnWide(way == 0 ? from.i : from.i - 1) : City::kStepZ) - 28.0f, along = 14.0f + dice_.share() * span;
-        const Vector3 place = from.at() + Roads::wayOf(way) * along + Roads::rightOf(way) * City::kLane;
+        const Vector3 plan = from.plan() + Roads::wayOf(way) * along + Roads::rightOf(way) * City::kLane, place = Roads::bend(plan);
         const float away = flatDistance(place, centre);
         // When the scene begins nobody has seen the street yet: it may be full at once, near too.
         const bool fresh = age_ < 3.0f;
@@ -118,7 +118,7 @@ void Traffic::drive(const Vector3& centre, const Vector3& look)
         Car* car = made != nullptr ? made->get<Car>() : nullptr;
         if (car == nullptr) { return; }
         made->transform().position = place + Vector3{0.0f, 0.06f, 0.0f};
-        made->transform().rotation = pointed(Roads::wayOf(way));
+        made->transform().rotation = pointed(Roads::bentWay(plan, Roads::wayOf(way)));
         car->driver = patrol ? Driver::Police : Driver::Traffic;
         car->cruise = patrol ? 9.0f : dice_.between(8.5f, 12.0f);
         car->fuel = dice_.between(14.0f, Car::kTank);
@@ -163,7 +163,7 @@ void Traffic::park(const Vector3& centre)
                         const std::uint32_t lot = mixed(static_cast<std::uint32_t>(i + 9), static_cast<std::uint32_t>(j + 9), static_cast<std::uint32_t>(way * 2 + side), static_cast<std::uint32_t>(k));
                         if (lot % 100 >= 24) { continue; }
                         const int heading = side == 0 ? way : way + 2;  // On its own side of the street, as it would drive.
-                        const Vector3 place = from.at() + Roads::wayOf(way) * (18.0f + static_cast<float>(k) * 8.6f) + Roads::rightOf(heading) * (City::kRoad * 0.5f - 1.08f);
+                        const Vector3 plan = from.plan() + Roads::wayOf(way) * (18.0f + static_cast<float>(k) * 8.6f) + Roads::rightOf(heading) * (City::kRoad * 0.5f - 1.08f), place = Roads::bend(plan);
                         const float away = flatDistance(place, centre);
                         const auto known = standing_.find(spot);
                         Entity* entity = known != standing_.end() ? world().find(known->second) : nullptr;
@@ -181,7 +181,7 @@ void Traffic::park(const Vector3& centre)
                         Entity* made = model != nullptr ? world().instantiate(colourOf(*model, lot >> 16)) : nullptr;
                         if (made == nullptr) { continue; }
                         made->transform().position = place + Vector3{0.0f, 0.06f, 0.0f};
-                        made->transform().rotation = pointed(Roads::wayOf(heading));
+                        made->transform().rotation = pointed(Roads::bentWay(plan, Roads::wayOf(heading)));
                         if (Car* parked_ = made->get<Car>()) { parked_->fuel = 10.0f + static_cast<float>((lot >> 4) % 40); parked_->locked = true; }
                         standing_[spot] = made->handle();
                         return;  // One in a moment: a model that is read for the first time takes its time.
@@ -204,14 +204,15 @@ void Traffic::walk(const Vector3& centre, const Vector3& look)
         return false;
     });
     if (static_cast<int>(walking_.size()) >= walkers) { return; }
-    const int column = std::clamp(Roads::columnOf(centre.x), 0, City::kColumns - 1), row = std::clamp(static_cast<int>(std::floor(centre.z / City::kStepZ)), 0, City::kRows - 1);
+    const Vector3 middle = Roads::straight(centre);
+    const int column = std::clamp(Roads::columnOf(middle.x), 0, City::kColumns - 1), row = std::clamp(static_cast<int>(std::floor(middle.z / City::kStepZ)), 0, City::kRows - 1);
     for (int attempt = 0; attempt < 6; ++attempt)
     {
         const int c = column + dice_.below(3) - 1, r = row + dice_.below(3) - 1, side = dice_.below(4);
         if (!Roads::hasPavement(c, r)) { continue; }
         const Vector3 from = Roads::corner(c, r, side), to = Roads::corner(c, r, side + 1);
         const float along = dice_.share() * length(to - from);
-        const Vector3 place = from + normalize(to - from) * along;
+        const Vector3 place = Roads::bend(from + normalize(to - from) * along);
         const float away = flatDistance(place, centre);
         const bool fresh = age_ < 3.0f;
         if (away < (fresh ? 7.0f : 30.0f) || away > std::min(reach * 0.7f, 88.0f) || (!fresh && away < 85.0f && dot(normalize(flat(place - centre)), look) > 0.3f)) { continue; }

@@ -821,7 +821,8 @@ def trials():
     s, _ = scene('Dev/Glass', 'day', at=(124.6, 0.2, 288.4), turn=90, cars=0, walkers=0, police=0.0, story='wait 0.5\n' + 'hurt Start 2\n' * 16)
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.write()
     # East of the channel no two blocks are as wide: the cars of the town and those on foot keep to the streets there all the same.
-    s, _ = scene('Dev/East', 'day', at=(city.street_x(15) + 10.0, 0.2, city.street_z(3) + 9.0), turn=90, cars=14, walkers=12, police=0.0); s.write()
+    ex, ez, _ = city.laid(city.street_x(15) + 10.0, city.street_z(3) + 9.0)      # On the pavement, where the bent street has it.
+    s, _ = scene('Dev/East', 'day', at=(ex, 0.2, ez), turn=90, cars=14, walkers=12, police=0.0); s.write()
     # Faces, to be looked at: eyes that blink and heads that turn to whoever speaks.
     s, _ = scene('Dev/Faces', 'day', at=(140.0, 0.2, 280.0), turn=90, cars=0, walkers=0, police=0.0, story='hold\ncamera "Cam Faces"\nwait 1.9\ntalk Two 4\nwait 4\n')
     for name, who, x in (('One', 'Clara', 125.0), ('Two', 'Marchetti', 125.75), ('Three', 'Cop1', 126.5)): someone(s, who, name, (x, 0.05, 283.0), 180, mind='Stand')

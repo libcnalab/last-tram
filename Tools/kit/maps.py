@@ -100,6 +100,12 @@ def make():
                 d.rectangle((*a, *b), fill=BUILT.get(kind, BUILT['R']), outline=INK, width=2); deep = (b[1] - a[1]) * 0.27
                 d.rectangle((a[0] + deep, a[1] + deep, b[0] - deep, b[1] - deep), fill=(226, 214, 190), outline=(110, 90, 70))
                 for u in np.arange(0.06, 1.0, 0.07 + block.random() * 0.02): x = a[0] + (b[0] - a[0]) * u; d.line((x, a[1], x, a[1] + deep), fill=(110, 90, 70)); d.line((x, b[1] - deep, x, b[1]), fill=(110, 90, 70))
+    # The quarter whose streets are bent: what has been drawn of it so far is straight, and each point of the paper is
+    # looked up where it lies on the straight plan.
+    flat = np.asarray(m.image, np.float32); yy, xx = np.mgrid[0:h, 0:w]; wx, wz = xx / SCALE + WEST, yy / SCALE + NORTH; part = (wx > city.BENT[0]) & (wx < city.BENT[2]) & (wz > city.BENT[1]) & (wz < city.BENT[3])
+    sx, sz = city.straight(wx[part], wz[part]); there = [(sz - NORTH) * SCALE, (sx - WEST) * SCALE]; bowed = flat.copy()
+    for channel in range(3): bowed[..., channel][part] = ndimage.map_coordinates(flat[..., channel], there, order=1, mode='nearest')
+    m.image.paste(Image.fromarray(np.clip(bowed, 0, 255).astype(np.uint8)))
     # The streetcar in red with its stops; the elevated as a line with sleepers and its two stations.
     tram = city.City.ring(city.street_x(2) + city.LANE, city.street_z(3) + city.LANE, city.street_x(6) - city.LANE, city.street_z(5) - city.LANE, 9.0, 10)
     d.line([px(*p) for p in tram + tram[:1]], fill=(204, 150, 20), width=6)
@@ -113,11 +119,13 @@ def make():
         p = px(x, z); d.rectangle((p[0] - 34, p[1] - 11, p[0] + 34, p[1] + 11), fill=PAPER, outline=(40, 74, 150), width=4); m.words(text, (p[0], p[1] + dy), tall, (40, 74, 150))
     # The names of the streets, along them.
     for j, text in enumerate(EAST_WEST):
-        for i in (0, 4, 9, 13, 17): m.words(text, px(city.street_x(i) + city.STEP_X * 0.5, city.street_z(j)), tiny)
+        for i in (0, 4, 9, 13, 17):
+            i = next((k for k in (i, i + 1, i - 1) if (k, j) not in city.GREENS), i); at = (city.street_x(i) + city.street_x(i + 1)) / 2, city.street_z(j)      # Not on a walk under trees, which is no street.
+            m.words(text, px(*city.bend(*at)), tiny, turn=city.turned(*at))
     for i, text in enumerate(NORTH_SOUTH):
-        for j in (1, 4): m.words(text, px(city.street_x(i), city.street_z(j) + city.STEP_Z * 0.5), tiny, turn=90)
+        for j in (1, 4): m.words(text, px(*city.bend(city.street_x(i), city.street_z(j) + city.STEP_Z * 0.5)), tiny, turn=90 + city.turned(city.street_x(i), city.street_z(j) + city.STEP_Z * 0.5))
     # What one looks for: by name, in its block.
-    mid = lambda i, j: px(city.street_x(i) + city.STEP_X / 2, city.street_z(j) + city.STEP_Z / 2)
+    mid = lambda i, j: px(*city.bend((city.street_x(i) + city.street_x(i + 1)) / 2, city.street_z(j) + city.STEP_Z / 2))
     for text, (i, j) in (('ORPHEUM THEATRE', (1, 3)), ('THE BLUE HERON', (1, 4)), ('9TH PRECINCT', (3, 3)), ('CAR DEPOT', (6, 3)), ('MERROW PARK', (2, 1)), ("ST. BRENDAN'S", (3, 0)), ('ASH GROVE', (14, 0)), ('IRON WORKS', (14, 3)), ('GAS WORKS', (15, 4)), ('WAREHOUSES', (3, 5)), ('COAL WHARF', (14, 5)), ("ST. BRIDE'S HOSPITAL", (9, 0)), ('VOSS GARAGE', (9, 4)), ('EXCHANGE', (9, 2)), ('HILL PARK', (18, 1))):
         p = mid(i, j); box = d.textbbox((0, 0), text, font=bold); wide = box[2] - box[0]; d.rectangle((p[0] - wide / 2 - 8, p[1] - 17, p[0] + wide / 2 + 8, p[1] + 17), fill=(238, 228, 200), outline=INK); m.words(text, p, bold)
     # The wards of the town, in letters one reads from across the room.
@@ -129,7 +137,7 @@ def make():
     m.words('TUNNEL', px((city.RIVER_W + city.RIVER_E) / 2, city.street_z(city.TUNNEL[1])), tall, (90, 60, 30))
     # What money buys, each with its sign: the hospital, the garage, the gunsmith, petrol.
     def badge(x, z, letter, ground):
-        q = px(x, z); d.ellipse((q[0] - 17, q[1] - 17, q[0] + 17, q[1] + 17), fill=ground, outline=INK, width=3); m.words(letter, (q[0], q[1] - 1), bold, (250, 244, 228))
+        q = px(*city.bend(x, z)); d.ellipse((q[0] - 17, q[1] - 17, q[0] + 17, q[1] + 17), fill=ground, outline=INK, width=3); m.words(letter, (q[0], q[1] - 1), bold, (250, 244, 228))
     def lot(i, j): return city.street_x(i) + edge, city.street_z(j) + edge, city.street_x(i + 1) - edge, city.street_z(j + 1) - edge
     for j, row in enumerate(city.LAYOUT):
         for i, kind in enumerate(row):

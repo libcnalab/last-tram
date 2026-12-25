@@ -89,6 +89,9 @@ people walk.
 - **Not every street goes through**: east of the Merrow seven stretches are walks under trees, with grass, benches
   and lamps, where a car has to go round; the map shows them green. And east of the East Channel no two blocks are
   as wide as each other, from twenty bays of a house front to thirty-six.
+- **Streets that bend**: that whole quarter, Ashgrove and The Works, is no chessboard. Its streets leave their lines
+  by up to twenty-four metres and cross at other than right angles, and the houses, the kerbs, the lamps, the traffic
+  and the people on foot go with them. The bridges, the quay and the roads to the north meet it as they did.
 - **More country**: three more roads leave the road round the lake and come back to it, over the northern ridge,
   over the western hill and through the north-east, with the wireless mast on Signal Hill, St. Anne's chapel and a
   stone quarry beside them, all on the map.

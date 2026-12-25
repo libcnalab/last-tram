@@ -30,16 +30,18 @@ def city_scene(town):
             for k in range(int(low[0] // city.STEP_X), int(high[0] // city.STEP_X) + 1):
                 a, b = max(low[0], k * city.STEP_X), min(high[0], (k + 1) * city.STEP_X)
                 if b > a: strip((a + b) / 2).place().box(plain, (a, low[1], low[2]), (b, high[1], high[2]), 50.0)
+        elif city.is_bent(centre[0], centre[2]): city.bent_box(strip(centre[0]).place(), plain, low, high)
         else: strip(centre[0]).place().box(plain, low, high, 50.0)
     for corners in town.slabs:
         a, b, c = (np.array(p) for p in corners); up = np.cross(b - a, c - a); up /= np.linalg.norm(up)
         strip((a[0] + b[0] + c[0]) / 3).place().soup(plain, [a, b, c], [up] * 3, [(0, 0)] * 3)
     for kind, x, y, z, turn in town.props:
         box = props.KINDS[kind][1]
+        x, z, turn = city.laid(x, z, turn)
         if box: strip(x).place((x, y, z), turn).box(plain, (-box[0] / 2, 0, -box[2] / 2), (box[0] / 2, box[1], box[2] / 2), 50.0)
     signals = s.add('Signals')
     for i, j, way, x, z, turn in town.signals:
-        strip(x).place((x, city.KERB, z), 0).box(plain, (-0.12, 0, -0.12), (0.12, 3.2, 0.12), 50.0)
+        x, z, turn = city.laid(x, z, turn); strip(x).place((x, city.KERB, z), 0).box(plain, (-0.12, 0, -0.12), (0.12, 3.2, 0.12), 50.0)
         one = s.add(f'Signal {i} {j} {way}', (x, city.KERB, z), parent=signals, turn=turn, ModelRenderer={'model': Asset('Models/Props/Signal.glb'), 'drawDistance': 200.0}, G_Signal={'column': i, 'row': j, 'eastWest': way % 2 == 0})
         s.add('Dark', parent=one, ModelRenderer={'model': Asset('Models/Props/SignalDark.glb'), 'drawDistance': 200.0, 'castShadows': False})
         s.add('Red', parent=one, ModelRenderer={'model': Asset('Models/Props/SignalRed.glb'), 'drawDistance': 200.0, 'castShadows': False})
@@ -63,11 +65,11 @@ def city_scene(town):
         s.add(name + ' Inside', (room.entry[0], 0.1, room.entry[1]), parent=here, turn=180); s.add(name + ' Outside', (x + ahead[0], city.KERB + 0.05, z + ahead[1]), turn=looks)
         s.add(name + ' Way In', (x, city.KERB + 1.0, z), G_Door={'to': name + ' Inside', 'prompt': 'Go in', 'reach': 1.9}); s.add(name + ' Way Out', (room.door[0], 1.0, room.door[1]), parent=here, G_Door={'to': name + ' Outside', 'prompt': 'Go out', 'reach': 1.5})
     shops = s.add('Services')
-    for k, (kind, x, z, reach) in enumerate(town.services): s.add(f'{kind} {k}', (x, city.KERB, z), parent=shops, G_Service={'kind': kind, 'reach': reach})
+    for k, (kind, x, z, reach) in enumerate(town.services): x, z, _ = city.laid(x, z); s.add(f'{kind} {k}', (x, city.KERB, z), parent=shops, G_Service={'kind': kind, 'reach': reach})
     things, lamps = s.add('Things'), s.add('Street Lamps')      # Not "Lamps": every car has a child of that name, and the game puts these out by day by theirs.
     s.add('Pools', parent=lamps, ModelRenderer={'model': Asset('Models/City/Pools.glb'), 'castShadows': False, 'receiveShadows': False})      # What each lamp throws on the ground: goes out with them.
     for k, (kind, x, y, z, turn) in enumerate(town.props):
-        model, box, far = props.KINDS[kind]; more = {}
+        model, box, far = props.KINDS[kind]; more = {}; x, z, turn = city.laid(x, z, turn)
         s.add(f'{kind} {k}', (x, y, z), parent=things, turn=turn, ModelRenderer={'model': Asset(model), 'drawDistance': far, 'castShadows': kind in ('lamp', 'tree', 'tree2', 'streettree', 'streettree2', 'newsstand', 'pine', 'pine2')}, **more)      # Small things throw no shadow worth what it costs to draw one.
         if kind == 'lamp': s.add(f'Light {k}', (x, y + props.LAMP_HEIGHT, z), parent=lamps, Light={'kind': 'Point', 'color': [255, 196, 120, 255], 'intensity': 2.2, 'range': 15.0, 'drawDistance': 80.0})
         if kind == 'hanginglamp': s.add(f'Light {k}', (x, y - 0.5, z), parent=lamps, Light={'kind': 'Point', 'color': [255, 210, 150, 255], 'intensity': 2.0, 'range': 11.0, 'drawDistance': 60.0})

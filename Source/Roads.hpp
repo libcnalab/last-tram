@@ -26,16 +26,32 @@ namespace Roads
     }
     /** @brief How wide the column of blocks is, from the middle of one street to that of the next. */
     [[nodiscard]] inline float columnWide(int i) { return streetX(i + 1) - streetX(i); }
+    /**
+     * @brief Where a place of the straight plan lies in the town.
+     *
+     * The town is laid out on a plan whose streets are straight and cross at right angles, and everything here reckons
+     * on it: crossings, lanes, the corners of a block. East of the East Channel the town itself is not so: the whole
+     * quarter is bent, as `bend` in Tools/kit/city.py has bent its houses. What comes out of the plan goes through
+     * this, and what is asked of the plan through `straight`. Everywhere else the two are the same place.
+     */
+    [[nodiscard]] Vector3 bend(const Vector3& plan);
+    /** @brief And which place of the plan one in the town is. */
+    [[nodiscard]] Vector3 straight(const Vector3& place);
+    /** @brief Which way one looks in the town who goes a way of the plan, at a place of the plan. */
+    [[nodiscard]] Vector3 bentWay(const Vector3& plan, const Vector3& way);
     /** @brief A crossing: the i-th street from the west with the j-th from the north. */
     struct Crossing
     {
         int i = 0, j = 0;
-        [[nodiscard]] Vector3 at() const { return {streetX(i), 0.0f, static_cast<float>(j) * City::kStepZ}; }
+        /** @brief On the plan; `at` is where it is in the town. */
+        [[nodiscard]] Vector3 plan() const { return {streetX(i), 0.0f, static_cast<float>(j) * City::kStepZ}; }
+        [[nodiscard]] Vector3 at() const { return bend(plan()); }
         friend bool operator==(const Crossing&, const Crossing&) = default;
     };
     /** @brief East, south, west, north: the ways one can leave a crossing. */
     inline constexpr int kWays[4][2] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
     [[nodiscard]] inline bool exists(const Crossing& c) { return c.i >= 0 && c.i <= City::kColumns && c.j >= 0 && c.j <= City::kRows; }
+    /** @brief On the plan: see `bentWay` for the town. */
     [[nodiscard]] inline Vector3 wayOf(int way) { return {static_cast<float>(kWays[way][0]), 0.0f, static_cast<float>(kWays[way][1])}; }
     /** @brief To the right of somebody who goes that way. One keeps right in Port Merrow. */
     [[nodiscard]] inline Vector3 rightOf(int way) { const Vector3 d = wayOf(way); return {-d.z, 0.0f, d.x}; }
@@ -68,7 +84,7 @@ namespace Roads
     /** @brief The crossing nearest to a place, and the way along the street the place lies in. */
     [[nodiscard]] Crossing nearest(const Vector3& place);
 
-    /** @brief Where one walks round the block east and south of a crossing: the corners of the middle of its pavement. */
+    /** @brief Where one walks round the block east and south of a crossing: the corners of the middle of its pavement, on the plan. */
     [[nodiscard]] Vector3 corner(int column, int row, int which);
     /** @brief Whether a block is one that people walk round. */
     [[nodiscard]] bool hasPavement(int column, int row);

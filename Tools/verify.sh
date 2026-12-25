@@ -240,7 +240,7 @@ expect entered "part('Start', 'Car')['driver'] == 'Player' and not any(e['name']
 expect stepped "part('Start', 'Car')['driver'] == 'None' and 285 < by['Emil']['position'][2] < 288.9 and not any(e['name'] in ('Leaf L', 'Leaf R') and e['active'] for e in world['entities'])"
 # East of the channel, where no two blocks are as wide: after a hundred seconds every car that drives is on a street,
 # and everybody on foot is on a street or its pavement, none in the middle of a block.
-expect east "$(python3 -c "import sys; sys.path.insert(0, '$root/Tools'); from kit import city; print(f\"(lambda xs, zs: len([e for e in world['entities'] if e['components'].get('LastTram.Car', {{}}).get('driver') == 'Traffic']) >= 4 and all(min(min(abs(e['position'][0] - x) for x in xs), min(abs(e['position'][2] - z) for z in zs)) < {city.ROAD / 2 + 1.5} for e in world['entities'] if e['components'].get('LastTram.Car', {{}}).get('driver') == 'Traffic') and all(min(min(abs(e['position'][0] - x) for x in xs), min(abs(e['position'][2] - z) for z in zs)) < {city.ROAD / 2 + city.WALK + 2.0} for e in world['entities'] if e['components'].get('LastTram.Person', {{}}).get('mind') == 'Stroll'))({[round(city.street_x(i), 2) for i in range(city.COLUMNS + 1)]}, {[round(city.street_z(j), 2) for j in range(city.ROWS + 1)]})\")")"
+expect east "$(python3 -B "$root/Tools/on_streets.py" "$work/east.json")"
 # A car that is shot at is hurt, and the game goes on with its glass in stars (the picture of it was looked at).
 expect glass "60 < part('Start', 'Car')['health'] < 100"
 # Over a crossing against the light where an officer sees it: a fine.

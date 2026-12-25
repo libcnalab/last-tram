@@ -494,7 +494,7 @@ void Game::tasks(float)
 void Game::settle(Person& one)
 {
     // From the place on the pavement that is nearest: nobody vanishes round a corner.
-    const Vector3 here = one.transform().worldPosition();
+    const Vector3 here = Roads::straight(one.transform().worldPosition());
     const int column = std::clamp(Roads::columnOf(here.x), 0, City::kColumns - 1), row = std::clamp(static_cast<int>(std::floor(here.z / City::kStepZ)), 0, City::kRows - 1);
     int side = 0;
     float along = 3.0f, best = 1.0e9f;
@@ -723,7 +723,7 @@ void Game::quarters(float elapsed)
     // Where one is: by the block one stands in or drives past. In a room under a house one is where its door is.
     if (const Entity* body = playerBody(); body != nullptr && body->transform().worldPosition().y > -20.0f)
     {
-        const Vector3 here = body->transform().worldPosition();
+        const Vector3 here = Roads::straight(body->transform().worldPosition());
         const int column = Roads::columnOf(here.x), row = static_cast<int>(std::floor(here.z / City::kStepZ));
         const int found = column >= 0 && column < City::kColumns && row >= 0 && row < City::kRows ? City::kQuarters[row][column] - '0' : -1;
         quarterFor_ = found == quarterSeen_ ? quarterFor_ + elapsed : 0.0f;
@@ -861,8 +861,8 @@ void Game::law(float elapsed)
     if (car != nullptr && here.y > -1.0f)
     {
         const Roads::Crossing at = Roads::nearest(here);
-        const Vector3 middle = at.at();
-        const bool inside = std::fabs(here.x - middle.x) < City::kRoad * 0.5f && std::fabs(here.z - middle.z) < City::kRoad * 0.5f;
+        const Vector3 middle = at.plan(), stands = Roads::straight(here);
+        const bool inside = std::fabs(stands.x - middle.x) < City::kRoad * 0.5f && std::fabs(stands.z - middle.z) < City::kRoad * 0.5f;
         if (inside && !inCrossing_ && std::fabs(car->speed()) > 3.0f && seen_)
         {
             const Vector3 way = car->ahead();
@@ -1290,12 +1290,14 @@ void Game::addLines()
         if (car == nullptr || fare_ == Fare::None || waits == nullptr) { return; }
         Vector3 to = fare_ == Fare::Hailed ? waits->transform().worldPosition() : fareTo_;
         // Out of the block it lies in, towards the street that is nearest.
+        to = Roads::straight(to);
         const int column = Roads::columnOf(to.x);
         const float wide = Roads::columnWide(column);
         const float middleX = Roads::streetX(column) + wide * 0.5f, middleZ = (std::floor(to.z / City::kStepZ) + 0.5f) * City::kStepZ;
         const float aside = (to.x - middleX) / wide, along = (to.z - middleZ) / City::kStepZ;
         if (std::fabs(aside) > std::fabs(along)) { to.x = middleX + (aside > 0.0f ? 1.0f : -1.0f) * (wide * 0.5f - 3.0f); }
         else { to.z = middleZ + (along > 0.0f ? 1.0f : -1.0f) * (City::kStepZ * 0.5f - 3.0f); }
+        to = Roads::bend(to);
         to.y = 0.3f;
         car->entity().transform().setWorldPosition(to);
         if (RigidBody* body = car->entity().get<RigidBody>()) { body->velocity = {}; body->angularVelocity = {}; }

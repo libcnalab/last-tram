@@ -16,7 +16,9 @@ def header(town, info):
            '    inline constexpr const char* kQuarterNames[] = {' + ', '.join(f'"{name}"' for name, _ in city.WARDS) + '};',
            '    inline constexpr const char* kQuarters[] = {' + ', '.join('"' + ''.join(str(city.ward(i, j)) for i in range(city.COLUMNS)) + '"' for j in range(city.ROWS)) + '};',
            '    struct Place { const char* name; float x, z; };', '    inline constexpr Place kPlaces[] = {']
-    out += [f'        {{"{name}", {x:.2f}f, {z:.2f}f}},' for name, (x, z) in sorted(town.marks.items())] + ['    };']
+    out += [f'        {{"{name}", {city.laid(x, z)[0]:.2f}f, {city.laid(x, z)[1]:.2f}f}},' for name, (x, z) in sorted(town.marks.items())] + ['    };']
+    out += ['    /** @brief The part of the town whose streets are bent: west, north, east, south; and how far they leave their lines. See Roads::bend. */',
+            f'    inline constexpr float kBent[] = {{{city.BENT[0]:.3f}f, {city.BENT[1]:.3f}f, {city.BENT[2]:.3f}f, {city.BENT[3]:.3f}f}}, kSway[] = {{{city.SWAY[0]:.2f}f, {city.SWAY[1]:.2f}f}};']
     for name, loop in (('kTram', town.tram_path), ('kEl', town.el_path)):
         out += [f'    inline constexpr float {name}[][2] = {{' + ', '.join(f'{{{x:.2f}f, {z:.2f}f}}' for x, z in loop) + '};']
     stops = [((city.street_x(a) + city.street_x(b)) / 2, city.street_z(3) + city.LANE) for a, b in ((2, 3), (4, 5))] + [(city.street_x(6) - city.LANE, (city.street_z(3) + city.street_z(5)) / 2)] \
