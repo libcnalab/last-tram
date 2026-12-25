@@ -249,8 +249,23 @@ def vane():
     """What keeps the wheel in the wind, behind it: it does not turn."""
     s = Shape(); s.rod(TIN, (0, 0, -0.2), (0, 0, -1.9), 0.025, 4); two = Material('vane', colour=(0.62, 0.2, 0.12), rough=0.5, metal=0.3, two_sided=True); s.quad(two, (0, -0.32, -1.6), (0, -0.45, -2.6), (0, 0.45, -2.6), (0, 0.32, -1.6), 1.0); s.box(TIN, (-0.12, -0.2, -0.5), (0.12, 0.12, -0.05), 1.0); return s
 
+SPAN = {'Rails': 2.6, 'Rails3': 2.6, 'Pales': 2.4}      # How long a span of each kind of fence is as it is made: it is stretched a little to fit.
+def fences():
+    """One span of each fence, from its post along -Z, and what it falls into when a car goes through it."""
+    old = Material('fence', 'Ground/planks')
+    for name, highs in (('Rails', (0.5, 0.95)), ('Rails3', (0.4, 0.75, 1.1))):
+        s = Shape(); s.box(old, (-0.06, -0.25, -0.06), (0.06, highs[-1] + 0.17, 0.06), 1.0, 'b')
+        for y in highs: s.rod(old, (0, y, 0), (0, y, -SPAN[name]), 0.04, 5)
+        s.save('Props/' + name)
+    s = Shape(); s.box(old, (-0.06, -0.25, -0.06), (0.06, 1.15, 0.06), 1.0, 'b'); s.save('Props/Post')
+    s = Shape(); s.rod(old, (0, 0, 0), (0, 0, -1.3), 0.04, 5); s.save('Props/Rail')
+    s = Shape(); pickets(s, (0, 0), (0, -SPAN['Pales'])); s.save('Props/Pales')
+    s = Shape(); s.box(WHITE, (-0.06, -0.1, -0.06), (0.06, 1.08, 0.06), 2.0, 'b'); s.save('Props/PalePost')
+    s = Shape(); s.rod(WHITE, (0, 0, 0), (0, 0, -1.2), 0.025, 4); s.save('Props/Slat')
+    s = Shape(); s.box(WHITE, (-0.012, 0, -0.04), (0.012, 0.88, 0.04), 2.0); s.save('Props/Pale')
+
 def models():
-    sails().save('Props/Sails'); vane().save('Props/Vane')
+    sails().save('Props/Sails'); vane().save('Props/Vane'); fences()
 
 def privy(s, x, z):
     """The smallest house of a farm, with a moon in its door."""
@@ -310,7 +325,7 @@ def pickets(s, a, b, m=WHITE):
         p = a + way * (k + 0.5) * long / n; w = way * 0.04
         for side in (1, -1): s.quad(m, p - w * side + out * side * -1 + up * 0.08, p + w * side - out * side + up * 0.08, p + w * side - out * side + up * 0.95, p - w * side - out * side + up * 0.95, 2.0)
     for y in (0.3, 0.72): s.rod(m, a + up * y, b + up * y, 0.025, 4)
-    for q in (a, b): s.box(m, tuple(q - (0.06, 0, 0.06)), tuple(q + (0.06, 1.08, 0.06)), 2.0, 'b')
+    s.box(m, tuple(a - (0.06, 0.1, 0.06)), tuple(a + (0.06, 1.08, 0.06)), 2.0, 'b')      # The next span has the next post.
 
 def washing(s, a, b, rng):
     """A line between two posts, and what was washed on it."""

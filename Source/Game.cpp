@@ -798,7 +798,7 @@ void Game::law(float elapsed)
             // On foot nobody catches a car: an officer left far behind goes back to his beat, and the cars take it up.
             if (away > 80.0f && !cop.isSeated() && !cop.keep && (cop.mind == Mind::Follow || cop.mind == Mind::Guard)) { cop.take(Arm::Fists); settle(cop); }
             if (away > 60.0f) { return; }
-            const auto wall = raycast(world(), cop.chest(), normalize(here + Vector3{0.0f, 1.0f, 0.0f} - cop.chest()), away, &cop.entity());
+            const auto wall = raycastOver(world(), cop.chest(), normalize(here + Vector3{0.0f, 1.0f, 0.0f} - cop.chest()), away, &cop.entity());
             bool clear = !wall || wall->distance > away - 2.5f;
             for (const Entity* at = wall ? wall->entity : nullptr; at != nullptr && !clear; at = at->parent()) { clear = at == body; }
             if (!clear) { return; }

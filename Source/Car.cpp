@@ -3,6 +3,7 @@
 
 #include "Game.hpp"
 #include "Person.hpp"
+#include "Player.hpp"
 #include "Weather.hpp"
 #include "Rail.hpp"
 #include "Railway.hpp"
@@ -87,14 +88,7 @@ void Car::strikeWheel(std::size_t found)
         body.mass = 18.0f;
         const RigidBody* own = entity().get<RigidBody>();
         body.velocity = (own != nullptr ? own->velocity : Vector3{}) + out * 2.6f + Vector3{0.0f, 2.2f, 0.0f};
-        // It lies about for half a minute and is then cleared away, as what a spark leaves is.
-        ParticleEmitter& gone = loose.add<ParticleEmitter>();
-        gone.rate = 0.0f;
-        gone.burst = 1;
-        gone.startSize = gone.endSize = 0.001f;
-        gone.lifetime = 30.0f;
-        gone.duration = 0.05f;
-        gone.removeWhenDone = true;
+        lieFor(loose, 30.0f);
         rim->setEnabled(false);
     }
     playSound(entity(), "Crash");
@@ -562,6 +556,33 @@ void Car::knockDown()
     });
 }
 
+void Car::raise(const Vector3& seenFrom)
+{
+    Entity* trail = childOf(entity(), "Trail");
+    ParticleEmitter* emitter = trail != nullptr ? trail->get<ParticleEmitter>() : nullptr;
+    if (emitter == nullptr) { return; }
+    const Vector3 here = transform().worldPosition();
+    const float fast = std::fabs(speed()), wet = world().environment().wetness;
+    // Out in the country the roads are gravel and dry ones are dust. In town they are paved, and throw up water when there
+    // is some; not in the tunnel, where it does not rain.
+    const bool gravel = here.z < -6.0f, spray = wet > 0.35f && here.y > -1.0f;
+    bool raises = fast > 5.0f && (spray || (gravel && wet < 0.2f)) && flatDistance(here, seenFrom) < 90.0f;
+    if (raises) { raises = std::ranges::any_of(entity().children(), [](const Entity* one) { const Wheel* wheel = one->get<Wheel>(); return wheel != nullptr && wheel->onGround(); }); }
+    if (trail->isEnabled() != raises) { trail->setEnabled(raises); }
+    if (!raises) { return; }
+    const float share = std::clamp((fast - 5.0f) / (spray ? 8.0f : 17.0f), 0.0f, 1.0f);
+    // A slow machine draws half of it: large faint pictures over each other are what costs it most.
+    emitter->rate = (spray ? 45.0f : 32.0f) * (0.3f + 0.7f * share) * (world().settings().integer("detail", 1) <= 0 ? 0.5f : 1.0f);
+    emitter->lifetime = spray ? 0.6f : 2.4f;
+    emitter->startSize = spray ? 0.3f : 0.8f;
+    emitter->endSize = (spray ? 1.3f : 4.2f) * (0.5f + 0.5f * share);
+    emitter->speed = spray ? 1.0f : 1.2f;
+    emitter->gravityScale = spray ? 0.12f : -0.01f;
+    const auto thick = static_cast<std::uint8_t>((spray ? 120.0f : 150.0f) * (0.35f + 0.65f * share));
+    emitter->startColor = spray ? Color{196, 204, 212, thick} : Color{216, 200, 172, thick};
+    emitter->endColor = spray ? Color{206, 212, 218, 0} : Color{224, 212, 190, 0};
+}
+
 void Car::onFixedUpdate(float step)
 {
     Vehicle* vehicle = entity().get<Vehicle>();
@@ -789,6 +810,7 @@ void Car::onUpdate(float elapsed)
     }
     if (Entity* lamps = childOf(entity(), "Lamps")) { lamps->setEnabled(manned && game != nullptr && game->isDark() && dents_[0] < 0.55f); }  // A front pushed in that far has no lamps left.
     if (Entity* smoke = childOf(entity(), "Smoke")) { smoke->setEnabled(health < 45.0f); }
+    raise(game != nullptr && game->player() != nullptr ? game->player()->entity().transform().worldPosition() : transform().worldPosition());
     if (Entity* siren = childOf(entity(), "Siren"))
     {
         if (AudioSource* source = siren->get<AudioSource>())

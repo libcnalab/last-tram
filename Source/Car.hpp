@@ -108,6 +108,8 @@ private:
     /** @param left Whether what is in the way is a car that nobody sits in: that one does not drive on. */
     [[nodiscard]] float roomAhead(float reach, bool& left) const;
     void knockDown();
+    /** @brief Dust on gravel, spray on a wet street, behind the wheels; only where somebody sees it. */
+    void raise(const Vector3& seenFrom);
 
     std::vector<Vector3> points_;
     std::size_t next_ = 0, line_ = 0;

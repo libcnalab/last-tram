@@ -21,7 +21,7 @@ Vector3 FollowCamera::aimPoint() const
     const Studio::WorldTransform at = transform().world();
     const Vector3 way = rotate(at.rotation, {0.0f, 0.0f, -1.0f});
     // From beyond the one who shoots, so that it is not their own back.
-    const auto hit = raycast(world(), at.position + way * (away_ + 0.6f), way, 90.0f, target.get());
+    const auto hit = raycastOver(world(), at.position + way * (away_ + 0.6f), way, 90.0f, target.get());
     return hit ? hit->point : at.position + way * 90.0f;
 }
 
@@ -108,7 +108,7 @@ void FollowCamera::onLateUpdate(float elapsed)
     // Not behind a wall. Nearer at once, away again slowly.
     const RailCar* ridden = player != nullptr ? player->ride() : nullptr;
     const Entity* skipped = car != nullptr ? &car->entity() : ridden != nullptr ? &ridden->entity() : followed;
-    const auto wall = raycast(world(), from, back, far_ + 0.3f, skipped);
+    const auto wall = raycastOver(world(), from, back, far_ + 0.3f, skipped);
     float room = wall ? std::max(wall->distance - 0.3f, 0.5f) : far_;
     // In a car one walks about in, the picture is taken from inside it: no farther back than its walls, floor and ceiling.
     if (ridden != nullptr && person != nullptr && person->isInside())

@@ -121,7 +121,7 @@ bool Person::sees(const Vector3& point, const Entity* whom) const
     const float far = length(way);
     if (far > sight) { return false; }
     if (far < 0.5f) { return true; }
-    const auto hit = raycast(world(), from, way * (1.0f / far), far, &entity());
+    const auto hit = raycastOver(world(), from, way * (1.0f / far), far, &entity());
     if (!hit) { return true; }
     // What is in the way may be the one looked at, or the car they sit in.
     for (const Entity* at = hit->entity; at != nullptr; at = at->parent()) { if (at == whom) { return true; } }
@@ -216,7 +216,7 @@ bool Person::fire(const Vector3& at)
         const float wide = (info.spread + (1.0f - accuracy) * 0.07f) * (crouched_ ? 0.6f : 1.0f);
         const Vector3 shot = normalize(way + side * dice().between(-wide, wide) + up * dice().between(-wide, wide));
         // Out of a car or a streetcar the shot goes through what one sits in: glass, and an open window.
-        auto hit = raycast(world(), from, shot, info.reach, &entity());
+        auto hit = raycastOver(world(), from, shot, info.reach, &entity());
         float before = 0.0f;  // How far from the muzzle the last cast began.
         if (seated_)
         {
@@ -232,7 +232,7 @@ bool Person::fire(const Vector3& at)
                 origin = origin + shot * skip;
                 before += skip;
                 left -= skip;
-                hit = left > 0.0f ? raycast(world(), origin, shot, left, &entity()) : std::nullopt;
+                hit = left > 0.0f ? raycastOver(world(), origin, shot, left, &entity()) : std::nullopt;
             }
         }
         // A wheel has no collider that would stop a shot: whether one is in the way, before whatever was struck, is

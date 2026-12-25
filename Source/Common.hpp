@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 
 using namespace CNA::Gameplay;
 namespace Studio = CNA::Studio;
@@ -68,6 +69,26 @@ inline void beginLow(Progress& settings)
 inline void playSound(const Entity& entity, std::string_view name)
 {
     if (const Entity* child = childOf(entity, name)) { if (AudioSource* source = child->get<AudioSource>()) { source->play(); } }
+}
+/** @brief What a ray meets that looks and shoots over a fence, whose box is no wall: see `Fence`. */
+[[nodiscard]] inline std::optional<RayHit> raycastOver(World& world, const Vector3& from, const Vector3& way, float reach, const Entity* skipped = nullptr)
+{
+    QueryFilter filter;
+    filter.ignore = skipped;
+    filter.as = "Car";
+    return raycast(world, from, way, reach, filter);
+}
+/** @brief Lets something lie about for so many seconds, and then it is cleared away. */
+inline void lieFor(Entity& loose, float seconds)
+{
+    // As what a spark leaves is: by an emitter that is done when its one spark, which nobody sees, is gone.
+    ParticleEmitter& gone = loose.add<ParticleEmitter>();
+    gone.rate = 0.0f;
+    gone.burst = 1;
+    gone.startSize = gone.endSize = 0.001f;
+    gone.lifetime = seconds;
+    gone.duration = 0.05f;
+    gone.removeWhenDone = true;
 }
 /** @brief The first of a kind in the scene; there is one player, one camera that follows, one game. */
 template <typename T>

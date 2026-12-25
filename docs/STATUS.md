@@ -43,6 +43,10 @@ people walk.
   and lift their heads at whoever comes, two horses stand in a paddock, hens peck in the yards, the dogs of the farm and
   of the store come to see who it is and bark, and pigeons walk about in the parks and go up all together when somebody
   runs at them or drives. A shot makes all of them run. Their voices are made from numbers and have not been heard yet.
+- **Fences** (`Source/Fence.cpp`): the rails along the roads and round the pastures, and the pales of the village, stop
+  whoever walks. A car goes through them, span by span: it loses some of its speed, and rails and posts fly about and lie
+  there for a while. The crack of it is made from numbers and has not been heard yet.
+- **Dust and spray** (`Car::raise`): a car raises dust behind it on the gravel of the country, and water on a wet street.
 - **Two maps** on Tab, in the manner of printed plans of the time: the town with every block, the names of its streets
   and wards, the river and its bridges, the lines and their stops; and, for whoever is out of town, the lake country
   with its roads, woods, fields and waters.

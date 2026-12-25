@@ -19,7 +19,7 @@ def shade(s, parent, at, size, far):
 def car(s, name, tint, info, at=(0, 0, 0), turn=0, parent=None, title=None, **more):
     """A car, ready to be driven: the body, four wheels on springs, where the driver sits and where he gets in."""
     c = cars.Car(**cars.MODELS[name][0]); truck = c.kind in ('truck', 'van'); long = info['rear'] - info['front']; middle = (info['rear'] + info['front']) / 2
-    root = s.add(title or name, at, turn=turn, parent=parent, RigidBody={'mass': info['mass'], 'angularDrag': 0.3, 'smooth': True},      # Between two steps of the physics too: a screen may show more pictures than those.
+    root = s.add(title or name, at, turn=turn, parent=parent, Layer={'layer': 'Car'}, RigidBody={'mass': info['mass'], 'angularDrag': 0.3, 'smooth': True},      # Between two steps of the physics too: a screen may show more pictures than those.
                  Vehicle={'topSpeed': info['speed'], 'acceleration': info['pull'], 'braking': 9.0, 'centerOfMass': [0, -0.32, 0], 'steepestLean': 60.0},
                  BoxCollider={'size': [1.56, 0.62, long], 'center': [0, 0.68, middle], 'friction': 0.3},
                  ModelRenderer={'model': Asset(f'Models/Cars/{name}{tint}.glb'), 'farModel': Asset(f'Models/Cars/{name}{tint}Far.glb'), 'farDistance': 38.0, 'drawDistance': 260.0},
@@ -53,6 +53,8 @@ def car(s, name, tint, info, at=(0, 0, 0), turn=0, parent=None, title=None, **mo
     # What burns when it is shot to pieces, a moment before it goes up and for a while after.
     s.add('Fire', (0, 0.9, middle), parent=root, enabled=False, ParticleEmitter={'rate': 26.0, 'lifetime': 0.7, 'speed': 2.2, 'angle': 28.0, 'startSize': 0.7, 'endSize': 0.15, 'startColor': [255, 190, 80, 235], 'endColor': [160, 40, 10, 0],
                                                                                'gravityScale': -0.25, 'maximum': 40, 'additive': True})
+    # What its wheels throw up, dust or water: the car itself says which, and how much.
+    s.add('Trail', (0, 0.25, info['rear'] - 0.5), parent=root, enabled=False, ParticleEmitter={'rate': 0.0, 'lifetime': 1.0, 'speed': 0.7, 'angle': 55.0, 'area': [1.3, 0.0, 0.3], 'startSize': 0.4, 'endSize': 2.0, 'variation': 0.4, 'drag': 0.6, 'spin': 25.0, 'maximum': 90})
     s.add('Smoke', (0, 1.0, info['front'] + 0.5), parent=root, enabled=False, ParticleEmitter={'rate': 14.0, 'lifetime': 2.2, 'speed': 1.2, 'angle': 25.0, 'startSize': 0.35, 'endSize': 1.6, 'startColor': [60, 60, 60, 170], 'endColor': [90, 90, 90, 0], 'gravityScale': -0.05, 'maximum': 60})
     return root
 

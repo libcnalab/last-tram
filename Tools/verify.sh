@@ -262,12 +262,17 @@ play flock Scenes/Dev/Flock.cnascene 400 '10 +W'
 play landed Scenes/Dev/Flock.cnascene 2700 $'10 +W\n330 -W\n335 +S\n900 -S'
 play yard Scenes/Dev/Yard.cnascene 300 ''
 play herd Scenes/Dev/Herd.cnascene 420 ''
-played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east waits goes sunday wheat flock landed yard herd dry rain shower enter entered stepped pullout pullmob pullback wonback gotaway
+play fenced Scenes/Dev/Fenced.cnascene 420 '20 +W'
+play fence Scenes/Dev/Fence.cnascene 420 '30 +W'
+played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east waits goes sunday wheat flock landed yard herd fenced fence dry rain shower enter entered stepped pullout pullmob pullback wonback gotaway
 # Beasts: all pigeons of a flock go up when somebody runs at them, and are down again when he has gone; the dog of the farm
 # comes to see who it is; and cows run from a shot, but not out of their pasture.
 expect flock "sum(by[f'Pigeon 0 {k}']['position'][1] > 3 for k in range(8)) == 8 and all(by[f'Pigeon 1 {k}']['position'][1] < 1 for k in range(8))"
 expect landed "sum(by[f'Pigeon 0 {k}']['position'][1] < 0.5 for k in range(8)) == 8 and flat('Emil', 'Pigeon 0 0') > 9"
 expect yard "flat('Emil', 'Dog 0') < 3"
+# A fence stops whoever walks; a car takes one span of it out, whose post stands, and goes on inside.
+expect fenced "by['Emil']['position'][0] < 1155 and not [e for e in world['entities'] if e['name'] == 'Splinter']"
+expect fence "by['Rammer']['position'][2] < -730 and len([e for e in world['entities'] if e['name'] == 'Splinter']) == 4"
 expect herd "min(flat('Emil', f'Cow {k}') for k in range(4)) > 9 and all(flat('Emil', f'Cow {k}') < 45 for k in range(8))"
 # Whoever sat at the wheel is out of the car and gone, and the car is the player's; two of the mob do not run, and make him pay for it.
 expect pullout "part('Start', 'Car')['driver'] == 'Player' and part('Rider0', 'Person')['mind'] == 'Flee' and abs(by['Rider0']['position'][0] - 129.5) + abs(by['Rider0']['position'][2] - 289.7) > 6"

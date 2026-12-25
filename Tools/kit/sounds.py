@@ -78,6 +78,9 @@ def make():
     x = t(1.1); f = np.where(x < 0.45, 260 + 500 * x, 480 - 300 * (x - 0.45)); save('klaxon', fade(band(signal.sawtooth(2 * np.pi * np.cumsum(f) / RATE) * (1 + 0.5 * signal.square(2 * np.pi * 60 * x)), 250, 3000), 0.02, 0.1), 0.95)
     x = t(1.4); save('skid', loop(band(noise(1.4, 5), 900, 2600) * (0.7 + 0.3 * np.sin(2 * np.pi * 9 * x)) + 0.25 * np.sin(2 * np.pi * (1300 + 80 * np.sin(2 * np.pi * 5 * x)) * x)), 0.5)
     x = t(0.9); save('crash', fade(band(noise(0.9, 6), 60, 5000) * np.exp(-x * 7) + 0.8 * np.sin(2 * np.pi * 70 * x) * np.exp(-x * 14) + 0.3 * band(noise(0.9, 7), 3000, 9000) * np.exp(-((x - 0.12) ** 2) * 900), 0.001, 0.2))
+    # A rail that breaks: three cracks close together, each a bang of splinters, and the hollow knock of what falls.
+    x = t(0.8); parts = sum(weight * band(noise(0.8, 60 + k), 500, 6500) * np.exp(-np.maximum(x - at, 0) * 60) * (x >= at) for k, (at, weight) in enumerate(((0.0, 1.0), (0.045, 0.7), (0.11, 0.8))))
+    save('snap', fade(parts + sum(0.35 * np.sin(2 * np.pi * note * (x - at)) * np.exp(-np.maximum(x - at, 0) * 26) * (x >= at) for note, at in ((310, 0.0), (240, 0.17), (370, 0.29), (205, 0.42))), 0.001, 0.15))
     x = t(0.5); save('bump', fade(np.sin(2 * np.pi * 85 * x) * np.exp(-x * 22) + band(noise(0.5, 8), 100, 1500) * np.exp(-x * 30) * 0.6, 0.001, 0.1))
     x = t(0.45); save('door', fade(band(noise(0.45, 9), 80, 900) * np.exp(-x * 30) + 0.7 * np.sin(2 * np.pi * 120 * x) * np.exp(-x * 40) + 0.4 * band(noise(0.45, 10), 1500, 4000) * np.exp(-((x - 0.06) ** 2) * 6000), 0.001, 0.1))
     for name, seed, tone in (('step', 11, 1700), ('step2', 12, 1300), ('step_wood', 13, 600)):

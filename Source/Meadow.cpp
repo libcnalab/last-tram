@@ -71,7 +71,7 @@ bool Meadow::settle(Patch& patch, int column, int row)
     for (std::size_t k = 0; k < high.size(); ++k)
     {
         const Vector3 from = middle + (k == 0 ? Vector3{} : Vector3{(k & 1) != 0 ? -kStep : kStep, 0.0f, k > 2 ? kStep : -kStep}) + Vector3{0.0f, 90.0f, 0.0f};
-        const std::optional<RayHit> ground = raycast(world(), from, {0.0f, -1.0f, 0.0f}, 200.0f);
+        const std::optional<RayHit> ground = raycastOver(world(), from, {0.0f, -1.0f, 0.0f}, 200.0f);
         if (!ground) { return true; }
         // Somebody stands there, or a car: try again when he has gone on.
         if (ground->entity == nullptr || ground->entity->name() != "Solid") { patch.column = kNowhere; return true; }

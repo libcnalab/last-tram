@@ -1,7 +1,7 @@
 """The scenes one plays in: the town, somebody to be, the hour of the day, and the story's lines."""
 import math
 import numpy as np
-from . import beasts, cards, city, country as lands, fringe, prefabs, props, story as tales, ui
+from . import beasts, cards, city, country as lands, fringe, homestead, prefabs, props, story as tales, ui
 from .scenes import Asset, Ref, Scene
 
 HOURS = {
@@ -247,6 +247,12 @@ def land_scene():
     for k, ((x, y, z, heading), (dx, dy, dz), who) in enumerate(land.walkers): prefabs.person(s, who, (x, y + 0.12, z), heading, parent=folk, title=f'Walker {k}', mind='Pace', paceTo=[round(dx, 2), 0.0, round(dz, 2)])
     herd = s.add('Beasts')
     for k, (kind, skin, (x, y, z, heading), reach) in enumerate(land.beasts): beasts.put(s, kind, (x, y, z), heading, herd, f'{kind} {sum(one[0] == kind for one in land.beasts[:k])}', skin, 0.94 + 0.03 * (k % 5) if kind in beasts.BOX else 1.0, reach=reach)
+    rails = s.add('Fences', G_Fence={key: Asset(f'Models/Props/{name}.glb') for key, name in (('rail', 'Rail'), ('post', 'Post'), ('slat', 'Slat'), ('pale', 'Pale'), ('corner', 'PalePost'))})
+    for k, (kind, x, y, z, heading, pitch, size) in enumerate(land.spans):
+        long, tall = homestead.SPAN.get(kind, 0.12), 1.0 if kind.startswith('Pale') else 1.25
+        s.add(f'{"Post" if kind == "PalePost" else kind} {k}', (x, y, z), parent=rails, turn=(heading, pitch), scale=(1.0, 1.0, size), enabled=False, Layer={'layer': 'Fence'},      # The game shows those that are near.
+              ModelRenderer={'model': Asset(f'Models/Props/{kind}.glb'), 'drawDistance': 280.0}, BoxCollider={'size': [0.12, tall - 0.3, long], 'center': [0, (tall + 0.3) / 2, 0.0 if long < 1 else -long / 2]})      # What is lower goes under it: hens, and a dog.
+    s.add('Snap', parent=rails, AudioSource={'clip': Asset('Sounds/snap.wav'), 'is3D': True, 'volume': 1.0})
     trains(s, land)
     # What grows, blade by blade: a square of patches that the game sets out round whoever looks.
     names = {'grass': 'MeadowGrass', 'flowers': 'MeadowFlowers', 'wheat': 'MeadowWheat', 'fern': 'MeadowFern', 'reeds': 'MeadowReeds', 'laid': 'MeadowLaid'}
