@@ -6,7 +6,7 @@ the camera are drawn; the road lies on it and the ground is laid up to the road.
 import math, random
 import numpy as np
 from scipy import ndimage
-from . import city, props, railway, signs
+from . import city, fringe, props, railway, signs
 from .city import BLACK, M, SIGNS, board
 from .shapes import Material, Shape
 
@@ -537,7 +537,7 @@ class Country:
         s.grid(plain, rows, 50.0, inside=(SIZE / 2, -9000, SIZE / 2)); s.save('Country/Solid')
 
     def build(self):
-        self.ground(); self.road(); self.woods_and_fields(); self.farm(); self.station(); self.village(); self.sawmill(); self.airfield(); self.signal_hill(); self.chapel(); self.quarry(); self.lake_side(); railway.track(self); railway.portals(self); railway.beside(self); self.solid()
+        self.ground(); self.road(); self.woods_and_fields(); self.farm(); self.station(); self.village(); self.sawmill(); self.airfield(); self.signal_hill(); self.chapel(); self.quarry(); self.lake_side(); railway.track(self); railway.portals(self); self.fringes = fringe.make(self, CELL, SIDE, PIECE, ROAD); railway.beside(self); self.solid()
         self.marks['start'] = self.place(9, -0.2); self.marks['sign'] = self.place(0, ROAD / 2 + 2.6); self.marks['car'] = self.place(9, 1.7)      # One stands at the door of the car.
         return self
 

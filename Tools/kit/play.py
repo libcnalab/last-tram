@@ -1,7 +1,7 @@
 """The scenes one plays in: the town, somebody to be, the hour of the day, and the story's lines."""
 import math
 import numpy as np
-from . import city, country as lands, prefabs, props, story as tales, ui
+from . import city, country as lands, fringe, prefabs, props, story as tales, ui
 from .scenes import Asset, Ref, Scene
 
 HOURS = {
@@ -225,7 +225,9 @@ def trains(s, land):
 def land_scene():
     """The land north of the town, as a scene that the others take in: its ground, its roads, what grows and stands on it, and what stops things."""
     land = lands.make(); s = Scene('Land'); ground = s.add('Land', (lands.OX, 0.0, lands.OZ))
-    for model in land.models: s.add(model, parent=ground, ModelRenderer={'model': Asset(f'Models/Country/{model}.glb'), 'castShadows': model in ('Poles', 'RoadBridge')})
+    for model in land.models:
+        near = {'drawDistance': fringe.FAR} if model.startswith('Fringe') else {}      # The ragged edges of what grows: only where one can see them.
+        s.add(model, land.fringes.get(model, (0, 0, 0)), parent=ground, ModelRenderer={'model': Asset(f'Models/Country/{model}.glb'), 'castShadows': model in ('Poles', 'RoadBridge'), **near})
     things = s.add('Things', parent=ground)
     for k, (kind, tx, ty, tz, turn, size, solid) in enumerate(land.things):
         if kind.startswith('#'): s.add(kind[1:], (tx, ty, tz), parent=things, turn=turn, ModelRenderer={'model': Asset(f'Models/Country/{kind[1:]}.glb'), 'drawDistance': 900.0}); continue

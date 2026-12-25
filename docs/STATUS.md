@@ -97,6 +97,8 @@ people walk.
   each every four minutes and twenty seconds, with steam, smoke and a whistle. Where the line goes over the road a
   bell rings and a disc with a red lamp swings; the traffic waits, the player need not. What stands on the rails is
   struck. No train runs while the race is on.
+- **Fields and woods have ragged edges**: grass grows over the border of a field, the wood over the meadow and both up
+  to the wheels on the road, where all of it used to end along a ruled line in steps of eight metres.
 - **More country**: three more roads leave the road round the lake and come back to it, over the northern ridge,
   over the western hill and through the north-east, with the wireless mast on Signal Hill, St. Anne's chapel and a
   stone quarry beside them, all on the map.
