@@ -53,6 +53,8 @@ it, only slower. More of them are in [`docs/pictures`](docs/pictures).
 | In the woods by Loon Lake | The goods train at the crossing on Shore Road |
 | ![Loon Corners](docs/pictures/village.jpg) | ![The flying club](docs/pictures/airfield.jpg) |
 | Loon Corners, on Shore Road | The Merrow Flying Club |
+| ![The race round the lake](docs/pictures/race.jpg) | ![In the park](docs/pictures/park.jpg) |
+| The race round the lake: the faster one goes past | In the park, under its trees |
 | ![A free ride is set up](docs/pictures/free-ride.jpg) | ![The lake country](docs/pictures/map-of-the-country.jpg) |
 | A free ride: where, in what, and how full the streets are | The sheet of the lake country |
 
