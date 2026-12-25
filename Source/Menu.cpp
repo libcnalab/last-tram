@@ -7,13 +7,6 @@ CNA_GAMEPLAY_COMPONENT(Menu, "LastTram.Menu")
 
 namespace
 {
-    /** @brief On to another scene, with something to read while it is loaded. */
-    void leave(World& world, const std::string& scene, float fade)
-    {
-        if (Entity* word = world.find("Loading")) { word->setEnabled(true); }
-        world.loadScene(scene, fade);
-    }
-
     // What the page of keys lists: what the game asks for, and what it is called there.
     struct Bind { const char* action; const char* label; };
     constexpr Bind kBinds[] = {{"MoveY+", "Forward"}, {"MoveY-", "Back"}, {"MoveX-", "Left"}, {"MoveX+", "Right"}, {"Walk", "Walk"}, {"WalkToggle", "Walk for good"}, {"Jump", "Jump"}, {"Crouch", "Crouch"}, {"Use", "Action"}, {"Fire", "Fire"}, {"Reload", "Reload"}, {"Holster", "Hide weapon"}, {"Drop", "Drop weapon"}, {"NextArm", "Next weapon"}, {"PrevArm", "Weapon before"}, {"Inventory", "Inventory"}, {"Objectives", "Objectives"}, {"Map", "City map"}, {"HandBrake", "Hand brake"}, {"Limiter", "Speed limiter"}, {"Horn", "Horn"}, {"Gears", "Gears by hand"}, {"GearUp", "Gear up"}, {"GearDown", "Gear down"}, {"Clutch", "Clutch"}, {"Camera", "Change view"}, {"LookLeft", "Look left"}, {"LookRight", "Look right"}, {"Skip", "Skip a scene"}, {"Pause", "Pause"}};
@@ -126,7 +119,7 @@ void Menu::choosePlayer(int step)
         settings.set("player", Studio::JsonValue{static_cast<double>(who)});
         (void)settings.save();
         // The menu as that one finds it: what they can go on with, and the chapters they have reached.
-        leave(world(), "Scenes/Menu.cnascene", 0.2f);
+        loading_.leave(world(), "Scenes/Menu.cnascene", 0.2f);
     }
     if (Entity* line = world().find("Who")) { if (Text* text = line->get<Text>()) { text->text = std::string{"   PLAYER:  "} + kNames[who]; } }
 }
@@ -243,7 +236,7 @@ void Menu::onStart()
 
 void Menu::onUpdate(float elapsed)
 {
-    if (loadingFor_ > 0 && (world().curtain() < 0.5f || --loadingFor_ == 0)) { loadingFor_ = 0; if (Entity* word = world().find("Loading")) { word->setEnabled(false); } }
+    loading_.update(world());
     // The car of the album turns, to be seen from all sides.
     turn_ += world().realElapsed() * 0.5f;
     if (Entity* car = world().find(shown_)) { car->transform().rotation = axisAngle({0.0f, 1.0f, 0.0f}, turn_); }
@@ -295,17 +288,17 @@ void Menu::onUi(const UiEvent& event)
         progress.clear();
         progress.set("chapter", Studio::JsonValue{chapter});
         progress.set("scene", Studio::JsonValue{scene});
-        leave(world(), scene, 0.6f);
+        loading_.leave(world(), scene, 0.6f);
     };
     if (name == "New") { begin("Scenes/Tale1.cnascene"); }
-    else if (name == "Continue") { leave(world(), progress.text("scene", "Scenes/Tale1.cnascene"), 0.6f); }
+    else if (name == "Continue") { loading_.leave(world(), progress.text("scene", "Scenes/Tale1.cnascene"), 0.6f); }
     else if (name == "Load") { open("Chapters"); }
     else if (name == "Rides") { open("Rides"); }
     else if (name == "Ride") { begin("Scenes/FreeRide.cnascene"); }
     else if (name == "RideNight") { begin("Scenes/FreeRideNight.cnascene"); }
     else if (name == "RideCountry") { begin("Scenes/Country.cnascene"); }
     else if (name == "RideExtreme") { begin("Scenes/FreeRideExtreme.cnascene"); }
-    else if (name == "Intro") { leave(world(), "Scenes/Intro.cnascene", 0.6f); }
+    else if (name == "Intro") { loading_.leave(world(), "Scenes/Intro.cnascene", 0.6f); }
     else if (name == "Who") { choosePlayer(1); }
     else if (name == "RideCar") { chooseRideCar(1); }
     else if (name == "RideWeather") { chooseRideWeather(true); }
@@ -325,7 +318,7 @@ void Menu::onUi(const UiEvent& event)
         // What was chosen is forgotten, and the scene begins again with the keys the game came with.
         for (const Bind& bind : kBinds) { (void)world().rebind(bind.action, {}); }
         (void)settings.save();
-        leave(world(), "Scenes/Menu.cnascene", 0.2f);
+        loading_.leave(world(), "Scenes/Menu.cnascene", 0.2f);
     }
     else if (name.rfind("Bind ", 0) == 0)
     {

@@ -62,6 +62,9 @@ def header(town, info):
     for name, lines in (('kHello', voices.HELLO), ('kTown', voices.TOWN), ('kLaw', voices.LAW), ('kMob', voices.MOB), ('kOwner', voices.OWNER)):
         out += [f'    inline constexpr const char* {name}[] = {{' + ', '.join(quoted(words) for words in lines) + '};']
     out += ['}', '']
+    from .views import CARDS
+    out += ['namespace Cards', '{', '    /** @brief The postcard one looks at while a scene is loaded, and what is written on it. */', '    struct Card { const char* scene; const char* picture; const char* says; };', '    inline constexpr Card kCards[] = {']
+    out += [f'        {{"Scenes/{scene}.cnascene", "{asset(f"Textures/Loading/{name}.jpg")}", {quoted(card["says"])}}},' for name, card in CARDS.items() for scene in card['for']] + ['    };', '}', '']
     write_if_new(ROOT / 'Source' / 'City.hpp', '\n'.join(out))
 
 def lips():

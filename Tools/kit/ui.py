@@ -122,11 +122,17 @@ def item(s, parent, name, words, first=False, width=360):
 def sound(s, parent, name, clip, **more): return s.add(name, parent=parent, AudioSource={'clip': Asset(f'Sounds/{clip}.wav'), **more})
 
 def loading(s, root):
-    """What is read while a scene is loaded: the name of the game and something worth knowing, over the dark the picture
-    has faded to. A scene begins with it, as its first picture is the one that takes long; the game puts it away."""
+    """What one looks at while a scene is loaded: a postcard of the place, its name and something worth knowing, over the
+    dark the picture has faded to. A scene begins with it, as its first picture is the one that takes long; the game
+    (Source/Loading.cpp) lets it fade."""
+    from .views import CARDS
+    name, card = next(((n, c) for n, c in CARDS.items() if s.name.split('/')[-1] in c['for']), ('avenue', {'says': 'Port Merrow'}))
     box = s.add('Loading', parent=root, UiElement=element(100, 100, stretch='Both', overCurtain=True))
-    label(s, box, 'LoadingWord', (0, -46), 900, 80, 'Center', 'LAST TRAM', 60, font=TITLE, color=GOLD)
-    label(s, box, 'LoadingHint', (0, 44), 1000, 70, 'Center', '', 21, font=BODY, color=CREAM, width=940.0)
+    s.add('LoadingDark', parent=box, UiElement=element(100, 100, stretch='Both'), UiImage={'texture': Asset('Sprites/white.png'), 'color': [0, 0, 0, 255]})
+    s.add('LoadingCard', parent=box, UiElement=element(100, 100, stretch='Both'), UiImage={'texture': Asset(f'Textures/Loading/{name}.jpg'), 'keepShape': True})
+    s.add('LoadingShade', parent=box, UiElement=element(100, 118, 'Bottom', stretch='Width'), UiImage={'texture': Asset('Sprites/white.png'), 'color': [14, 11, 9, 185]})
+    label(s, box, 'LoadingWord', (48, -64), 1100, 48, 'BottomLeft', card['says'], 36, 'Left', font=TITLE, color=GOLD)
+    label(s, box, 'LoadingHint', (48, -22), 1150, 30, 'BottomLeft', '', 20, 'Left', font=BODY, color=CREAM)
 
 def hud(s, **game):
     """All that a scene in which one plays shows over the picture, and the `Game` that fills it in."""

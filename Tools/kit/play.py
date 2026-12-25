@@ -455,7 +455,7 @@ fade in 0.8
 title "Last Tram"
 move "Cam Rise" to "Rise 1" in 12
 fade out 2
-scene Scenes/Menu.cnascene 0.5
+leave Scenes/Menu.cnascene 0.5
 ''')
     # The music of the menu, and as loud as there: the same voice goes on when the menu comes.
     from .scenes import asset

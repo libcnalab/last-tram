@@ -126,8 +126,9 @@ people walk.
   README); and once on Windows 10 in VirtualBox, where it starts, finds no usable Direct3D 9, goes on with the
   software renderer and draws the street. Not yet run on a Windows machine with a graphics card.
 - **A web page of it** (`Tools/web.sh`): the whole game in a browser with WebGL 2, played in Chrome without a window.
-- **While a scene is loaded** the screen is not merely dark: the name of the game is on it, and one of a dozen things
-  worth knowing.
+- **While a scene is loaded** one looks at a postcard of where one is going: eleven views of the town and of the country,
+  taken by the game itself and coloured as they were by hand (`Tools/postcards.py`), with the name of the chapter or of
+  the place, and one of a dozen things worth knowing. It fades in over the old scene and out over the new one.
 - **The game begins with its intro**: five moves of the camera over the town, which Enter leaves.
 - **Nothing stands for good**: a car of the town that finds its way barred backs off and goes round; somebody on the
   pavement who cannot get on turns round.

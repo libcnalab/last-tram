@@ -168,6 +168,7 @@ the scenes of the seven chapters with their voices.
     python3 Tools/make.py            # all of it; needs NumPy, SciPy and Pillow, and the sources in ~/deps
     python3 Tools/moves.py           # the animations, from motion capture
     blender -b --python Tools/blender/people.py     # the people; see Tools/blender/common.py
+    python3 Tools/postcards.py       # what one looks at while a scene is loaded; needs the game to be built, and xvfb-run
     blender -b --python-use-system-env --python Tools/blender/windows.py && python3 Tools/windows.py     # what the shops show
 
 A file that would come out as it is stays untouched. The scenes are ordinary scenes: they can be opened and changed in

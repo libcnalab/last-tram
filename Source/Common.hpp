@@ -51,7 +51,6 @@ private:
     for (Entity* child : entity.children()) { if (child->name() == name) { return child; } }
     return nullptr;
 }
-/** @brief Plays the sound of a child of that name, if there is one. */
 /** @brief Whether this is the game as a web page: it begins with the lowest level of graphics, and there is nothing to quit to. */
 #if defined(__EMSCRIPTEN__)
 inline constexpr bool kInPage = true;
@@ -65,6 +64,7 @@ inline void beginLow(Progress& settings)
     for (const auto& [key, value] : {std::pair{"detail", 0.0}, {"view", 0.25}, {"shadows", 0.0}, {"lamps", 1.0}, {"renderScale", 0.6}, {"reflections", 0.0}}) { settings.set(key, Studio::JsonValue{value}); }
 }
 
+/** @brief Plays the sound of a child of that name, if there is one. */
 inline void playSound(const Entity& entity, std::string_view name)
 {
     if (const Entity* child = childOf(entity, name)) { if (AudioSource* source = child->get<AudioSource>()) { source->play(); } }

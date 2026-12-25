@@ -137,3 +137,34 @@ namespace Talk
     inline constexpr const char* kMob[] = {"Walk on, friend.", "You did not see us.", "It is a fine evening. Do not spoil it.", "You are in my light.", "Ask at the Heron. Or better, do not ask."};
     inline constexpr const char* kOwner[] = {"Hey! That is my car!", "Oh no, you do not!", "Get your hands off my car!", "Stop, thief! Stop him!", "All right! Take it! Take it!", "Do not shoot! It is only a car.", "Enough! I have had enough.", "And stay out of it!", "Find yourself another one!", "I shall remember your face, mister!"};
 }
+
+namespace Cards
+{
+    /** @brief The postcard one looks at while a scene is loaded, and what is written on it. */
+    struct Card { const char* scene; const char* picture; const char* says; };
+    inline constexpr Card kCards[] = {
+        {"Scenes/Menu.cnascene", "37bd78dc-2ed9-52ac-82cf-87208c9f2827", "Orpheum Avenue in the evening"},
+        {"Scenes/Intro.cnascene", "37bd78dc-2ed9-52ac-82cf-87208c9f2827", "Orpheum Avenue in the evening"},
+        {"Scenes/Tale1.cnascene", "3930815a-a881-577a-a9b6-95c2f9175453", "1.  The Last Tram"},
+        {"Scenes/Mission1.cnascene", "3930815a-a881-577a-a9b6-95c2f9175453", "1.  The Last Tram"},
+        {"Scenes/Mission2.cnascene", "3dca28ed-491f-5d33-a00b-5e4de6e6ab29", "2.  A Cup of Rye"},
+        {"Scenes/Tale3.cnascene", "a6b7a93a-a0f6-5641-96cd-994fc0d8a3ee", "3.  Harvest"},
+        {"Scenes/Bar3.cnascene", "a6b7a93a-a0f6-5641-96cd-994fc0d8a3ee", "3.  Harvest"},
+        {"Scenes/Mission3.cnascene", "a6b7a93a-a0f6-5641-96cd-994fc0d8a3ee", "3.  Harvest"},
+        {"Scenes/Bar4.cnascene", "98f994ec-884f-5e04-b5b9-adb402e3b74d", "4.  Shore Road"},
+        {"Scenes/Mission4.cnascene", "98f994ec-884f-5e04-b5b9-adb402e3b74d", "4.  Shore Road"},
+        {"Scenes/Tale5.cnascene", "a6d930dd-0784-5785-a45c-685efd6f5a8a", "5.  The Quiet Car"},
+        {"Scenes/Bar5.cnascene", "a6d930dd-0784-5785-a45c-685efd6f5a8a", "5.  The Quiet Car"},
+        {"Scenes/Mission5.cnascene", "a6d930dd-0784-5785-a45c-685efd6f5a8a", "5.  The Quiet Car"},
+        {"Scenes/Bar6.cnascene", "0cd6e792-bac2-5028-bc73-c39c0fc7bf2c", "6.  Inventory"},
+        {"Scenes/Mission6.cnascene", "0cd6e792-bac2-5028-bc73-c39c0fc7bf2c", "6.  Inventory"},
+        {"Scenes/Tale7.cnascene", "f922fdb7-e9bd-5bb8-ac86-4c678e07186e", "7.  Last Stop"},
+        {"Scenes/Bar7.cnascene", "f922fdb7-e9bd-5bb8-ac86-4c678e07186e", "7.  Last Stop"},
+        {"Scenes/Mission7.cnascene", "f922fdb7-e9bd-5bb8-ac86-4c678e07186e", "7.  Last Stop"},
+        {"Scenes/FreeRide.cnascene", "12e11c16-9d55-52dd-8f3b-268f6eee8bf6", "Port Merrow: the Exchange"},
+        {"Scenes/Tutorial.cnascene", "12e11c16-9d55-52dd-8f3b-268f6eee8bf6", "Port Merrow: the Exchange"},
+        {"Scenes/FreeRideNight.cnascene", "242ec53c-0bc8-5ee0-b5fb-c44af3e6f352", "Port Merrow by night"},
+        {"Scenes/FreeRideExtreme.cnascene", "242ec53c-0bc8-5ee0-b5fb-c44af3e6f352", "Port Merrow by night"},
+        {"Scenes/Country.cnascene", "036f9dac-7811-5908-b140-598b6eea07ef", "Loon Lake: the boat house"},
+    };
+}

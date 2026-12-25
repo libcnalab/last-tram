@@ -84,7 +84,7 @@ say Emil38 "So I did. The morning after the warehouse, then. I walked to the Her
 }
 def tale(chapter, test=False):
     """Between the chapters: the same room seven years on, a diner now, and the two who talk in it."""
-    after, words = TALES[chapter]; name = f'Tale{chapter}' if not test else f'Dev/Tale{chapter}whole'; leave = f'scene Scenes/{after}.cnascene 0.2' if not test else 'set told true\nsave'
+    after, words = TALES[chapter]; name = f'Tale{chapter}' if not test else f'Dev/Tale{chapter}whole'; leave = f'leave Scenes/{after}.cnascene 0.2' if not test else 'set told true\nsave'
     s = Scene(name, ambientColor=[84, 82, 80, 255], fogEnabled=False, lightsPerSurface=8, glow=1.0)
     ui.hud(s, time='day', scene=f'Scenes/{name}.cnascene', map=False, title='', next=f'Scenes/{after}.cnascene')
     room = rooms.Heron().build()
@@ -142,13 +142,13 @@ free
 checkpoint armed
 goal "Leave by the back door."
 wait for door
-scene Scenes/Mission{chapter}.cnascene 0.6
+leave Scenes/Mission{chapter}.cnascene 0.6
 '''
     s = inside(name, story, who, evening, title='', next=f'Scenes/Mission{chapter}.cnascene')
     if test:
         mark(s, 'T boss', 7.6, 5.6, 0, 0.05); mark(s, 'T hobbs', 9.3, 3.9, 0, 0.05); mark(s, 'T door', 12.15, 8.4, 0, 0.05)
         auto(s, (('title "The Blue Heron"', 'put Emil "T boss"'), ('goal "Old Hobbs, at the end of the bar, has something for you."', 'put Emil "T hobbs"'), ('goal "Leave by the back door."', 'put Emil "T door"')))
-        tale = next(e for e in s.entities if e['name'] == 'Story')['components']['CNA.Sequence']; tale['script'] = tale['script'].replace(f'scene Scenes/Mission{chapter}.cnascene 0.6', 'set left true\nsave')
+        tale = next(e for e in s.entities if e['name'] == 'Story')['components']['CNA.Sequence']; tale['script'] = tale['script'].replace(f'leave Scenes/Mission{chapter}.cnascene 0.6', 'set left true\nsave')
     s.write()
 
 BARS = {
@@ -662,7 +662,7 @@ note "On the map of the town a red cross is the hospital, M the garage, G the gu
 wait 9
 title "That is all there is to it"
 wait 4
-scene Scenes/Menu.cnascene 0.8
+leave Scenes/Menu.cnascene 0.8
 ''')
     x, y, z, h = S(-9.0, 6.0); one = prefabs.car(s, 'Marlow', 'Green', INFO['Marlow'], (x, y + 0.3, z), h, title='Start'); s.entities[[e['id'] for e in s.entities].index(str(one))]['components']['LastTram.Car']['fuel'] = 3.0
     for title, at in (('T1', S(7.0, 4.5)), ('T2', S(-6.0, -20.0)), ('T3', far), ('Pumps', S(7.0, 4.6))): s.add(title, (at[0], at[1] + 0.2, at[2]))
@@ -672,7 +672,7 @@ scene Scenes/Menu.cnascene 0.8
     fx, fy, fz, fh = land.place(lands.STATION[0] + 31, -5.0); off(s, someone(s, 'Cop1', 'Sergeant', (fx, fy, fz), fh + 90, faction='Police', mind='Stand'))
     if test: auto(s, (('mark T1', 'put Emil T1'), ('mark T2', 'put Emil T2'), ('listen', 'heard'), ('mark Start', 'seat Emil Start wheel'), ('mark Pumps', 'fuel Start 50'), ('mark T3', 'put Start T3\nunseat Emil\nput Emil T3'),
                       ('mind Foe Attack', 'kill Foe'), ('goal "Take his pistol: stand over him and press the right mouse button, or U."', 'strip Foe'), ('goal "6. From the wheel.  Get back into the car."', 'seat Emil Start wheel'), ('mind Foe2 Attack', 'kill Foe2')))
-    if test: lines = next(e for e in s.entities if e['name'] == 'Story')['components']['CNA.Sequence']; lines['script'] = lines['script'].replace('scene Scenes/Menu.cnascene 0.8', 'set taught true\nsave')
+    if test: lines = next(e for e in s.entities if e['name'] == 'Story')['components']['CNA.Sequence']; lines['script'] = lines['script'].replace('leave Scenes/Menu.cnascene 0.8', 'set taught true\nsave')
     s.write()
 
 def tours():
