@@ -46,14 +46,17 @@ def picture(shapes):
     store('Ground/trees.png', sheet)
 
 def soup(name):
-    """The two cards of a tree, each with a front and a back. @return Points, normals and places in the picture."""
+    """The two cards of a tree, each with a front and a back. @return Points, normals and places in the picture.
+
+    A normal says how far out from the trunk a place is and not which way its card looks: one sees half of one card and
+    half of the other, and where they meet in the trunk both must be lit alike, or the tree is of two colours."""
     wide, tall = SIZES[name]; k = TREES.index(name); P, N, U = [], [], []
     for side in range(2):
-        a = side * math.pi / 2; along = np.array((math.cos(a), 0.0, -math.sin(a))); face = np.array((math.sin(a), 0.0, math.cos(a))); u0, v0 = (k % 2 * 2 + side) / COLUMNS, (k // 2) / ROWS; e = 1.5 / W
+        a = side * math.pi / 2; along = np.array((math.cos(a), 0.0, -math.sin(a))); u0, v0 = (k % 2 * 2 + side) / COLUMNS, (k // 2) / ROWS; e = 1.5 / W
         corners = [(along * wide * sx + np.array((0, tall * y, 0)), (u0 + (0.5 + 0.5 * sx * (1 - e)) / COLUMNS, v0 + (1 - y * (1 - 2 / H)) / ROWS), sx, y) for sx, y in ((-1, 0), (1, 0), (1, 1), (-1, 1))]
         for sgn, order in ((1, (0, 1, 2, 0, 2, 3)), (-1, (0, 2, 1, 0, 3, 2))):
             for i in order:
-                p, uv, sx, y = corners[i]; n = face * sgn * 0.6 + along * sx * 0.45 + np.array((0, 0.35 + 0.3 * y, 0)); P.append(p); N.append(n / np.linalg.norm(n)); U.append(uv)
+                p, uv, sx, y = corners[i]; n = along * sx * 0.62 + np.array((0, 0.45 + 0.25 * y, 0)); P.append(p); N.append(n / np.linalg.norm(n)); U.append(uv)
     return np.array(P), np.array(N), np.array(U)
 
 def afar(model):
