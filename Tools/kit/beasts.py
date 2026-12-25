@@ -152,7 +152,7 @@ def put(s, kind, at, turn, parent, title, look=None, size=1.0, **more):
     else:
         L = 0.4 if kind == 'Hen' else 0.32; y = L * (0.52 if kind == 'Hen' else 0.34); high = y - L * 0.14; part('Neck', 'Neck', (0, y + L * 0.1, L * 0.24), root)
         for side, x in (('L', 1), ('R', -1)): part('Leg' + side, 'LegF', (x * L * 0.08, high, 0), root); part('Wing' + side, 'Wing' + side, (x * L * 0.12, y + L * 0.1, L * 0.04), root, False)
-    dark = {'Cow': (1.35, 1.0, 2.5), 'Horse': (1.2, 1.0, 2.3), 'Dog': (0.45, 1.0, 0.95)}.get(kind)
+    dark = {'Cow': (1.75, 1.0, 3.2), 'Horse': (1.6, 1.0, 3.0), 'Dog': (0.65, 1.0, 1.25)}.get(kind)
     if dark: from .prefabs import shade; shade(s, root, (0, 0.03, 0), dark, 45.0 if kind in BOX else 25.0)
     voice = {'Cow': 'moo', 'Dog': 'bark', 'Hen': 'cluck', 'Pigeon': 'flutter'}.get(kind)
     if voice: s.add('Call', (0, 0.6 if kind in BOX else 0.2, 0), parent=root, AudioSource={'clip': Asset(f'Sounds/{voice}.wav'), 'is3D': True, 'volume': 0.7 if kind in ('Cow', 'Dog') else 0.4})

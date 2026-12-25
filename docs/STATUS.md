@@ -119,7 +119,8 @@ people walk.
   seventy metres on, a tree is two cards that cross, with its own likeness on them; so are the woods, which are mixed
   now and take a fifth of the space on disk they took.
 - **Trees give shade.** Their leaves are pictures with holes, which cast no shadow, and under a full crown lay that of
-  bare boughs. Each kind has a solid shape beside it now that is never seen and casts for it (`cards.shade`).
+  bare boughs. Each kind has a solid shape beside it now that is never seen and casts for it (`cards.shade`), of some four hundred
+  triangles; and so has each piece of the woods, where a tree is two cards (`cards.outline`).
 - **One green for the grass and for what it stands on**, and the fields' borders and the weeds in the road of the same.
 - **Shooting out of cars**: he who sits beside the driver of a car that chases holds his gun out to where he aims, a few
   rounds at a time, and what he fires goes where it goes: into tin, glass, a tyre, or past it. Officers do so when they

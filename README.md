@@ -50,7 +50,7 @@ it, only slower. More of them are in [`docs/pictures`](docs/pictures).
 | ![A night of rain](docs/pictures/rain-night.jpg) | ![A day of rain](docs/pictures/rain-day.jpg) |
 | A night of rain | A day of rain |
 | ![In the woods](docs/pictures/wood.jpg) | ![The crossing on Shore Road](docs/pictures/goods-train.jpg) |
-| In the woods by Loon Lake | The goods train at the crossing on Shore Road |
+| The woods by Loon Lake, and the boat house | The goods train at the crossing on Shore Road |
 | ![Loon Corners](docs/pictures/village.jpg) | ![The flying club](docs/pictures/airfield.jpg) |
 | Loon Corners, on Shore Road | The Merrow Flying Club |
 | ![The race round the lake](docs/pictures/race.jpg) | ![In the park](docs/pictures/park.jpg) |

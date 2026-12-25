@@ -145,6 +145,11 @@ def shade():
     n = 128; y, x = np.mgrid[0:n, 0:n]; x, y = np.abs((x + 0.5) / n * 2 - 1), np.abs((y + 0.5) / n * 2 - 1); inner = 0.52
     far = np.hypot(np.maximum(x - inner, 0), np.maximum(y - inner, 0)) / (0.97 - inner); fall = np.clip(1 - far, 0, 1); rgba = np.zeros((n, n, 4)); rgba[..., 3] = 0.78 * fall * fall * (3 - 2 * fall); store('Cars/shade.png', rgba, wrapMode='Clamp')
     s = Shape(); s.quad(Material('shade', 'Cars/shade', rough=1.0, alpha='BLEND', ext='.png'), (-0.5, 0, 0.5), (0.5, 0, 0.5), (0.5, 0, -0.5), (-0.5, 0, -0.5), ((0, 1), (1, 1), (1, 0), (0, 0))); return s
+def under():
+    """The same under somebody on his feet: round, and gone well before its edge, so that no corner of it is ever seen."""
+    from .pictures import store
+    n = 128; y, x = np.mgrid[0:n, 0:n]; far = np.hypot((x + 0.5) / n * 2 - 1, (y + 0.5) / n * 2 - 1); fall = np.clip(1 - far / 0.96, 0, 1); rgba = np.zeros((n, n, 4)); rgba[..., 3] = 0.72 * fall ** 1.5; store('Cars/under.png', rgba, wrapMode='Clamp')
+    s = Shape(); s.quad(Material('under', 'Cars/under', rough=1.0, alpha='BLEND', ext='.png'), (-0.5, 0, 0.5), (0.5, 0, 0.5), (0.5, 0, -0.5), (-0.5, 0, -0.5), ((0, 1), (1, 1), (1, 0), (0, 0))); return s
 def wiper():
     """The arm that hangs from over the glass, and its blade; the pin it turns on is at the origin, and it hangs down."""
     s = Shape(); s.lathe(SHINE, [(-0.01, 0.0), (-0.01, 0.014), (0.01, 0.014), (0.012, 0.0)], 8, axis='z'); s.rod(GRIP, (0, 0, 0), (0, -0.2, 0), 0.004, 4); s.box(GRIP, (-0.005, -0.34, -0.004), (0.005, -0.1, 0.004), 1.0); return s

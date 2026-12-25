@@ -12,9 +12,9 @@ class Prefab(Scene):
 PEOPLE = ['Emil', 'Marchetti', 'Nico', 'Leo', 'Silas', 'Hobbs', 'Petey', 'Clara', 'Rourke', 'Pike', 'Ada', 'Gunman1', 'Gunman2', 'Gunman3', 'Cop1', 'Cop2', 'Man1', 'Man2', 'Man3', 'Man4', 'Man5', 'Man6', 'Lady1', 'Lady2', 'Lady3', 'Lady4']
 WALKS = {'Marchetti': 'WalkStern', 'Clara': 'WalkCasual', 'Ada': 'WalkCasual', 'Lady1': 'WalkCasual', 'Lady3': 'WalkCasual', 'Man1': 'WalkCasual', 'Man3': 'WalkCasual', 'Man6': 'WalkCasual', 'Rourke': 'WalkStern', 'Gunman1': 'WalkStern', 'Gunman2': 'WalkStern', 'Cop1': 'WalkStern', 'Cop2': 'WalkStern'}
 
-def shade(s, parent, at, size, far):
+def shade(s, parent, at, size, far, of='Under'):
     """The dark on the ground under somebody or something: without it whatever the sun does not reach hangs over the street."""
-    s.add('Shade', at, parent=parent, scale=size, ModelRenderer={'model': Asset('Models/Cars/Shade.glb'), 'drawDistance': far, 'castShadows': False, 'receiveShadows': False, 'getsWet': False})
+    s.add('Shade', at, parent=parent, scale=size, ModelRenderer={'model': Asset(f'Models/Cars/{of}.glb'), 'drawDistance': far, 'castShadows': False, 'receiveShadows': False, 'getsWet': False})
 
 def car(s, name, tint, info, at=(0, 0, 0), turn=0, parent=None, title=None, **more):
     """A car, ready to be driven: the body, four wheels on springs, where the driver sits and where he gets in."""
@@ -25,7 +25,7 @@ def car(s, name, tint, info, at=(0, 0, 0), turn=0, parent=None, title=None, **mo
                  ModelRenderer={'model': Asset(f'Models/Cars/{name}{tint}.glb'), 'farModel': Asset(f'Models/Cars/{name}{tint}Far.glb'), 'farDistance': 38.0, 'drawDistance': 260.0},
                  ModelAnimation={'clip': '', 'playing': False},      # For its dents: the forms of its body that the game gives it more and more of.
                  G_Car={'model': name, **more})
-    shade(s, root, (0, 0.05, middle), (round(info['half'] * 2 + 1.15, 3), 1.0, round(long + 1.0, 3)), 60.0)
+    shade(s, root, (0, 0.05, middle), (round(info['half'] * 2 + 1.15, 3), 1.0, round(long + 1.0, 3)), 60.0, of='Shade')
     top = info['top']; back = info['rear'] if not truck else info['cowl'] + 1.3
     s.add('Cabin', (0, 0, 0), parent=root, BoxCollider={'size': [info['half'] * 2 - 0.06, top - info['belt'], back - info['cowl'] - 0.3], 'center': [0, (top + info['belt']) / 2, (back + info['cowl']) / 2 + 0.05], 'friction': 0.3})
     for sx, side in ((-1, 'L'), (1, 'R')):
@@ -73,7 +73,7 @@ def person(s, name, at=(0, 0, 0), turn=0, parent=None, player=False, title=None,
     if usable: clothes['G_Usable'] = usable
     if player: clothes['Character'] = {'stepHeight': 0.35, 'mass': 80.0, 'strength': 0.15, 'smooth': True}; clothes['G_Player'] = {}; clothes['Tags'] = {'tags': ['Player']}
     root = s.add(title or name, at, turn=turn, parent=parent, **clothes)
-    shade(s, root, (0, 0.025, 0), (0.95, 1.0, 0.85), 28.0)
+    shade(s, root, (0, 0.025, 0), (1.2, 1.0, 1.1), 28.0)
     hand = s.add('Hand', (0, 0, 0), parent=root, FollowJoint={'joint': 'RightHand'})
     for thing in ('Pistol', 'Tommy', 'Shotgun', 'Bat'): s.add(thing, HOLD[0], parent=hand, turn=HOLD[1], enabled=False, ModelRenderer={'model': Asset(f'Models/Weapons/{thing}.glb'), 'drawDistance': 60.0})
     s.add('Flash', tuple(a + b for a, b in zip(HOLD[0], turned(HOLD[1], (0.0, 0.03, 0.3)))), parent=hand, enabled=False, Light={'kind': 'Point', 'color': [255, 200, 120, 255], 'intensity': 4.0, 'range': 7.0})

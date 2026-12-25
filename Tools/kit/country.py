@@ -288,16 +288,17 @@ class Country:
                 if 10.0 < along < 45.0: self.things.append((('pine', 'pine2', 'tree', 'tree2')[int(one[5] * 3.99)], x, y, z, math.degrees(one[3]), 0.7 + (one[4] - 8.0) / 15.0, along < 20.0))      # By the railway one walks too.
                 elif along > 10.0: far.setdefault((int(x // (CELL * PIECE)), int(z // (CELL * PIECE))), []).append(one)
         # Every tree a pair of cards; all of a piece at once.
-        parts = {name: cards.soup(name) for name in cards.TREES}; total = 0
+        parts = {name: cards.soup(name) for name in cards.TREES}; solid = {name: cards.outline(name) for name in cards.TREES}; total = 0
         for (pi, pj), trees in sorted(far.items()):
-            s = Shape(); t = np.array(trees); c, sn = np.cos(t[:, 3])[:, None], np.sin(t[:, 3])[:, None]; total += len(trees)
+            s, dark = Shape(), Shape(); t = np.array(trees); c, sn = np.cos(t[:, 3])[:, None], np.sin(t[:, 3])[:, None]; total += len(trees)
             for name, low, high in (('Pine', 0.0, 0.42), ('Pine2', 0.42, 0.72), ('Tree', 0.72, 0.87), ('Tree2', 0.87, 1.01)):
                 group = (t[:, 5] >= low) & (t[:, 5] < high); count = int(group.sum())
                 if not count: continue
                 P, N, U = parts[name]; size = t[group, 4] / 13.0 if name.startswith('Pine') else 0.75 + t[group, 4] / 30.0
                 turn = lambda V: np.stack([V[None, :, 0] * c[group] + V[None, :, 2] * sn[group], np.broadcast_to(V[None, :, 1], (count, len(V))), -V[None, :, 0] * sn[group] + V[None, :, 2] * c[group]], 2)
                 s.soup(cards.CARD, (turn(P) * size[:, None, None] + t[group][:, None, :3]).reshape(-1, 3), turn(N).reshape(-1, 3), np.tile(U, (count, 1)))
-            self.save(s, f'Woods{pi:02d}{pj:02d}')
+                shut = (turn(solid[name]) * size[:, None, None] + t[group][:, None, :3]).reshape(-1, 3); dark.soup(cards.SOLID, shut, np.tile((0.0, 1.0, 0.0), (len(shut), 1)), np.zeros((len(shut), 2)))
+            self.save(s, f'Woods{pi:02d}{pj:02d}'); dark.save(f'Country/Woods{pi:02d}{pj:02d}Shade')
         self.trees = total
         # Fences along the road where fields lie beside it, and hay in the fields.
         s = Shape(); n = len(self.path)
@@ -675,6 +676,6 @@ def make():
     from .project import ASSETS      # What an earlier making left that this one has not made: pieces of land that are under water now.
     keep = set(land.models) | {'Solid'}
     for file in (ASSETS / 'Models' / 'Country').iterdir():
-        if file.name.split('.')[0] not in keep: file.unlink()
+        if file.name.split('.')[0].removesuffix('Shade') not in keep: file.unlink()
     props.KINDS.update(pine=('Models/Props/Pine.glb', (0.5, 4, 0.5), 420), pine2=('Models/Props/Pine2.glb', (0.5, 4, 0.5), 420))
     return land

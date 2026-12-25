@@ -232,12 +232,12 @@ def land_scene():
     land = lands.make(); s = Scene('Land'); ground = s.add('Land', (lands.OX, 0.0, lands.OZ))
     for model in land.models:
         near = {'drawDistance': fringe.FAR} if model.startswith('Fringe') else {}      # The ragged edges of what grows: only where one can see them.
-        s.add(model, land.fringes.get(model, (0, 0, 0)), parent=ground, ModelRenderer={'model': Asset(f'Models/Country/{model}.glb'), 'castShadows': model in ('Poles', 'RoadBridge'), **({'waves': 0.8} if model.startswith('Lake') and model != 'LakeBeyond' else {}), **near})
+        s.add(model, land.fringes.get(model, (0, 0, 0)), parent=ground, ModelRenderer={'model': Asset(f'Models/Country/{model}.glb'), 'castShadows': model in ('Poles', 'RoadBridge') or model.startswith('Woods'), **({'shadowModel': Asset(f'Models/Country/{model}Shade.glb'), 'receiveShadows': False} if model.startswith('Woods') else {}), **({'waves': 0.8} if model.startswith('Lake') and model != 'LakeBeyond' else {}), **near})
     things = s.add('Things', parent=ground)
     for k, (kind, tx, ty, tz, turn, size, solid) in enumerate(land.things):
         if kind.startswith('#'): s.add(kind[1:], (tx, ty, tz), parent=things, turn=turn, ModelRenderer={'model': Asset(f'Models/Country/{kind[1:]}.glb'), 'drawDistance': 900.0}); continue
         model, box, far = props.KINDS[kind]
-        s.add(f'{kind} {k}', (tx, ty, tz), parent=things, turn=turn, scale=size, ModelRenderer={'model': Asset(model), 'drawDistance': far, 'castShadows': far < 400 or solid, **cards.afar(model)})
+        s.add(f'{kind} {k}', (tx, ty, tz), parent=things, turn=turn, scale=size, ModelRenderer={'model': Asset(model), 'drawDistance': far, 'castShadows': far < 400 or solid or 'shadowModel' in cards.afar(model), **cards.afar(model)})
     s.add('Solid', parent=ground, ModelCollider={'model': Asset('Models/Country/Solid.glb')})
     # Where petrol is sold out there, who stands about, and the light on the point of the lake. In the world's own measure.
     shops = s.add('Country Services')

@@ -283,7 +283,7 @@ def make():
     """@return For each model what a scene needs to put it together."""
     # The plain materials of all cars are one, by a palette: see `Palette`. So the models are saved last, when it is written.
     made, palette, later = {}, Palette('Palettes/Cars'), []
-    cockpit.picture(); cockpit.wet(); cockpit.clear(); cockpit.arms('Emil'); later += [(cockpit.shade(), 'Cars/Shade'), (palette.flatten(cockpit.steering()), 'Cars/Steer'), (palette.flatten(cockpit.wiper()), 'Cars/Wiper'), (palette.flatten(cockpit.needle(cockpit.SPEED[1] * cockpit.PLATE[0] * 0.8)), 'Cars/NeedleLong'), (palette.flatten(cockpit.needle(cockpit.FUEL[1] * cockpit.PLATE[0] * 0.8)), 'Cars/NeedleShort')]
+    cockpit.picture(); cockpit.wet(); cockpit.clear(); cockpit.arms('Emil'); later += [(cockpit.shade(), 'Cars/Shade'), (cockpit.under(), 'Cars/Under'), (palette.flatten(cockpit.steering()), 'Cars/Steer'), (palette.flatten(cockpit.wiper()), 'Cars/Wiper'), (palette.flatten(cockpit.needle(cockpit.SPEED[1] * cockpit.PLATE[0] * 0.8)), 'Cars/NeedleLong'), (palette.flatten(cockpit.needle(cockpit.FUEL[1] * cockpit.PLATE[0] * 0.8)), 'Cars/NeedleShort')]
     for name, (what, colours, speed, pull, mass) in MODELS.items():
         for tint, colour in colours.items():
             car = Car(**{**what, 'colour': colour}); kind = 'truck' if car.kind == 'van' else car.kind; van = car.kind == 'van'; car.kind = 'truck' if van else car.kind

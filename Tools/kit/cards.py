@@ -59,6 +59,25 @@ def soup(name):
                 p, uv, sx, y = corners[i]; n = along * sx * 0.62 + np.array((0, 0.45 + 0.25 * y, 0)); P.append(p); N.append(n / np.linalg.norm(n)); U.append(uv)
     return np.array(P), np.array(N), np.array(U)
 
+SOLID = Material('shade', colour=(0.1, 0.1, 0.1), rough=1.0)      # Of what casts a shadow and is never seen.
+def outline(name):
+    """The two cards of a tree as what they show and nothing round it, in some ten triangles: what casts the shadow of one
+    among thousands. A fir is three tiers, any other a trunk and a crown, as wide as they are in the picture. @return Points."""
+    wide, tall = SIZES[name]; k = TREES.index(name); sheet = np.asarray(Image.open(ASSETS / 'Textures' / 'Ground' / 'trees.png'))[..., 3] > 128; out = []
+    for side in range(2):
+        a = side * math.pi / 2; along = np.array((math.cos(a), 0.0, -math.sin(a))); row, column = k // 2, k % 2 * 2 + side; cell = sheet[row * H:(row + 1) * H, column * W:(column + 1) * W]
+        def ends(low, high):
+            x = np.nonzero(cell[int((1 - high) * H):max(int((1 - low) * H), int((1 - high) * H) + 1)].any(0))[0]
+            return (x.min() / W * 2 - 1, x.max() / W * 2 - 1) if len(x) else (0.0, 0.0)
+        at = lambda x, y: along * wide * x + np.array((0.0, tall * y, 0.0))
+        if name.startswith('Pine'):
+            for low, high in ((0.08, 0.52), (0.34, 0.76), (0.58, 0.98)): left, right = ends(low, low + 0.14); out += [at(left, low), at(right, low), at(0.0, high)]
+            continue
+        crown = next(y for y in np.linspace(0.1, 0.7, 25) if np.subtract(*ends(y, y + 0.03)[::-1]) > 0.5); steps = np.linspace(crown, 0.97, 5); sides = [ends(max(y - 0.05, 0), min(y + 0.05, 1.0)) for y in steps]
+        out += [at(-0.05, 0.0), at(0.05, 0.0), at(0.0, crown + 0.1)]
+        for (y, (l0, r0)), (u, (l1, r1)) in zip(zip(steps, sides), zip(steps[1:], sides[1:])): out += [at(l0, y), at(r0, y), at(r1, u), at(l0, y), at(r1, u), at(l1, u)]
+    return np.array(out)
+
 def afar(model):
     """What a scene adds to the thing that shows a tree: from here on it is two cards. Of what is not a tree, nothing."""
     name = model.split('/')[-1].split('.')[0]
@@ -66,14 +85,18 @@ def afar(model):
 
 def shade(shape):
     """What casts a tree's shadow. Its leaves are pictures with holes, which cast none: here is a solid triangle for every
-    tuft in them, as large as what there is of leaves in that place. Nobody sees it."""
-    s, solid, seen = Shape(), Material('shade', colour=(0.1, 0.1, 0.1), rough=1.0), set(); n = 3
+    tuft in them, as large as what there is of leaves in that place. Then one of every seven, as much larger: on the
+    ground that is the same dappled shade, for a tenth of the work. Of the boughs only what is under the crown. Nobody
+    sees it."""
+    s, solid, seen = Shape(), SOLID, set(); n = 3
     # The corners of the nine small triangles of a large one, and places all over each of them, by their shares of its corners.
     small = [((i, j), (i + 1, j), (i, j + 1)) for i in range(n) for j in range(n - i)] + [((i + 1, j), (i + 1, j + 1), (i, j + 1)) for i in range(n - 1) for j in range(n - 1 - i)]
     corners = np.array([[(1 - (i + j) / n, i / n, j / n) for i, j in one] for one in small]); spread = np.array([(a, b, 1 - a - b) for a in np.linspace(0.05, 0.9, 7) for b in np.linspace(0.05, 0.95 - a, 7)]); at = np.einsum('ps,ksc->kpc', spread, corners)
+    top = max(float(np.asarray(P, float).reshape(-1, 3)[:, 1].max()) for soups in shape.parts.values() for P, _, _ in soups)
     for material, soups in shape.parts.items():
         if getattr(material, 'alpha', None) != 'MASK':
-            for P, N, U in soups: s.soup(solid, P, N, U)
+            for P, N, U in soups:
+                P = np.asarray(P, float).reshape(-1, 3, 3); low = P[..., 1].min(1) < 0.3 * top; s.soup(solid, P[low].reshape(-1, 3), np.asarray(N, float).reshape(-1, 3, 3)[low].reshape(-1, 3), np.asarray(U, float).reshape(-1, 3, 2)[low].reshape(-1, 2))
             continue
         holes = np.asarray(Image.open(ASSETS / 'Textures' / (material.maps + material.ext)).convert('RGBA'), np.float32)[..., 3] > 128; h, w = holes.shape; out = []
         for P, _, U in soups:
@@ -83,7 +106,8 @@ def shade(shape):
                 seen.add(key); uv = at @ u; there = holes[(uv[..., 1] * h).astype(int) % h, (uv[..., 0] * w).astype(int) % w].mean(1)
                 for share, one in zip(there, corners @ p):
                     if share > 0.15: middle = one.mean(0); out += list(middle + (one - middle) * min(1.0, 1.1 * share ** 0.5))
-        s.soup(solid, np.array(out), np.tile((0.0, 1.0, 0.0), (len(out), 1)), np.zeros((len(out), 2)))
+        some = np.array(out).reshape(-1, 3, 3); few = some[np.random.default_rng(7).permutation(len(some))[:max(len(some) // 7, 1)]]; middle = few.mean(1, keepdims=True); out = (middle + (few - middle) * 7 ** 0.5 * 0.92).reshape(-1, 3); out[:, 1] = np.maximum(out[:, 1], 0.05)
+        s.soup(solid, out, np.tile((0.0, 1.0, 0.0), (len(out), 1)), np.zeros((len(out), 2)))
     return s
 
 def far(shapes):
