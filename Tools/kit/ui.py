@@ -181,6 +181,7 @@ def hud(s, **game):
     s.add('RadarMark', parent=radar, enabled=False, UiElement=element(16, 16), UiImage={'texture': Asset('Sprites/radarcross.png')}); s.add('RadarSelf', parent=radar, UiElement=element(15, 15), UiImage={'texture': Asset('Sprites/radarself.png')})
     label(s, root, 'HudLimiter', (-190, -70), 120, 24, 'BottomRight', '', 18, 'Right', font=TALL, color=GOLD)
     label(s, root, 'HudPrompt', (0, -150), 700, 30, 'Bottom', '', 21, font=BOLD)
+    label(s, root, 'HudAsk', (400, -190), 400, 116, 'Bottom', '', 20, 'Left', font=BOLD, color=CREAM)      # What one can ask whoever has answered: a line for each key.
     # A bar for what takes a moment of holding a button: a blow that is wound up, a door that is forced.
     s.add('HudBar', up((0, -190)), parent=root, enabled=False, UiElement=element(240, 10, 'Bottom'), UiProgress={'value': 0.0, 'maximum': 1.0, 'background': [30, 24, 20, 220], 'fill': [214, 172, 92, 255]})
     # Those who are with one, and how they are: over one's own health.
@@ -193,7 +194,7 @@ def hud(s, **game):
     play = s.add('HudPlay', parent=root, UiElement=element(100, 100, stretch='Both'))
     for e in s.entities:
         if e['name'] in ('HudGoal', 'HudWanted', 'HudWatch', 'HudArrow', 'HudDistance', 'HudHealthText', 'HudHealthWord', 'HudHealth', 'HudMoney', 'HudSpeed', 'HudAmmo', 'HudDial', 'HudRadar', 'HudLimiter',
-                         'HudPrompt', 'HudBar', 'HudFriends', 'HudCross', 'HudQuarter') and e.get('parent') == root: e['parent'] = play
+                         'HudPrompt', 'HudAsk', 'HudBar', 'HudFriends', 'HudCross', 'HudQuarter') and e.get('parent') == root: e['parent'] = play
     for name, clip in (('GoalSound', 'goal'), ('FailedSound', 'failed'), ('CoinSound', 'coin'), ('WhistleSound', 'whistle')): sound(s, root, name, clip, volume=0.7)
     # What people in the street say, and what one says to them first: a sound for each line.
     from . import voices

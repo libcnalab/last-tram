@@ -88,6 +88,38 @@ def picture(source, tint, limit, dyed=False):
     common.sidecar(path, 'Texture2D', 'CNA.TextureImporter', {'wrapMode': 'Clamp', 'filterMode': 'Linear', 'generateMipmaps': True})
     return name, holes
 
+def brim(hat):
+    """The brim of a hat lies in a plane, tilted when the hat is cocked. @return The points of the hat, and a, b and c of z = ax + by + c."""
+    points = np.array([hat.matrix_world @ v.co for v in hat.data.vertices]); low = points[points[:, 2] < np.percentile(points[:, 2], 20)]
+    return points, np.linalg.lstsq(np.c_[low[:, 0], low[:, 1], np.ones(len(low))], low[:, 2], rcond=None)[0]
+
+def felt(source, tint, hat):
+    """The picture of a hat: that of the pack is of a checked cloth, and has no ribbon. This one is of felt, with a ribbon
+    round the crown, which is painted where the points of the hat lie just above its brim. @return The file's name."""
+    from PIL import Image, ImageFilter
+    name = f"{hat.name.split('.')[-1]}_{hashlib.sha1((repr(tint) + 'felt 1').encode()).hexdigest()[:8]}.jpg"; path = os.path.join(PICTURES, name); n = 512
+    if not os.path.exists(path):
+        points, (a, b, c) = brim(hat); high = points[:, 2] - (a * points[:, 0] + b * points[:, 1] + c)
+        crown = points[(high > 0.03) & (high < 0.055)]; middle = (crown.max(0) + crown.min(0)) / 2; half = (crown.max(0) - crown.min(0)) / 2 * 1.13
+        uv = hat.data.uv_layers.active.data; ribbon = np.zeros((n, n), np.float32); hat.data.calc_loop_triangles()
+        for tri in hat.data.loop_triangles:
+            at = np.array([(uv[l].uv[0] * n - 0.5, (1 - uv[l].uv[1]) * n - 0.5) for l in tri.loops]); p = points[list(tri.vertices)]
+            (x0, y0), (x1, y1) = np.floor(at.min(0) - 1).astype(int).clip(0, n - 1), np.ceil(at.max(0) + 1).astype(int).clip(0, n - 1); y, x = np.mgrid[y0:y1 + 1, x0:x1 + 1]
+            m = np.array([[*at[0], 1], [*at[1], 1], [*at[2], 1]]).T
+            if abs(np.linalg.det(m)) < 1e-9: continue
+            w = np.linalg.solve(m, np.stack([x.ravel(), y.ravel(), np.ones(x.size)])); q = w.T @ p; h = q[:, 2] - (a * q[:, 0] + b * q[:, 1] + c)
+            on = (w > -0.06).all(0) & (((q[:, :2] - middle[:2]) / half[:2]) ** 2).sum(1).__lt__(1); band = np.clip((h - RIBBON[0]) / 0.0015, 0, 1) * np.clip((RIBBON[1] - h) / 0.0015, 0, 1)
+            into = ribbon[y0:y1 + 1, x0:x1 + 1]; np.maximum(into, (band * on).reshape(x.shape), out=into)
+        cloth = Image.open(source).convert('RGB').resize((n, n), Image.LANCZOS); soft = np.asarray(cloth.filter(ImageFilter.GaussianBlur(7)), np.float32) / 255; fine = np.asarray(cloth, np.float32) / 255
+        light = (soft * 0.88 + fine * 0.12).mean(2, keepdims=True); grain = np.random.default_rng(7).normal(0, 0.012, (n, n, 1))
+        a_ = (light + grain) * np.asarray(tint, np.float32); silk = (0.36 + 0.05 * np.sin(np.arange(n) * 1.9)[None, :, None]) * light * np.asarray(tint, np.float32) + 0.012
+        a_ = a_ * (1 - ribbon[..., None]) + silk * ribbon[..., None]
+        os.makedirs(PICTURES, exist_ok=True); Image.fromarray((np.clip(a_, 0, 1) * 255 + 0.5).astype(np.uint8)).save(path, quality=90)
+        log(name, 'has a ribbon on', round(float(ribbon.mean()) * 100, 1), 'per cent; the crown is', round(float(high.max()), 3), 'high')
+    common.sidecar(path, 'Texture2D', 'CNA.TextureImporter', {'wrapMode': 'Clamp', 'filterMode': 'Linear', 'generateMipmaps': True})
+    return name
+RIBBON = 0.008, 0.04      # From where to where above the brim, in metres.
+
 # The colour of an iris, which multiplies a grey one: those of the pack are as bright as marbles.
 EYES = {'dark': (0.3, 0.19, 0.12), 'brown': (0.52, 0.34, 0.2), 'hazel': (0.68, 0.56, 0.34), 'green': (0.56, 0.68, 0.5), 'blue': (0.5, 0.68, 0.88), 'grey': (0.78, 0.84, 0.88)}
 def eyes(source, colour):
@@ -276,8 +308,7 @@ def under_hat(body, meshes):
     import bmesh, numpy as np
     hat = next((m for m in meshes if 'fedora' in m.name), None); hair = next((m for m in meshes if any(k in m.name for k in ('short0', 'afro0', 'bob0'))), None)
     if hat is None or hair is None: return
-    points = np.array([hat.matrix_world @ v.co for v in hat.data.vertices]); brim = points[points[:, 2] < np.percentile(points[:, 2], 20)]
-    (a, b, c), *_ = np.linalg.lstsq(np.c_[brim[:, 0], brim[:, 1], np.ones(len(brim))], brim[:, 2], rcond=None)      # The brim lies in a plane, tilted when the hat is cocked.
+    _, (a, b, c) = brim(hat)
     bm = bmesh.new(); bm.from_mesh(hair.data); world = hair.matrix_world; gone = []; eye = joint(body, finished(body), 'joint-l-eye')
     for v in bm.verts:
         at = world @ v.co
@@ -561,6 +592,7 @@ def make(person):
             if dyed: tint = person.get('hairTint', (0.3, 0.22, 0.16))
             if 'eyebrow' in source: tint = tuple(round(v * 0.72, 3) for v in tint)
             if os.path.basename(source) == 'brown_eye.png': looks[slot.material.name] = dict(picture=eyes(source, person.get('eyes', 'brown')), holes=False, rough=0.25); continue
+            if 'fedora' in source: looks[slot.material.name] = dict(picture=felt(source, tint, obj), holes=False, folds=None, rough=0.92); continue
             wears = 'clothes' in source and 'fedora' not in source; folds = relief(source) if wears else None
             if short == 'female_elegantsuit01' and person.get('wear'): looks[slot.material.name] = dict(picture=blouse(source, person['wear']), holes=False, folds=folds, rough=0.85); continue
             if short.startswith('shoes') and person.get('shoes'): looks[slot.material.name] = dict(picture=shoes(source, person['shoes']), holes=False, folds=folds, rough=0.45); continue

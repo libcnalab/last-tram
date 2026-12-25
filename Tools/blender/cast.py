@@ -11,7 +11,8 @@ def woman(name, age, skin, wear, hair='waved', hat=None, **more):
 # The colour of their eyes, those of nobody named here being brown: see EYES in people.py.
 LOOKS = dict(Emil='hazel', Marchetti='dark', Nico='dark', Leo='blue', Silas='grey', Hobbs='blue', Petey='green', Clara='brown', Rourke='green', Pike='grey', Ada='blue', Gunman1='brown', Gunman2='hazel', Gunman3='blue', Cop1='hazel', Cop2='grey',
              Man1='blue', Man2='dark', Man3='green', Man4='dark', Man5='grey', Man6='dark', Lady1='blue', Lady2='hazel', Lady3='dark', Lady4='grey')
-def suit(tint, hat=None): return {SUIT: tint, 'fedora01': hat or tuple(v * 0.9 for v in tint), 'fedora_cocked': hat or tuple(v * 0.9 for v in tint)}
+# The cloth of the suits is dark in its picture and the felt of the hats is not: one tint for both made hats like china.
+def suit(tint, hat=None): felt = hat or tuple(round(v * 0.42, 3) for v in tint); return {SUIT: tint, 'fedora01': felt, 'fedora_cocked': felt}
 
 PEOPLE = [
     # Those with a name.

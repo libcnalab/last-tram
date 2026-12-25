@@ -86,9 +86,11 @@ play patrols Scenes/Dev/Patrols.cnascene 300 ''
 played deck blast arrest doctor pump mob patrols
 play loot Scenes/Dev/Loot.cnascene 120 $'60 +U\n64 -U'
 play talk Scenes/Dev/Talk.cnascene 220 $'60 +U\n64 -U'
+play ask Scenes/Dev/Talk.cnascene 460 $'60 +U\n64 -U\n300 +D2\n304 -D2'
+play askcop Scenes/Dev/AskCop.cnascene 460 $'60 +U\n64 -U\n300 +D3\n304 -D3'
 play taxi Scenes/Dev/Taxi.cnascene 900 ''
 play driveby Scenes/Dev/DriveBy.cnascene 300 $'60 +F\n240 -F'
-played loot talk driveby taxi
+played loot talk ask askcop driveby taxi
 play taxiwhole Scenes/Dev/TaxiWhole.cnascene 1200 ''
 play tunneltown Scenes/Dev/TunnelTown.cnascene 3000 ''
 play bridgetown Scenes/Dev/BridgeTown.cnascene 2400 ''
@@ -199,7 +201,10 @@ expect pump "part('Start', 'Car')['fuel'] > 49 and text('HudMoney') == '\$ 95'"
 expect mob "part('Mobster', 'Person')['faction'] == 'Rivals' and part('Mobster 2', 'Person')['faction'] == 'Rivals' and part('Mobster 2', 'Person')['arm'] in ('Pistol', 'Tommy')"
 # A dead man's gun is taken, with what was in it; somebody in the street answers when spoken to; and out of a car one shoots.
 expect loot "part('Emil', 'Person')['arm'] == 'Pistol' and part('Emil', 'Person')['spare'] >= 14 and part('Mobster', 'Person')['arm'] == 'None'"
-expect talk "text('Subtitle').startswith('Passer-by:')"
+expect talk "text('Subtitle').startswith('Passer-by:') and text('HudAsk').startswith('[1]')"
+# Asked for the way, he says it and an arrow points there; an officer who is asked for a gun shows one nothing.
+expect ask "text('Subtitle').startswith('Passer-by:  You want Voss') and text('HudDistance').endswith(' m')"
+expect askcop "text('Subtitle').startswith('Officer:  I shall forget') and text('HudDistance') == ''"
 # A cab in a free ride is hailed.
 expect taxi "text('HudGoal').startswith('A fare:') and part('Start', 'Car')['driver'] == 'Player'"
 expect driveby "part('Mark', 'Person')['health'] < 100 and part('Start', 'Car')['driver'] == 'Player'"

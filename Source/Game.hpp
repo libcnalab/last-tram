@@ -69,6 +69,10 @@ public:
     void rouse(const Vector3& where, Entity& by);
     /** @brief Somebody in the street is spoken to, and answers: a line at the foot of the window. */
     void chat(Person& who, const Person& to);
+    /** @brief Whether whoever has answered waits to be asked something: the number keys are for that then. */
+    [[nodiscard]] bool isAsking() const { return askLeft_ > 0.0f; }
+    /** @brief One asks the way: one of `Talk::kAsk`. The answer puts an arrow to it, unless the story has one up. */
+    void ask(int question);
     /** @brief The owner of a car calls out: one of `Talk::kOwner`. */
     void cry(Person& who, int line);
     /** @brief The road of the country, as the cars there follow it. */
@@ -120,6 +124,14 @@ private:
     std::string answer_, answerSound_;  // What is said back, and its sound, when the one who asked has done.
     float answerIn_ = 0.0f;
     EntityHandle answerer_;
+    float askLeft_ = 0.0f;      // Seconds in which one can still ask something, and what has been asked: -1 for nothing.
+    int asked_ = -1;
+    bool willing_ = false;      // Whether whoever answers will be asked something.
+    bool shown_ = false;        // Whether the arrow is to what somebody in the street has shown one.
+    /** @brief The arrow to the nearest place of that kind, by the door in the street where it is in a room. */
+    void point(int question);
+    /** @brief What can be asked, for as long as it can. */
+    void asking(float elapsed);
     // A cab in a free ride: somebody who hails it, where they want to go, and what that is worth.
     enum class Fare { None, Hailed, Aboard };
     Fare fare_ = Fare::None;

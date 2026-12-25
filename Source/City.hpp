@@ -136,6 +136,11 @@ namespace Talk
     inline constexpr const char* kLaw[] = {"Move along.", "Keep it under forty, and we shall get on.", "I have my eye on you.", "Nothing to see here.", "If you have lost something, the precinct is on Market Street.", "A quiet night is all I ask."};
     inline constexpr const char* kMob[] = {"Walk on, friend.", "You did not see us.", "It is a fine evening. Do not spoil it.", "You are in my light.", "Ask at the Heron. Or better, do not ask."};
     inline constexpr const char* kOwner[] = {"Hey! That is my car!", "Oh no, you do not!", "Get your hands off my car!", "Stop, thief! Stop him!", "All right! Take it! Take it!", "Do not shoot! It is only a car.", "Enough! I have had enough.", "And stay out of it!", "Find yourself another one!", "I shall remember your face, mister!"};
+    inline constexpr const char* kAsk[] = {"Where would I find a doctor?", "Who mends a car about here?", "Where does a man buy a gun?", "Where do I get petrol?"};
+    inline constexpr const char* kWay[] = {"Saint Bride's, on the island, at the north end. They mend you first and ask afterwards.", "You want Voss, on Quay Street, on the island. He mends anything with wheels.", "Not from me, you did not hear it. Harlow's, on the island, round the back of Voss's.", "The nearest pumps? That way. You cannot miss them."};
+    inline constexpr const char* kBeat[] = {"Saint Bride's, on the island. Walk in, if you can walk.", "Voss, on Quay Street. Tell him to look at your brakes as well.", "I shall forget you asked me that. Once.", "The pumps are that way. Pay before you drive off."};
+    inline constexpr const char* kCoat[] = {"Saint Bride's. You may need it sooner than you think.", "Voss, on the island. He does not talk, and nor do you.", "Harlow, behind the garage on the island. Bring money and no names.", "Do I look like a signpost? That way."};
+    inline constexpr const char* kShy[] = {"I have nothing to say to you.", "Do I know you? I think not."};
 }
 
 namespace Cards

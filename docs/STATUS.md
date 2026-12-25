@@ -73,6 +73,10 @@ people walk.
 - **People in the street answer** when one stands before them and presses the key: one says a word first, and they
   say what they know of the town, where the doctor and the gunsmith are, or to be let alone. An officer and a man of
   the mob answer in their own way. Spoken and written; a man's voice and a woman's.
+- **One asks the way**: whoever has answered can be asked for a doctor, a garage, a gun and petrol, with 1 to 4. They say
+  it, an arrow with the metres points to the nearest, and goes when one is there or the story has one of its own. An
+  officer who is asked for a gun shows one nothing. Not on a gamepad yet, which has no keys for it.
+- **Hats of felt**, in the colour of the suit, with a ribbon; they were of a checked cloth and nearly white.
 - **A cab is hailed**: whoever drives one of the Merrow Cab Company in a free ride is waved at from the pavement, takes
   the fare aboard by stopping beside them, is told where to, and is paid by the distance when he stops there.
 - **On the road round the lake** a few cars are about, each keeping to the right, one way or the other.

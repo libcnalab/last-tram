@@ -334,7 +334,10 @@ void Player::arms(Person& personRef, Game* game, const FollowCamera* camera, flo
     for (int i = 0; i < 4; ++i)
     {
         const char* keys[] = {"Arm1", "Arm2", "Arm3", "Arm4"};
-        if (input().wasPressed(keys[i]) && has(arms[i])) { person->take(arms[i]); }
+        if (!input().wasPressed(keys[i])) { continue; }
+        // Before somebody who waits to be asked something the same keys are the questions.
+        if (game != nullptr && game->isAsking()) { game->ask(i); }
+        else if (has(arms[i])) { person->take(arms[i]); }
     }
     const float wheel = input().wheel();
     const int turn = input().wasPressed("NextArm") || wheel > 0.0f ? 1 : input().wasPressed("PrevArm") || wheel < 0.0f ? 3 : 0;

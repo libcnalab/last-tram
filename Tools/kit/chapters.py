@@ -801,6 +801,8 @@ def trials():
     someone(s, 'Gunman1', 'Mobster', (128.9, 0.05, 291.9), 90, faction='Mob', mind='Stand', bounty=True); s.write()
     s, _ = scene('Dev/Talk', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True)
     prefabs.person(s, 'Man1', (128.6, 0.2, 291.9), 90, title='Stranger', mind='Stand'); s.write()
+    s, _ = scene('Dev/AskCop', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True)
+    prefabs.person(s, 'Cop1', (128.6, 0.2, 291.9), 90, title='Stranger', faction='Police', mind='Stand'); s.write()
     # Out of a car one shoots through its own glass: a man who stands before it is hit.
     s, _ = scene('Dev/DriveBy', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='give Tommy 100\nseat Player Start wheel\n')
     car(s, 'Calder', 'Grey', 'Start', (123.0, 289.72), -90); someone(s, 'Man2', 'Mark', (109.0, 0.05, 289.4), -90, faction='Rivals', mind='Stand'); s.write()

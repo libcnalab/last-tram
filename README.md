@@ -102,7 +102,7 @@ The keys are those of the game it takes after, as far as they could be found out
 | Shift; Caps Lock | walk while it is held; walk until it is pressed again |
 | E or Numpad 0 | jump |
 | Q or Ctrl | down on one's heels, and up again |
-| Right mouse button or U | get in, board, use, buy; go in by a door, and out; speak to somebody in the street; take a dead man's gun; held, it forces the door of a car that is shut |
+| Right mouse button or U | get in, board, use, buy; go in by a door, and out; speak to somebody in the street, who can then be asked the way with 1 to 4; take a dead man's gun; held, it forces the door of a car that is shut |
 | Left mouse button or F | fire; a gun that is drawn is aimed where the cross is. In a streetcar and on the elevated too. With the fists or a bat: hold to wind up, let go to strike |
 | Mouse wheel, Page Up, Page Down; 1 2 3 4 | another weapon |
 | L or R | reload |

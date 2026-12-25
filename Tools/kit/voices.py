@@ -27,13 +27,23 @@ TOWN = ['Morning.', 'Have you a light? No? Never mind.', 'Mind the streetcar. It
         'A cab? Drive one yourself. There is always somebody who wants to be somewhere else.', 'My brother went out to Loon Corners. He says the air is free there, and nothing else is.']
 LAW = ['Move along.', 'Keep it under forty, and we shall get on.', 'I have my eye on you.', 'Nothing to see here.', 'If you have lost something, the precinct is on Market Street.', 'A quiet night is all I ask.']
 MOB = ['Walk on, friend.', 'You did not see us.', 'It is a fine evening. Do not spoil it.', 'You are in my light.', 'Ask at the Heron. Or better, do not ask.']
+# What one can ask whoever has answered, in the order of the keys, and what is said to it by somebody in the street, by
+# an officer and by one of the mob. True wherever it is asked: which way it is, the arrow shows.
+ASK = ['Where would I find a doctor?', 'Who mends a car about here?', 'Where does a man buy a gun?', 'Where do I get petrol?']
+WAY = ["Saint Bride's, on the island, at the north end. They mend you first and ask afterwards.", 'You want Voss, on Quay Street, on the island. He mends anything with wheels.',
+       "Not from me, you did not hear it. Harlow's, on the island, round the back of Voss's.", 'The nearest pumps? That way. You cannot miss them.']
+BEAT = ["Saint Bride's, on the island. Walk in, if you can walk.", 'Voss, on Quay Street. Tell him to look at your brakes as well.', 'I shall forget you asked me that. Once.', 'The pumps are that way. Pay before you drive off.']
+COAT = ["Saint Bride's. You may need it sooner than you think.", 'Voss, on the island. He does not talk, and nor do you.', 'Harlow, behind the garage on the island. Bring money and no names.', 'Do I look like a signpost? That way.']
+# Whoever has said one of these does not want to be asked anything.
+SHY = ['I have nothing to say to you.', 'Do I know you? I think not.']
 # Whoever has his car taken from him: he will not have it, 0 to 3; he gives it up, 4 to 6; he has it back, 7 and 8; it is gone, 9.
 OWNER = ['Hey! That is my car!', 'Oh no, you do not!', 'Get your hands off my car!', 'Stop, thief! Stop him!', 'All right! Take it! Take it!',
          'Do not shoot! It is only a car.', 'Enough! I have had enough.', 'And stay out of it!', 'Find yourself another one!', 'I shall remember your face, mister!']
 def chatter():
     """Every one of those lines, spoken. @return For each sound the name it has in a scene, and its file."""
     out = []
-    for letter, who, lines in (('H', 'Emil', HELLO), ('T', 'Passer', TOWN), ('F', 'PasserLady', TOWN), ('L', 'Cop', LAW), ('M', 'Mobster', MOB), ('D', 'Driver', OWNER)):
+    for letter, who, lines in (('H', 'Emil', HELLO), ('T', 'Passer', TOWN), ('F', 'PasserLady', TOWN), ('L', 'Cop', LAW), ('M', 'Mobster', MOB), ('D', 'Driver', OWNER),
+                               ('Q', 'Emil', ASK), ('A', 'Passer', WAY), ('B', 'PasserLady', WAY), ('C', 'Cop', BEAT), ('G', 'Mobster', COAT)):
         for k, words in enumerate(lines): out.append((f'Chat {letter}{k}', say(who, words)[0]))
     return out
 

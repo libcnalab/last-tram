@@ -59,7 +59,8 @@ def header(town, info):
     from . import voices
     quoted = lambda words: '"' + words.replace('\\', '\\\\').replace('"', '\\"') + '"'
     out += ['namespace Talk', '{', '    /** @brief What people in the street say when one speaks to them, and what one says first. Each is a sound of the scene too: "Chat T3". */']
-    for name, lines in (('kHello', voices.HELLO), ('kTown', voices.TOWN), ('kLaw', voices.LAW), ('kMob', voices.MOB), ('kOwner', voices.OWNER)):
+    for name, lines in (('kHello', voices.HELLO), ('kTown', voices.TOWN), ('kLaw', voices.LAW), ('kMob', voices.MOB), ('kOwner', voices.OWNER),
+                        ('kAsk', voices.ASK), ('kWay', voices.WAY), ('kBeat', voices.BEAT), ('kCoat', voices.COAT), ('kShy', voices.SHY)):
         out += [f'    inline constexpr const char* {name}[] = {{' + ', '.join(quoted(words) for words in lines) + '};']
     out += ['}', '']
     from .views import CARDS

@@ -450,13 +450,89 @@ void Game::chat(Person& who, const Person& to)
     answerSound_ = std::string{"Chat "} + (police ? "L" : mob ? "M" : lady ? "F" : "T") + std::to_string(line);
     answerIn_ = 1.4f;
     answerer_ = who.entity().handle();
+    askLeft_ = 0.0f;
+    asked_ = -1;
+    willing_ = true;
+    if (!police && !mob) { for (const char* shy : Talk::kShy) { if (std::string_view{Talk::kTown[line]} == shy) { willing_ = false; } } }
+}
+
+void Game::ask(int question)
+{
+    const Entity* found = world().find(answerer_);
+    Person* who = found != nullptr ? found->get<Person>() : nullptr;
+    if (who == nullptr || who->isDead() || question < 0 || question >= static_cast<int>(std::size(Talk::kAsk))) { return; }
+    const bool police = who->faction == Faction::Police, mob = who->faction == Faction::Mob, lady = found->name().starts_with("Lady");
+    who->stop(8.0f, who->heading());
+    chat_ = std::string{"Emil:  "} + Talk::kAsk[question];
+    chatLeft_ = 2.2f;
+    sound("Chat Q" + std::to_string(question));
+    answer_ = std::string{police ? "Officer:  " : mob ? "Man in a dark coat:  " : "Passer-by:  "} + (police ? Talk::kBeat : mob ? Talk::kCoat : Talk::kWay)[question];
+    answerSound_ = std::string{"Chat "} + (police ? "C" : mob ? "G" : lady ? "B" : "A") + std::to_string(question);
+    answerIn_ = 1.9f;
+    asked_ = question;
+    askLeft_ = 0.0f;
+}
+
+void Game::point(int question)
+{
+    // An officer says nothing about guns, so there is nothing to show.
+    const Entity* teller = world().find(answerer_);
+    const Person* who = teller != nullptr ? teller->get<Person>() : nullptr;
+    const Entity* body = playerBody();
+    if (body == nullptr || who == nullptr || (question == 2 && who->faction == Faction::Police) || (marked_ && !shown_)) { return; }
+    constexpr const char* kKinds[] = {"doctor", "repair", "pistol", "fuel"};
+    const Vector3 here = body->transform().worldPosition();
+    float best = 1.0e9f;
+    Vector3 there;
+    world().each<Service>([&](const Service& one) {
+        const Vector3 at = one.entity().transform().worldPosition();
+        if (one.kind == kKinds[question] && flatDistance(at, here) < best) { best = flatDistance(at, here); there = at; }
+    });
+    if (best > 1.0e8f) { return; }
+    // The rooms lie deep under their houses: one is sent to the door in the street.
+    if (there.y < -20.0f)
+    {
+        const Vector3 room = there;
+        float nearest = 1.0e9f;
+        world().each<Door>([&](const Door& door) {
+            const Vector3 at = door.entity().transform().worldPosition();
+            if (at.y > -20.0f && flatDistance(at, room) < nearest) { nearest = flatDistance(at, room); there = at; }
+        });
+    }
+    marked_ = shown_ = true;
+    markName_.clear();
+    mark_ = there;
+}
+
+void Game::asking(float elapsed)
+{
+    const Entity* body = playerBody();
+    const Entity* found = world().find(answerer_);
+    const Person* who = found != nullptr ? found->get<Person>() : nullptr;
+    askLeft_ = std::max(askLeft_ - elapsed, 0.0f);
+    // Whoever walks away, sits down or is wanted has done with asking.
+    if (body == nullptr || who == nullptr || who->isDead() || !playerActs() || wanted_ > 0 || flatDistance(body->transform().worldPosition(), found->transform().worldPosition()) > 4.0f) { askLeft_ = 0.0f; }
+    std::string lines;
+    for (int i = 0; askLeft_ > 0.0f && i < static_cast<int>(std::size(Talk::kAsk)); ++i)
+    {
+        const std::vector<std::string> keys = input().keysOf("Arm" + std::to_string(i + 1));
+        std::string_view key = keys.empty() ? std::string_view{"-"} : std::string_view{keys.front()};
+        if (key.size() == 2 && key[0] == 'D') { key.remove_prefix(1); }
+        lines.append(i > 0 ? "\n[" : "[").append(key).append("]  ").append(Talk::kAsk[i]);
+    }
+    write("HudAsk", lines);
+    // Who has got there needs no arrow any more; and one the story puts up is not this one.
+    if (shown_ && (!marked_ || !markName_.empty() || fare_ != Fare::None)) { shown_ = false; }
+    if (shown_ && body != nullptr && flatDistance(body->transform().worldPosition(), mark_) < 9.0f) { marked_ = shown_ = false; }
 }
 
 void Game::cry(Person& who, int line)
 {
     chat_ = std::string{"Driver:  "} + Talk::kOwner[line];
     chatLeft_ = 2.6f;
-    answerIn_ = 0.0f;
+    answerIn_ = askLeft_ = 0.0f;
+    asked_ = -1;
+    willing_ = false;
     answerer_ = who.entity().handle();
     const std::string name = "Chat D" + std::to_string(line);
     sound(name);
@@ -1021,9 +1097,12 @@ void Game::show(float elapsed)
             chatLeft_ = 4.4f;
             spoke_ = true;
             sound(answerSound_);
-            if (const Entity* found = world().find(answerer_)) { if (Person* who = found->get<Person>()) { who->speak(2.8f, answerSound_); } }
+            if (const Entity* found = world().find(answerer_)) { if (Person* who = found->get<Person>()) { who->speak(2.8f, answerSound_); if (willing_) { who->stop(9.0f, who->heading()); } } }
+            if (asked_ >= 0) { point(asked_); asked_ = -1; }
+            if (willing_) { askLeft_ = 8.0f; }
         }
     }
+    asking(elapsed);
     // What somebody in the street said stands where the story's lines stand, for a few seconds.
     if (chatLeft_ > 0.0f)
     {
@@ -1264,6 +1343,7 @@ void Game::addLines()
         if (!marked_) { return; }
         markName_ = named(words[0]) != nullptr ? words[0] : std::string{};
         mark_ = placeOf(words[0]);
+        shown_ = false;
     });
     now("unmark", [this](const Words&) { marked_ = false; });
     // Scenes of the story: the player only watches.
