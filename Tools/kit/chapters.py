@@ -834,6 +834,13 @@ def trials():
     # Into a car by its door, and out of it by its door.
     s, _ = scene('Dev/Enter', 'day', at=(128.2, 0.2, 286.2), turn=0, cars=0, walkers=0, police=0.0, freeRide=True)
     car(s, 'Marlow', 'Maroon', 'Start', (129.5, 289.72), -90); s.write()
+    # Whoever sits at the wheel is had out of the car by its door, stands in the street and takes to his heels; one of the
+    # mob does not, and the one beside him does not either.
+    for name, who, faction in (('PullOut', ('Man2',), 'Civilian'), ('PullMob', ('Gunman1', 'Gunman2'), 'Mob')):
+        s, _ = scene('Dev/' + name, 'day', at=(128.2, 0.2, 286.2), turn=0, cars=0, walkers=0, police=0.0, freeRide=True, story=''.join(f'seat Rider{k} Start {seat}\n' for k, seat in zip(range(len(who)), ('wheel', 'beside'))))
+        car(s, 'Marlow', 'Maroon', 'Start', (129.5, 289.72), -90)
+        for k, one in enumerate(who): prefabs.person(s, one, (120.0 + k, 0.2, 293.0), 90, title=f'Rider{k}', mind='Stand', faction=faction)
+        s.write()
     # A car with no wheels left goes nowhere, whatever the foot does.
     s, _ = scene('Dev/NoWheels', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='seat Player Start wheel\nwait 0.5\nunwheel Start\n')
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.write()

@@ -37,7 +37,8 @@ public:
     /** @brief Seats somebody: 0 at the wheel, 1 beside it, 2 behind. */
     void seat(Person& who, int place);
     /** @brief Puts them beside the car, on the side that is free. */
-    void unseat(Person& who);
+    /** @param at Where, instead of beside a door: for somebody who is dragged out of it. */
+    void unseat(Person& who, const std::optional<Vector3>& at = std::nullopt);
     /** @brief Opens a front door, 0 the left and 1 the right one, and lets it fall shut after so many seconds. */
     void swing(int side, float seconds);
     /** @brief How far a front door stands open, from 0 to 1. */

@@ -84,8 +84,47 @@ void Player::walkTo(Car& car)
 {
     boarding_ = car.entity().handle();
     boardFor_ = 0.0f;
+    pulled_ = {};
     boardSide_ = car.sideOf(transform().worldPosition());
     if (Person* person = entity().get<Person>()) { person->crouch(false); person->aim(std::nullopt); }
+}
+
+bool Player::pullsOut(Person& person, Car& from)
+{
+    // Whoever is on his way out already: when he is through the door he stands in the street, and shows what he is made of.
+    if (Entity* held = world().find(pulled_))
+    {
+        Person* out = held->get<Person>();
+        if (out != nullptr && out->isSeated())
+        {
+            if (out->isSliding()) { return true; }
+            from.unseat(*out, pulledTo_);
+            out->shaken();
+            if (out->faction == Faction::Police || out->faction == Faction::Mob) { out->attack(entity()); }
+            else { out->mind = Mind::Flee; out->hear(transform().worldPosition(), nullptr); }
+        }
+        pulled_ = {};
+        return false;
+    }
+    Person* driver = from.atWheel();
+    if (driver == nullptr || driver == &person || driver->isDead()) { return false; }
+    // Out of the door this one stands at, and past him: a pace towards the rear, where the door is not in the way.
+    const Vector3 beside = from.door(boardSide_ == 0) - from.ahead() * 1.25f;
+    const auto ground = raycast(world(), beside + Vector3{0.0f, 1.0f, 0.0f}, {0.0f, -1.0f, 0.0f}, 3.0f, &from.entity());
+    pulledTo_ = ground ? Vector3{beside.x, ground->point.y, beside.z} : beside;
+    pulled_ = driver->entity().handle();
+    from.swing(boardSide_, 1.6f);
+    driver->slideOut(pulledTo_);
+    if (Game* game = theOnly<Game>(world())) { game->crime(2, transform().worldPosition(), "took a car"); }
+    // Those with him do not stay to see who drives on: out by the other door, and at the thief or away.
+    for (Person* rider : from.riders())
+    {
+        if (rider == driver || rider == &person || rider->faction == Faction::Friends) { continue; }
+        from.unseat(*rider, from.door(boardSide_ != 0));
+        if (rider->faction == Faction::Police || rider->faction == Faction::Mob) { rider->attack(entity()); }
+        else { rider->mind = Mind::Flee; rider->hear(transform().worldPosition(), nullptr); }
+    }
+    return true;
 }
 
 bool Player::gettingIn(Person& person, float elapsed)
@@ -105,6 +144,7 @@ bool Player::gettingIn(Person& person, float elapsed)
     const bool there = away < 0.35f || boardFor_ > 1.5f;
     person.go(there ? Vector3{} : normalize(flat(place - here)) * std::clamp(away * 5.0f, 1.2f, runSpeed));
     if (!there || to->leafAt(boardSide_) < 0.65f) { return true; }
+    if (pullsOut(person, *to)) { return true; }
     boarding_ = {};
     getIn(*to);
     return true;

@@ -55,6 +55,8 @@ public:
     void go(const Vector3& velocity) { wish_ = flat(velocity); }
     void face(float heading) { facing_ = heading; }
     [[nodiscard]] float heading() const { return heading_; }
+    /** @brief Staggers, as from a blow, and is none the worse for it. */
+    void shaken() { act("Hit"); }
     /** @brief Whether it says something at the moment. */
     [[nodiscard]] bool isSpeaking() const { return speaking_ > 0.0f; }
     [[nodiscard]] Vector3 chest() const;

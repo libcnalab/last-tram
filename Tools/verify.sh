@@ -226,9 +226,14 @@ play redlight Scenes/Dev/RedLight.cnascene 900 '420 +W'
 play glass Scenes/Dev/Glass.cnascene 120 ''
 play enter Scenes/Dev/Enter.cnascene 80 $'30 +U\n34 -U'
 play entered Scenes/Dev/Enter.cnascene 180 $'30 +U\n34 -U'
+play pullout Scenes/Dev/PullOut.cnascene 300 $'30 +U\n34 -U'
+play pullmob Scenes/Dev/PullMob.cnascene 300 $'30 +U\n34 -U'
 play stepped Scenes/Dev/Enter.cnascene 290 $'30 +U\n34 -U\n200 +U\n204 -U'
 play east Scenes/Dev/East.cnascene 6000 ''
-played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east enter entered stepped
+played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east enter entered stepped pullout pullmob
+# Whoever sat at the wheel is out of the car and gone, and the car is the player's; two of the mob do not run, and make him pay for it.
+expect pullout "part('Start', 'Car')['driver'] == 'Player' and part('Rider0', 'Person')['mind'] == 'Flee' and abs(by['Rider0']['position'][0] - 129.5) + abs(by['Rider0']['position'][2] - 289.7) > 6"
+expect pullmob "part('Rider0', 'Person')['mind'] == 'Attack' and part('Rider1', 'Person')['mind'] == 'Attack' and part('Emil', 'Person')['health'] < 100"
 # Into a car by its door: it stands open while one gets in, and the car is in one piece again when one sits; and out of it the same way.
 expect enter "by['Leaf L']['active'] or any(e['name'] == 'Leaf L' and e['active'] for e in world['entities'])"
 expect entered "part('Start', 'Car')['driver'] == 'Player' and not any(e['name'] in ('Leaf L', 'Leaf R') and e['active'] for e in world['entities'])"

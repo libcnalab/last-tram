@@ -53,6 +53,10 @@ private:
     bool gettingIn(Person& person, float elapsed);
     EntityHandle boarding_;      // The car it is on its way into.
     int boardSide_ = 0;          // By which of its doors.
+    /** @brief Has whoever sits at the wheel out of the car, and those beside him after him. @return Whether that still goes on. */
+    bool pullsOut(Person& person, Car& from);
+    EntityHandle pulled_;        // Whom it has by the collar.
+    Vector3 pulledTo_;
     float boardFor_ = 0.0f;      // Seconds since it set out.
     float leaving_ = 0.0f;       // Seconds until it stands beside the car it gets out of.
     /** @brief What it holds: another weapon, a fresh magazine, away with it; and the shot. @param seated In a car or on a train. */

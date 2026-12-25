@@ -234,15 +234,15 @@ void Car::leaves(float elapsed)
     }
 }
 
-void Car::unseat(Person& who)
+void Car::unseat(Person& who, const std::optional<Vector3>& at)
 {
     const bool wasDriver = who.entity().handle() == wheel_;
     if (wasDriver) { wheel_ = {}; }
     // The driver's side first; the other when a wall is there.
     const Vector3 middle = transform().worldPosition() + Vector3{0.0f, 0.9f, 0.0f};
-    Vector3 place = door(wasDriver);
+    Vector3 place = at.value_or(door(wasDriver));
     const Vector3 way = flat(place - middle);
-    if (raycast(world(), middle, normalize(way), length(way) + 0.3f, &entity())) { place = door(!wasDriver); }
+    if (!at && raycast(world(), middle, normalize(way), length(way) + 0.3f, &entity())) { place = door(!wasDriver); }
     swing(sideOf(place), 0.5f);
     const auto ground = raycast(world(), place + Vector3{0.0f, 1.0f, 0.0f}, {0.0f, -1.0f, 0.0f}, 3.0f, &entity());
     if (ground) { place.y = ground->point.y; }
