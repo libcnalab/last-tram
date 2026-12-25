@@ -6,7 +6,7 @@ the camera are drawn; the road lies on it and the ground is laid up to the road.
 import math, random
 import numpy as np
 from scipy import ndimage
-from . import cards, city, fringe, props, railway, signs
+from . import cards, city, fringe, ground as ground_, meadow, props, railway, signs
 from .city import BLACK, M, SIGNS, board
 from .shapes import Material, Shape
 
@@ -170,23 +170,32 @@ class Country:
         s.grid(ground('forest'), rows, 60.0, inside=(mid, -90000, mid))
         self.save(s, 'Hills')
 
+    def surface(self, s, rows, along):
+        """The road between its shoulders. @param rows Its cross sections. @param along How far along the road each is, in lengths of its picture."""
+        P = np.asarray(rows, float); wide = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[0], axis=0), axis=1))]); wide /= wide[-1]; N = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)); N /= np.linalg.norm(N, axis=2, keepdims=True); N = np.where(N[..., 1:2] < 0, -N, N); pts, nrm, tex = [], [], []
+        for i in range(len(P) - 1):
+            for j in range(P.shape[1] - 1):
+                q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+                if np.cross(P[q[1]] - P[q[0]], P[q[3]] - P[q[0]])[1] < 0: q = q[::-1]
+                for k in (0, 1, 2, 0, 2, 3): pts.append(P[q[k]]); nrm.append(N[q[k]]); tex.append((wide[q[k][1]], along[q[k][0]]))
+        s.soup(Material('road', 'Ground/road', rough=1.0), pts, nrm, tex)
+
     def road(self):
         """The road itself, in pieces of a hundred metres: gravel, with a crown, and shoulders that go down to the ground."""
-        n = len(self.path); step = 20
+        n = len(self.path); step = 20; far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.vstack([self.path, self.path[:1]]), axis=0), axis=1))]); far *= round(far[-1] / ground_.LONG) / far[-1]      # A whole number of pictures goes round the lake.
         for k in range(0, n, step):
             idx = [(k + i) % n for i in range(step + 1)]; s = Shape(); rows = []
             for i in idx:
                 a, b = self.path[i - 1], self.path[(i + 1) % n]; way = (b - a) / np.linalg.norm(b - a); r = np.array((-way[1], way[0])); y = self.level[i]
                 rows.append([(self.path[i, 0] + r[0] * d, y + up, self.path[i, 1] + r[1] * d) for d, up in ((-ROAD / 2 - 2.2, -0.5), (-ROAD / 2, 0.0), (-1.2, 0.07), (1.2, 0.07), (ROAD / 2, 0.0), (ROAD / 2 + 2.2, -0.5))])
-            rows = np.array(rows); s.grid(Material('dirt', 'Ground/dirt', rough=1.0), rows[:, 1:5], 4.0, inside=(SIZE / 2, -9000, SIZE / 2)); s.grid(ground('mud'), rows[:, 0:2], 4.0, inside=(SIZE / 2, -9000, SIZE / 2)); s.grid(ground('mud'), rows[:, 4:6], 4.0, inside=(SIZE / 2, -9000, SIZE / 2))
+            rows = np.array(rows); self.surface(s, rows[:, 1:5], [far[k + i] if k + i <= n else far[-1] + far[k + i - n] for i in range(step + 1)]); s.grid(ground('mud'), rows[:, 0:2], 4.0, inside=(SIZE / 2, -9000, SIZE / 2)); s.grid(ground('mud'), rows[:, 4:6], 4.0, inside=(SIZE / 2, -9000, SIZE / 2))
             self.save(s, f'Road{k // step:03d}')
-        dirt = Material('dirt', 'Ground/dirt', rough=1.0)
         for k, (line, high_, _) in enumerate(self.ways):
             s = Shape(); rows = []
             for i in range(len(line)):
                 a, b = line[max(i - 1, 0)], line[min(i + 1, len(line) - 1)]; way = (b - a) / np.linalg.norm(b - a); r = np.array((-way[1], way[0])); y = high_[i] + 0.01
                 rows.append([(line[i, 0] + r[0] * d, y + up, line[i, 1] + r[1] * d) for d, up in ((-ROAD / 2 - 2.2, -0.5), (-ROAD / 2, 0.0), (-1.2, 0.07), (1.2, 0.07), (ROAD / 2, 0.0), (ROAD / 2 + 2.2, -0.5))])
-            rows = np.array(rows); s.grid(dirt, rows[:, 1:5], 4.0, inside=(SIZE / 2, -9000, SIZE / 2)); s.grid(ground('mud'), rows[:, 0:2], 4.0, inside=(SIZE / 2, -9000, SIZE / 2)); s.grid(ground('mud'), rows[:, 4:6], 4.0, inside=(SIZE / 2, -9000, SIZE / 2))
+            rows = np.array(rows); self.surface(s, rows[:, 1:5], np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]) / ground_.LONG); s.grid(ground('mud'), rows[:, 0:2], 4.0, inside=(SIZE / 2, -9000, SIZE / 2)); s.grid(ground('mud'), rows[:, 4:6], 4.0, inside=(SIZE / 2, -9000, SIZE / 2))
             self.save(s, f'Way{k}')
         # Where the road round the lake comes to the river: beams under it, piles in the water, a rail on either side.
         s = Shape(); wood = M['planks']
@@ -538,6 +547,7 @@ class Country:
 
     def build(self):
         self.ground(); self.road(); self.woods_and_fields(); self.farm(); self.station(); self.village(); self.sawmill(); self.airfield(); self.signal_hill(); self.chapel(); self.quarry(); self.lake_side(); railway.track(self); railway.portals(self); self.fringes = fringe.make(self, CELL, SIDE, PIECE, ROAD); railway.beside(self); self.solid()
+        self.grows = meadow.chart(self, CELL, SIDE, ROAD)
         self.marks['start'] = self.place(9, -0.2); self.marks['sign'] = self.place(0, ROAD / 2 + 2.6); self.marks['car'] = self.place(9, 1.7)      # One stands at the door of the car.
         return self
 

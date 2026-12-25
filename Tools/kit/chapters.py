@@ -1,5 +1,6 @@
 """Chapters three to seven: the Blue Heron, where each begins, and what is done after one leaves by its back door."""
-from . import city, country as lands, prefabs, rooms, story as tales, ui
+import numpy as np
+from . import city, country as lands, meadow, prefabs, rooms, story as tales, ui
 from .play import INFO, camera, car, country, figure, mark, scene
 from .scenes import Asset, Scene
 
@@ -729,6 +730,13 @@ def levelcrossing():
         x, y, z, h = on_rails(rails.crossing + 62.0); prefabs.car(s, 'Marlow', 'Green', INFO['Marlow'], (x, y + 0.35, z), h + 90, title='Stuck')
         x, y, z, h = on_rails(rails.crossing - 40.0); someone(s, 'Man4', 'Tramp', (x, y, z), h, mind='Stand'); s.write()
 
+def wheatfield():
+    """A car stands in the middle of the largest field of wheat; whoever sits in it drives off, and leaves a lane behind."""
+    from scipy import ndimage
+    land = lands.make(); grown = np.array([[one == 'h' for one in row] for row in land.grows], float); j, i = np.unravel_index((ndimage.uniform_filter(grown, 9) + ndimage.uniform_filter(grown, (3, 25))).argmax(), grown.shape)
+    x, z = ((k + 0.5) * meadow.PATCH for k in (i, j)); y = land.height(x, z) + 0.3; x, z = x + lands.OX, z + lands.OZ
+    s, _ = country('Dev/Wheat', 'day', (x, y, z + 3.0, 0), story='seat Player Plough wheel\n'); prefabs.car(s, 'Calder', 'Grey', INFO['Calder'], (x, y + 0.3, z), -90, title='Plough'); s.write()
+
 def carshot():
     """A scene to try what a car is worth against a gun: one sits at the wheel, and the car is hit sixteen times.
 
@@ -867,7 +875,7 @@ def trials():
 
 def make():
     trials()
-    carshot(); tramshot(); railshow(); levelcrossing(); gaits(); seats(); tours(); tutorial(); tutorial('Dev/Tutorialwhole', test=True)
+    carshot(); tramshot(); railshow(); levelcrossing(); wheatfield(); gaits(); seats(); tours(); tutorial(); tutorial('Dev/Tutorialwhole', test=True)
     for chapter in TALES: tale(chapter)
     tale(3, test=True)
     for chapter, (talk, hobbs, gift) in BARS.items(): bar(chapter, talk, hobbs, gift); bar(chapter, talk, hobbs, gift, test=True)

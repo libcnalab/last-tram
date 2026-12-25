@@ -33,10 +33,10 @@ it, only slower. More of them are in [`docs/pictures`](docs/pictures).
 | St. Bride's Hospital on the Island | Voss mends cars, and sells petrol |
 | ![A car goes up](docs/pictures/explosion.jpg) | ![The Blue Heron](docs/pictures/blue-heron.jpg) |
 | A car that is shot to pieces goes up | The Blue Heron, where five chapters begin |
-| ![The town by night](docs/pictures/night-town.jpg) | ![In the woods](docs/pictures/wood.jpg) |
-| The town by night | In the woods by Loon Lake |
-| ![The goods train](docs/pictures/goods-train.jpg) | ![The express](docs/pictures/express.jpg) |
-| The goods train at the crossing on Shore Road | The express comes out of the eastern tunnel |
+| ![The town by night](docs/pictures/night-town.jpg) | ![Through the wheat](docs/pictures/wheat.jpg) |
+| The town by night | Through the wheat |
+| ![In the woods](docs/pictures/wood.jpg) | ![The crossing on Shore Road](docs/pictures/goods-train.jpg) |
+| In the woods by Loon Lake | The goods train at the crossing on Shore Road |
 | ![Loon Corners](docs/pictures/village.jpg) | ![The flying club](docs/pictures/airfield.jpg) |
 | Loon Corners, on Shore Road | The Merrow Flying Club |
 | ![A free ride is set up](docs/pictures/free-ride.jpg) | ![The lake country](docs/pictures/map-of-the-country.jpg) |

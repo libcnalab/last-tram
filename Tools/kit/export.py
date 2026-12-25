@@ -67,7 +67,7 @@ def header(town, info):
 def country(land):
     from . import country as lands_; lands_ox, lands_oz = lands_.OX, lands_.OZ
     """The road of the country, for the cars that the game drives there: every other point of it."""
-    from . import railway; rails = land.rails; ends = (railway.MOUTHS[0] - 48.0, railway.MOUTHS[1] + 48.0); stations = list(np.arange(ends[0], ends[1], 6.0)) + [ends[1]]
+    from . import meadow, railway; rails = land.rails; ends = (railway.MOUTHS[0] - 48.0, railway.MOUTHS[1] + 48.0); stations = list(np.arange(ends[0], ends[1], 6.0)) + [ends[1]]
     out = ['// Written by Tools/make.py from Tools/kit/country.py: the road north of Port Merrow. Do not change it here.', '#pragma once', '', 'namespace Country', '{',
            '    inline constexpr float kRoad[][3] = {' + ', '.join(f'{{{x + lands_ox:.1f}f, {land.level[i] + 0.1:.2f}f, {z + lands_oz:.1f}f}}' for i, (x, z) in enumerate(land.path) if i % 2 == 0) + '};',
            '    /** @brief The roads from the town to that one, each from where a street of the town ends to where it joins: all their points one after another, and how many each has. */',
@@ -78,5 +78,8 @@ def country(land):
            '    /** @brief How far along it the two tunnels end, and where Shore Road goes over it. */', f'    inline constexpr float kMouths[] = {{{railway.MOUTHS[0] - ends[0]:.1f}f, {railway.MOUTHS[1] - ends[0]:.1f}f}}, kLevelCrossing = {rails.crossing - ends[0]:.1f}f;',
            '    /** @brief The trains: how long each is, how fast it goes, when it is first at the end of the line, and whether it goes east; and after how many seconds each comes again. */',
            '    struct Train { const char* name; float length, speed, first; bool east; };', '    inline constexpr Train kTrains[] = {' + ', '.join(f'{{"{name}", {railway.places(cars)[1]:.1f}f, {speed:.1f}f, {first:.1f}f, {str(east).lower()}}}' for name, cars, speed, first, east in railway.TRAINS) + '};',
-           f'    inline constexpr float kTrainsEvery = {railway.EVERY:.1f}f;', '}', '']
+           f'    inline constexpr float kTrainsEvery = {railway.EVERY:.1f}f;',
+           '    /** @brief What grows out there, in squares: rows from north to south, each a letter and how often it comes. g grass, h wheat, f what is under trees, r reeds, a point nothing. */',
+           '    inline constexpr const char* kGrows[] = {', *(f'        "{row}",' for row in meadow.packed(land.grows)), '    };',
+           '    /** @brief The north-western corner of that, and how wide a square is. */', f'    inline constexpr float kGrowsFrom[] = {{{lands_ox:.1f}f, {lands_oz:.1f}f}}, kGrowsSide = {meadow.PATCH:.1f}f;', '}', '']
     write_if_new(ROOT / 'Source' / 'Country.hpp', '\n'.join(out))

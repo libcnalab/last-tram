@@ -241,6 +241,10 @@ def land_scene():
     for k, ((x, y, z, heading), who, idle) in enumerate(land.folk): prefabs.person(s, who, (x, y + 0.12, z), heading, parent=folk, title=f'Countryman {k}', mind='Stand', idle=idle)
     for k, ((x, y, z, heading), (dx, dy, dz), who) in enumerate(land.walkers): prefabs.person(s, who, (x, y + 0.12, z), heading, parent=folk, title=f'Walker {k}', mind='Pace', paceTo=[round(dx, 2), 0.0, round(dz, 2)])
     trains(s, land)
+    # What grows, blade by blade: a square of patches that the game sets out round whoever looks.
+    names = {'grass': 'MeadowGrass', 'flowers': 'MeadowFlowers', 'wheat': 'MeadowWheat', 'fern': 'MeadowFern', 'reeds': 'MeadowReeds', 'laid': 'MeadowLaid'}
+    field = s.add('Meadow', G_Meadow={key: Asset(f'Models/Props/{name}.glb') for key, name in names.items()})
+    for k in range(13 * 13): s.add(f'Patch {k}', (0, -80, 0), parent=field, ModelRenderer={'model': Asset('Models/Props/MeadowGrass.glb'), 'castShadows': False})
     for k, (x, y, z) in enumerate(land.lights): s.add(f'Beacon {k}', (x, y, z), Light={'kind': 'Point', 'color': [255, 236, 190, 255], 'intensity': 5.0, 'range': 60.0, 'drawDistance': 1500.0})
     s.write()
 

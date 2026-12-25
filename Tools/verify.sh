@@ -234,7 +234,8 @@ play east Scenes/Dev/East.cnascene 6000 ''
 play waits Scenes/Dev/Crossing.cnascene 960 ''
 play goes Scenes/Dev/Crossing.cnascene 2100 ''
 play sunday Scenes/Dev/NoTrain.cnascene 960 ''
-played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east waits goes sunday enter entered stepped pullout pullmob
+play wheat Scenes/Dev/Wheat.cnascene 200 $'30 +W\n190 -W'
+played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east waits goes sunday wheat enter entered stepped pullout pullmob
 # Whoever sat at the wheel is out of the car and gone, and the car is the player's; two of the mob do not run, and make him pay for it.
 expect pullout "part('Start', 'Car')['driver'] == 'Player' and part('Rider0', 'Person')['mind'] == 'Flee' and abs(by['Rider0']['position'][0] - 129.5) + abs(by['Rider0']['position'][2] - 289.7) > 6"
 expect pullmob "part('Rider0', 'Person')['mind'] == 'Attack' and part('Rider1', 'Person')['mind'] == 'Attack' and part('Emil', 'Person')['health'] < 100"
@@ -247,6 +248,8 @@ expect stepped "part('Start', 'Car')['driver'] == 'None' and 285 < by['Emil']['p
 expect waits "9.5 < flat('Waits', 'Level Crossing') < 17 and abs(part('Waits', 'Car')['health'] - 100) < 1 and by['Level Crossing']['components']['LastTram.LevelCrossing'] is not None and flat('Goods 2', 'Level Crossing') < 40"
 expect goes "flat('Waits', 'Level Crossing') > 40 and part('Waits', 'Car')['health'] > 99 and part('Tramp', 'Person')['health'] <= 0 and part('Stuck', 'Car')['health'] < 60"
 expect sunday "flat('Waits', 'Level Crossing') > 25 and by['Goods 0']['position'][1] < -50 and part('Tramp', 'Person')['health'] > 0 and part('Stuck', 'Car')['health'] > 99"
+# Wheat stands all round the car, and lies where it has gone.
+expect wheat "len([e for e in world['entities'] if e['name'].startswith('Patch ') and e['active'] and e['scale'][1] > 0.9]) > 25 and len([e for e in world['entities'] if e['name'].startswith('Patch ') and e['active'] and e['components']['CNA.ModelRenderer']['model'] == by['Meadow']['components']['LastTram.Meadow']['laid'] and (e['position'][0] - by['Plough']['position'][0]) ** 2 + (e['position'][2] - by['Plough']['position'][2]) ** 2 < 300]) >= 3"
 # East of the channel, where no two blocks are as wide: after a hundred seconds every car that drives is on a street,
 # and everybody on foot is on a street or its pavement, none in the middle of a block.
 expect east "$(python3 -B "$root/Tools/on_streets.py" "$work/east.json")"

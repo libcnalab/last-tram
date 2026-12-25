@@ -102,6 +102,10 @@ people walk.
 - **Trees that look like trees.** Firs have whorls of boughs with needles, where they were rings of cones. From
   seventy metres on, a tree is two cards that cross, with its own likeness on them; so are the woods, which are mixed
   now and take a fifth of the space on disk they took.
+- **Things grow out there**: grass with flowers in it, wheat that comes up to one's chest, ferns under the trees and
+  reeds by the water, blade by blade for twenty metres round whoever looks. Where a car goes through a field the
+  wheat lies, the way it went.
+- **The country road has ruts**, four of them, stones between them and weeds along its middle.
 - **The night has a sky of its own**: a moon where the light of the night comes from, stars, the Milky Way, thin
   clouds. There was a photograph, with trees taller than the houses round its horizon.
 - **Matt things are matt.** A grey film lay on everything rough, most of all on roads and leaves seen at a low angle.
