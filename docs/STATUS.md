@@ -156,6 +156,8 @@ people walk.
   stone quarry beside them, all on the map.
 - **Fifteen minutes of keys at random**, by day, by night and in the country, without a crash, an error or anybody
   fallen out of the world: `Tools/soak.sh`.
+- **Packages** for Linux and Windows, by `Tools/package.sh`: unpacked in another place, both start and draw the same
+  street, the one for Windows in Wine.
 - **A game for Windows**: built on Linux with MinGW-w64 and run in Wine, where it draws the town as on Linux (see the
   README); and once on Windows 10 in VirtualBox, where it starts, finds no usable Direct3D 9, goes on with the
   software renderer and draws the street. Not yet run on a Windows machine with a graphics card.

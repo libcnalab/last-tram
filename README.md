@@ -68,6 +68,11 @@ It needs the game SDK of CNA Studio (`cmake --build build --target cna-game-sdk`
 
 Or open `LastTram.cnaproject` in CNA Studio and press Play.
 
+**To give it to somebody else**, `Tools/package.sh` writes archives to `dist`: `LastTram-linux-x86_64.tar.xz` (125 MB)
+and `LastTram-windows-x64.zip` (158 MB), each a directory that runs where it is unpacked, with its libraries, the keys in
+`README.txt`, the licences, and on Linux a script that puts the game into the menu of the desktop; and the web page.
+The one for Linux wants a system not older than Ubuntu 24.04 or Debian 13. Neither is signed.
+
 **For Windows** the game is made on Linux with MinGW-w64, against the SDK that `cna-game-sdk-windows` writes to
 `build/sdk-windows` in CNA Studio, and is drawn with Direct3D 9:
 
@@ -77,7 +82,7 @@ Or open `LastTram.cnaproject` in CNA Studio and press Play.
     cmake --install build-probe/windows --prefix DIRECTORY --strip
 
 `DIRECTORY` then holds `LastTram.exe`, its libraries and everything it reads: 246 MB. It was run in Wine 10 on a
-virtual display: a drive through Downtown is the same picture as on Linux, a little warmer, as Direct3D 9 gets the
+virtual display: a street of Downtown is as bright there as on Linux, by day and by night, though Direct3D 9 gets the
 sky's light as one colour from everywhere. On Windows 10 itself it was run once, in VirtualBox, whose graphics have
 no driver: Direct3D 9 refused a texture there, the game went on with the renderer that needs no graphics card, and
 drew the street. On a Windows machine with a graphics card nobody has run it yet.
