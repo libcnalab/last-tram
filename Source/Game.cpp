@@ -1222,7 +1222,7 @@ void Game::addLines()
         const Entity* body = playerBody();
         float best = 1.0e9f;
         for (std::size_t i = 0; i < course_.size() && body != nullptr; ++i) { if (const float away = flatDistance(course_[i], body->transform().worldPosition()); away < best) { best = away; playerAt_ = (i + 1) % course_.size(); } }
-        for (std::size_t i = 1; i < words.size(); ++i) { if (Car* car = carOf(words[i])) { car->follow(course_, true); racers_.push_back(car->entity().handle()); } }
+        for (std::size_t i = 1; i < words.size(); ++i) { if (Car* car = carOf(words[i])) { car->race(course_); racers_.push_back(car->entity().handle()); } }
     });
     now("railway", [this](const Words& words) {
         // railway Seconds: puts the clock the trains of the lake country go by to so many seconds after the first of them.

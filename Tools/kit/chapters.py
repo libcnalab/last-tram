@@ -804,6 +804,13 @@ def trials():
     # Out of a car one shoots through its own glass: a man who stands before it is hit.
     s, _ = scene('Dev/DriveBy', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='give Tommy 100\nseat Player Start wheel\n')
     car(s, 'Calder', 'Grey', 'Start', (123.0, 289.72), -90); someone(s, 'Man2', 'Mark', (109.0, 0.05, 289.4), -90, faction='Rivals', mind='Stand'); s.write()
+    # Who sits beside the driver of a car that chases holds his gun out of it and fires; and so does an officer who was told to.
+    s, _ = scene('Dev/Gunmen', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='seat Player Start wheel\nseat C1 Chaser wheel\nseat C2 Chaser\nchase Chaser Start\n')
+    car(s, 'Calder', 'Grey', 'Start', (123.0, 289.72), -90); car(s, 'Regent', 'Black', 'Chaser', (145.0, 284.5), -90)
+    someone(s, 'Gunman2', 'C1', (145.0, 0.05, 282.0), -90, faction='Rivals'); someone(s, 'Gunman3', 'C2', (146.5, 0.05, 282.0), -90, faction='Rivals', arm='Tommy'); s.write()
+    s, _ = scene('Dev/LawShoots', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='seat Player Start wheel\nseat C1 Law wheel\nseat C2 Law\npatrol Law\nwanted 3\n')
+    car(s, 'Calder', 'Grey', 'Start', (123.0, 289.72), -90); car(s, 'Patrol', 'Black', 'Law', (147.0, 284.5), -90)
+    someone(s, 'Cop1', 'C1', (145.0, 0.05, 282.0), -90, faction='Police', arm='Fists'); someone(s, 'Cop2', 'C2', (146.5, 0.05, 282.0), -90, faction='Police', arm='Fists'); s.write()
     # Whoever sits in a cab in a free ride is hailed by somebody on the pavement.
     s, _ = scene('Dev/Taxi', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=30, police=0.0, freeRide=True, story='seat Player Start wheel\n')
     car(s, 'Cab', 'Yellow', 'Start', (123.0, 289.72), -90); s.write()
@@ -886,6 +893,11 @@ def trials():
     # And one who will not have it: he has the thief out of his car again, and sees him off with his fists.
     s, _ = scene('Dev/PullBack', 'day', at=(128.2, 0.2, 286.2), turn=0, cars=0, walkers=0, police=0.0, freeRide=True, story='seat Rider0 Start wheel\n')
     car(s, 'Marlow', 'Maroon', 'Start', (129.5, 289.72), -90); prefabs.person(s, 'Man2', (120.0, 0.2, 293.0), 90, title='Rider0', mind='Stand', grit=1.0); s.write()
+    # In a race the faster one does not stay behind the slower: it goes past, and neither is the worse for it.
+    land = lands.make(); foot = land.place(6, -6.0); s, _ = scene('Dev/Overtake', 'day', at=(foot[0], foot[1] + 0.3, foot[2]), turn=foot[3], cars=0, walkers=0, police=0.0, story='seat N1 Slow wheel\nseat N2 Quick wheel\nroad Slow 12\nroad Quick 24\nrace 2 Slow Quick\n')
+    for title, model, tint, who, name, i in (('Slow', 'Lark', 'Red', 'Man1', 'N1', 12), ('Quick', 'Comet', 'Silver', 'Gunman1', 'N2', 9)):
+        x, y, z, h = land.place(i, 0.0); prefabs.car(s, model, tint, INFO[model], (x, y + 0.3, z), h, title=title); px, py, pz, ph = land.place(i, 3.4); someone(s, who, name, (px, py, pz), ph)
+    s.write()
     # A car with no wheels left goes nowhere, whatever the foot does.
     s, _ = scene('Dev/NoWheels', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='seat Player Start wheel\nwait 0.5\nunwheel Start\n')
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.write()

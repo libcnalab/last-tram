@@ -88,6 +88,8 @@ public:
     /** @brief Lets it drive along points, one after another: a road in the country. With `round` it begins again at the end. */
     /** @param lane How far to the right of the line it keeps: nothing for one that races, a lane's width for one that meets others. */
     void follow(std::vector<Vector3> trail, bool round, float lane = 0.0f);
+    /** @brief Along such points against others: whoever comes up behind a slower one goes past it. */
+    void race(std::vector<Vector3> trail) { follow(std::move(trail), true); races_ = true; }
     /** @brief Leaves the road it followed and drives on by the streets, as the town's cars do. */
     void joinTown() { trail_.clear(); arrived_ = false; routed_ = false; driver = Driver::Traffic; }
     /** @brief How many of those points it has passed, all rounds together. */
@@ -119,6 +121,7 @@ private:
     Vector3 goal_, lastVelocity_, blow_;  // blow_: what the last step changed about its speed.
     EntityHandle chased_, wheel_;
     float stuck_ = 0.0f, noise_ = 0.0f, horn_ = 0.0f, length_ = 4.4f, volley_ = 0.0f;
+    int burst_ = 0;  // Shots left of the few that he beside the driver fires one after the other.
     /** @brief Somebody of the street gets out of the way: away from @p from, for so long. */
     void scare(Person& one, const Vector3& from, float seconds);
     float held_ = 0.0f;       // Seconds it has stood where it did not mean to: before something that does not move, or against a wall.
@@ -133,6 +136,17 @@ private:
     int passed_ = 0;
     bool round_ = false, limited_ = false;
     float lane_ = 0.0f;
+    int about_ = 0;        // Turning round to one behind it: 1 forward, -1 backwards, 0 for not at all.
+    float aboutTo_ = 1.0f, aboutFor_ = 0.0f, stood_ = 0.0f;
+    Vector3 aboutFrom_;
+    /** @brief Turns round in a street, forward and back again, until it looks along `way`. Whether it is still at it. */
+    bool turnAbout(Vehicle& vehicle, const Vector3& way, float room, float step);
+    bool races_ = false;
+    float pass_ = 0.0f;  // How far to the right of the road's middle it is on its way past another.
+    /** @brief Where on the road it has to be, to the right of its middle, to get past what is before it on a way that leads `along`. */
+    [[nodiscard]] float wayPast(const Vector3& along, const Vector3& middle, float now, const Entity* but = nullptr) const;
+    /** @brief Metres to a wall, a post or anything else that is no car and nobody, before the left and the right of its nose. */
+    [[nodiscard]] std::pair<float, float> clearAhead(float reach) const;
     void explode();
     float fuse_ = 0.0f, burning_ = 0.0f, near_ = 0.0f;  // Seconds until it goes up, seconds it burns on, and seconds those who chase have stood beside their prey.
     bool blown_ = false, dry_ = false, leaking_ = false;  // Gone up; out of petrol; and a hole in the tank, through which the rest runs out.

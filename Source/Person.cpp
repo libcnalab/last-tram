@@ -237,6 +237,7 @@ bool Person::fire(const Vector3& at)
         }
         // A wheel has no collider that would stop a shot: whether one is in the way, before whatever was struck, is
         // asked of every car. A shot that finds a wheel does that and nothing else.
+        if (force >= 1.0f || dice().chance(force))
         {
             const float reach = hit ? before + hit->distance + 0.35f : info.reach;
             bool wheel = false;
@@ -253,9 +254,9 @@ bool Person::fire(const Vector3& at)
         Car* dented = nullptr;
         RailCar* railed = nullptr;
         for (Entity* one = hit->entity; one != nullptr && struck == nullptr && dented == nullptr && railed == nullptr; one = one->parent()) { struck = one->get<Person>(); dented = one->get<Car>(); railed = one->get<RailCar>(); }
-        if (struck != nullptr && struck != this) { struck->hurt(info.damage * (hit->point.y - struck->transform().worldPosition().y > 1.5f ? 2.2f : 1.0f), &entity(), from, {std::nullopt, hit->point}); }
-        else if (dented != nullptr) { dented->hurt(info.damage * 0.25f, &entity()); }
-        else if (railed != nullptr) { railed->hurt(info.damage * 0.6f, &entity()); }
+        if (struck != nullptr && struck != this) { struck->hurt(info.damage * force * (hit->point.y - struck->transform().worldPosition().y > 1.5f ? 2.2f : 1.0f), &entity(), from, {std::nullopt, hit->point}); }
+        else if (dented != nullptr) { dented->hurt(info.damage * force * 0.25f, &entity()); }
+        else if (railed != nullptr) { railed->hurt(info.damage * force * 0.6f, &entity()); }
         if (game != nullptr) { game->spark(hit->point, hit->normal, struck != nullptr); }
     }
     if (game != nullptr) { game->shotFired(from, entity()); }
@@ -425,7 +426,7 @@ void Person::die(const Vector3& from, const Vector3& push, const std::optional<V
     slumps_ = !seated_ || standing_ ? 0.0f : driving_ ? 1.0f : 0.4f;
     aimed_.reset();
     wish_ = {};
-    if (seated_) { seated_ = false; }
+    if (seated_) { lowerGun(); seated_ = false; }
     if (ModelAnimation* animation = entity().get<ModelAnimation>())
     {
         animation->stopOver("Spine");
@@ -472,8 +473,48 @@ void Person::fall(float elapsed)
     wasFor_ = elapsed;
 }
 
+void Person::lowerGun()
+{
+    ModelAnimation* animation = entity().get<ModelAnimation>();
+    if (animation == nullptr || (!over_ && aimAside_ == 0.0f && aimDown_ == 0.0f)) { return; }
+    animation->stopOver(overOn_);
+    for (const char* joint : {"Spine", "Spine1", "RightArm"}) { animation->turnJoint(joint, {}); }
+    over_ = false;
+    overOn_ = "Spine";
+    aimAside_ = aimDown_ = 0.0f;
+    handled_ = 2.0f;  // No wheel is turned so far: the hand finds it again.
+}
+
+void Person::aimSeated(ModelAnimation& animation, float elapsed)
+{
+    const bool holds = aimed_.has_value();
+    if (!holds && !over_ && aimAside_ == 0.0f && aimDown_ == 0.0f) { return; }
+    float aside = 0.0f, down = 0.0f;
+    if (holds)
+    {
+        const Vector3 to = *aimed_ - (transform().worldPosition() + Vector3{0.0f, 1.0f, 0.0f});
+        aside = std::clamp(std::remainder(headingOf(to) - headingOf(rotate(transform().world().rotation, {0.0f, 0.0f, 1.0f})), 2.0f * kPi), -1.8f, 1.8f);
+        down = std::clamp(std::atan2(-to.y, std::max(length(flat(to)), 0.5f)), -0.5f, 0.5f);
+    }
+    if (holds != over_)
+    {
+        over_ = holds;
+        if (holds) { overOn_ = driving_ ? "RightArm" : "Spine"; animation.playOver(overOn_, arm == Arm::Pistol ? "Aim" : "AimLong", true); }
+        else { animation.stopOver(overOn_); }
+    }
+    const float soft = std::min(elapsed * 9.0f, 1.0f);
+    aimAside_ += (aside - aimAside_) * soft;
+    aimDown_ += (down - aimDown_) * soft;
+    if (!holds && std::fabs(aimAside_) < 0.01f && std::fabs(aimDown_) < 0.01f) { lowerGun(); return; }
+    const auto turn = [this](float share) { return combine(axisAngle({1.0f, 0.0f, 0.0f}, aimDown_ * share), axisAngle({0.0f, 1.0f, 0.0f}, aimAside_ * share)); };
+    if (driving_) { animation.turnJoint("RightArm", turn(1.0f)); return; }
+    animation.turnJoint("Spine", turn(0.5f));
+    animation.turnJoint("Spine1", turn(0.5f));
+}
+
 void Person::sitIn(Entity& seat, bool driving, bool stands)
 {
+    lowerGun();
     crouch(false);
     seated_ = true;
     driving_ = driving;
@@ -521,6 +562,8 @@ void Person::walkIn(Entity& car, const Vector3& at, float halfWidth, float halfL
 
 void Person::standUp(const Vector3& at, float heading)
 {
+    lowerGun();
+    aimed_.reset();
     seated_ = false;
     inside_ = false;
     slide_ = 0.0f;
@@ -1012,6 +1055,7 @@ void Person::show(float elapsed)
             follow("LeftArm", turned);
             follow("RightArm", -turned);
         }
+        aimSeated(*animation, elapsed);
         return;
     }
     if (handled_ != 0.0f) { handled_ = 0.0f; animation->turnJoint("LeftArm", {}); animation->turnJoint("RightArm", {}); }

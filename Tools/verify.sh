@@ -264,12 +264,21 @@ play yard Scenes/Dev/Yard.cnascene 300 ''
 play herd Scenes/Dev/Herd.cnascene 420 ''
 play fenced Scenes/Dev/Fenced.cnascene 420 '20 +W'
 play fence Scenes/Dev/Fence.cnascene 420 '30 +W'
-played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east waits goes sunday wheat flock landed yard herd fenced fence dry rain shower enter entered stepped pullout pullmob pullback wonback gotaway
+play gunmen Scenes/Dev/Gunmen.cnascene 600 ''
+play lawshoots Scenes/Dev/LawShoots.cnascene 600 ''
+play overtake Scenes/Dev/Overtake.cnascene 900 ''
+played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east waits goes sunday wheat flock landed yard herd fenced fence gunmen lawshoots overtake dry rain shower enter entered stepped pullout pullmob pullback wonback gotaway
 # Beasts: all pigeons of a flock go up when somebody runs at them, and are down again when he has gone; the dog of the farm
 # comes to see who it is; and cows run from a shot, but not out of their pasture.
 expect flock "sum(by[f'Pigeon 0 {k}']['position'][1] > 3 for k in range(8)) == 8 and all(by[f'Pigeon 1 {k}']['position'][1] < 1 for k in range(8))"
 expect landed "sum(by[f'Pigeon 0 {k}']['position'][1] < 0.5 for k in range(8)) == 8 and flat('Emil', 'Pigeon 0 0') > 9"
 expect yard "flat('Emil', 'Dog 0') < 3"
+# A car that begins with its back to whom it is after turns round between the houses, goes past what is parked there
+# and comes up to them; he who sits beside its driver fires on the way, and so does an officer who was told to.
+expect gunmen "part('Start', 'Car')['health'] < 100 and part('Chaser', 'Car')['health'] > 80 and flat('Chaser', 'Start') < 12"
+expect lawshoots "part('C2', 'Person')['arm'] == 'Pistol' and part('Start', 'Car')['health'] < 100 and part('Law', 'Car')['health'] > 80 and flat('Law', 'Start') < 12"
+# Who races goes past a slower car, and neither is the worse for it.
+expect overtake "by['Quick']['position'][2] - by['Slow']['position'][2] > 60 and part('Quick', 'Car')['health'] == 100 and part('Slow', 'Car')['health'] == 100"
 # A fence stops whoever walks; a car takes one span of it out, whose post stands, and goes on inside.
 expect fenced "by['Emil']['position'][0] < 1155 and not [e for e in world['entities'] if e['name'] == 'Splinter']"
 expect fence "by['Rammer']['position'][2] < -730 and len([e for e in world['entities'] if e['name'] == 'Splinter']) == 4"

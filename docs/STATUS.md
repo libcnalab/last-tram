@@ -121,6 +121,11 @@ people walk.
 - **Trees give shade.** Their leaves are pictures with holes, which cast no shadow, and under a full crown lay that of
   bare boughs. Each kind has a solid shape beside it now that is never seen and casts for it (`cards.shade`).
 - **One green for the grass and for what it stands on**, and the fields' borders and the weeds in the road of the same.
+- **Shooting out of cars**: he who sits beside the driver of a car that chases holds his gun out to where he aims, a few
+  rounds at a time, and what he fires goes where it goes: into tin, glass, a tyre, or past it. Officers do so when they
+  have been told to shoot.
+- **Cars that chase** turn round in three moves where there is no room for a bow, slow down for it, and go round parked
+  cars and the posts of the elevated. In a race the faster one goes past the slower.
 - **Rain that wets the streets.** Wet stones are dark and mirror what stands over them: lit windows, lamps, signals and
   cars, drawn out into streaks, and strongest where water stands. Drops strike the ground, it thunders, no stars are
   out, and tyres hold a third less. It rains in the chapters of the last nights; for a free ride one chooses **FAIR,
@@ -287,8 +292,6 @@ people walk.
 - Boats one can board; and whoever falls into the river is fished out, he does not swim.
 - Names for the three who can play: they are One, Two and Three. And nothing in the story itself is timed.
 - Whatever else the options of the other game hold: only miles or kilometres and the subtitles could be found out.
-- Cars that pass one another: in the race, one that comes up behind a slower car stays behind it.
-- People in cars other than at the wheel shooting from them.
 - A small map in a corner while one drives; the map is a sheet that one unfolds. No map of the country.
 
 ## How it looks beside what it takes after

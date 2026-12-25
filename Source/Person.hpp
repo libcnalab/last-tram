@@ -32,6 +32,8 @@ public:
     std::string idle = "Idle";
     float accuracy = 0.45f;  ///< 0 hits nothing, 1 hits what it aims at.
     float sight = 38.0f;     ///< Metres.
+    /** @brief How much of a gun's harm its shots do, and how often they find a wheel: less for those who fire from a car that chases, or no chase would last. */
+    float force = 1.0f;
     float apart_ = 0.0f;        // Seconds its leader has been on another floor than it.
     /** @brief Turns its head to whom it has a reason to look at, and has it blink. */
     void lookAbout(ModelAnimation& animation, float elapsed);
@@ -184,6 +186,11 @@ private:
     Arm shown_ = Arm::None;
     int loaded_ = 0;
     float handled_ = 0.0f;   // How far its arms follow the wheel of a car.
+    /** @brief Somebody who sits holds his gun out to where he aims: with his back turned to it, or, at a wheel, the one arm. */
+    void aimSeated(ModelAnimation& animation, float elapsed);
+    void lowerGun();
+    const char* overOn_ = "Spine";
+    float aimAside_ = 0.0f, aimDown_ = 0.0f;
     float ready_ = 0.0f, reloading_ = 0.0f, flash_ = 0.0f, dead_ = 0.0f, acting_ = 0.0f, speaking_ = 0.0f;
     bool gesturing_ = false, mouthing_ = false, crouched_ = false, standing_ = false, inside_ = false;
     float aisleWide_ = 0.6f, aisleLong_ = 4.0f, turnedIn_ = 0.0f;

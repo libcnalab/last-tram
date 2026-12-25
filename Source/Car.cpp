@@ -351,6 +351,8 @@ void Car::route(const Roads::Crossing& from, int way, float begin)
 void Car::follow(std::vector<Vector3> trail, bool round, float lane)
 {
     lane_ = lane;
+    races_ = false;
+    pass_ = 0.0f;
     trail_ = std::move(trail);
     round_ = round;
     passed_ = 0;
@@ -381,6 +383,69 @@ float Car::roomAhead(float reach, bool& left) const
     return room;
 }
 
+bool Car::turnAbout(Vehicle& vehicle, const Vector3& way, float room, float step)
+{
+    const Vector3 here = transform().worldPosition(), f = ahead(), r{-f.z, 0.0f, f.x};
+    const float along = dot(way, f), now = vehicle.speed();
+    if (about_ == 0)
+    {
+        if (along > -0.25f) { return false; }
+        about_ = 1;
+        aboutTo_ = dot(way, r) >= 0.0f ? 1.0f : -1.0f;
+        aboutFor_ = stood_ = 0.0f;
+        aboutFrom_ = here;
+    }
+    aboutFor_ += step;
+    if (along > 0.75f || aboutFor_ > 14.0f) { about_ = 0; return false; }
+    // Forward with the wheel hard over until something is before it, back with it the other way, and so on: each time
+    // the nose comes round some more.
+    stood_ = std::fabs(now) < 0.3f ? stood_ + step : 0.0f;
+    const auto [onLeft, onRight] = clearAhead(length_ * 0.5f + 2.2f + std::max(now, 0.0f) * 0.5f);
+    const bool ends = about_ > 0 ? std::min(onLeft, onRight) < length_ * 0.5f + 0.9f + std::max(now, 0.0f) * 0.35f || room < 1.0f || stood_ > 0.7f
+                                 : flatDistance(here, aboutFrom_) > 6.0f || stood_ > 0.7f;
+    if (ends) { about_ = -about_; aboutFrom_ = here; stood_ = 0.0f; }
+    vehicle.handBrake = 0.0f;
+    // On until it stands, before it goes the other way.
+    if (now * static_cast<float>(about_) < -0.4f) { vehicle.throttle = 0.0f; vehicle.brake = 1.0f; vehicle.steering = aboutTo_ * static_cast<float>(about_); return true; }
+    vehicle.brake = 0.0f;
+    vehicle.steering = aboutTo_ * static_cast<float>(about_);
+    vehicle.throttle = about_ > 0 ? (now < 5.5f ? 0.8f : 0.0f) : (now > -4.5f ? -0.9f : 0.0f);
+    return true;
+}
+
+std::pair<float, float> Car::clearAhead(float reach) const
+{
+    const Vector3 f = ahead(), r{-f.z, 0.0f, f.x}, from = transform().worldPosition() + Vector3{0.0f, 0.7f, 0.0f};
+    const auto free = [&](float aside) {
+        const auto hit = raycast(world(), from + r * aside, f, reach, &entity());
+        if (!hit) { return reach; }
+        for (const Entity* one = hit->entity; one != nullptr; one = one->parent()) { if (one->get<Car>() != nullptr || one->get<Person>() != nullptr) { return reach; } }
+        return hit->normal.y > 0.6f ? reach : hit->distance;  // A rise in the road is no wall.
+    };
+    return {free(-0.85f), free(0.85f)};
+}
+
+float Car::wayPast(const Vector3& along, const Vector3& middle, float now, const Entity* but) const
+{
+    const Vector3 here = transform().worldPosition(), side{-along.z, 0.0f, along.x};
+    float nearest = 1.0e9f, past = 0.0f;
+    world().each<Car>([&](const Car& other) {
+        if (&other == this || &other.entity() == but) { return; }
+        const Vector3 there = other.transform().worldPosition(), to = there - here;
+        const float before = dot(to, along), long_ = (length_ + other.length_) * 0.5f;
+        if (std::fabs(to.y) > 3.0f || std::fabs(dot(to, side)) > 5.0f || before < -long_ - 1.0f || before > long_ + 8.0f + now * 1.4f || before > nearest) { return; }
+        const float theirs = dot(other.ahead(), along) * other.speed();
+        if (before > long_ + 6.0f && theirs > now + 0.5f) { return; }  // It draws away.
+        nearest = before;
+        // One that comes the other way is met on the right. One that goes the same way is passed where there is more
+        // road beside it, or on the side one is on already.
+        const float at = dot(there - middle, side);
+        const bool right = theirs < -1.0f || (std::fabs(pass_) > 0.8f ? pass_ > at : at < 0.0f);
+        past = std::clamp(at + (right ? 2.7f : -2.7f), -2.9f, 2.9f);
+    });
+    return past;
+}
+
 void Car::steer(float step)
 {
     Vehicle& vehicle = *entity().get<Vehicle>();
@@ -400,6 +465,22 @@ void Car::steer(float step)
         const float away = flatDistance(target, here);
         wanted = away < 9.0f ? 0.0f : 20.0f;
         routed_ = false;
+        // Round to one who is behind it slowly, or the bow is as wide as the street and ends in a wall; and past what
+        // stands between them: cars, and the posts of the elevated.
+        const Vector3 way = normalize(flat(target - here));
+        wanted *= std::clamp(1.3f - 0.6f * std::acos(std::clamp(dot(way, f), -1.0f, 1.0f)), 0.3f, 1.0f);
+        if (away > 9.0f)
+        {
+            target = here + way * std::min(away, 12.0f);
+            target += Vector3{-way.z, 0.0f, way.x} * wayPast(way, here, now, prey);
+            const float reach = length_ * 0.5f + 3.0f + std::max(now, 0.0f) * 0.8f;
+            const auto [onLeft, onRight] = clearAhead(reach);
+            if (const float least = std::min(onLeft, onRight); least < reach)
+            {
+                target += r * (onLeft < onRight ? 5.0f : -5.0f);
+                wanted = std::min(wanted, std::max(least - length_ * 0.5f, 1.5f) * 1.6f);
+            }
+        }
     }
     else if (!trail_.empty())
     {
@@ -415,6 +496,13 @@ void Car::steer(float step)
         {
             const Vector3 along = normalize(flat(target - trail_[(trailAt_ + trail_.size() - 1) % trail_.size()]));
             target += Vector3{-along.z, 0.0f, along.x} * lane_;
+        }
+        if (races_)
+        {
+            const Vector3 along = normalize(flat(target - trail_[(trailAt_ + trail_.size() - 1) % trail_.size()]));
+            const float past = wayPast(along, target, now);
+            pass_ += std::clamp(past - pass_, -step * 3.5f, step * 3.5f);
+            target += Vector3{-along.z, 0.0f, along.x} * pass_;
         }
         const Vector3 after = trail_[(trailAt_ + 3) % trail_.size()];
         const float bend = std::fabs(std::remainder(headingOf(after - target) - headingOf(target - here), 2.0f * kPi));
@@ -474,6 +562,8 @@ void Car::steer(float step)
     if (hold_ > 0.0f) { wanted = 0.0f; }
     bool left = false;
     const float room = roomAhead(8.0f + now * 2.2f, left);
+    if (direct && wanted > 0.5f) { if (turnAbout(vehicle, normalize(flat(prey->transform().worldPosition() - here)), room, step)) { evade_ = held_ = 0.0f; return; } }
+    else { about_ = 0; }
     const float meant = wanted;
     wanted = std::min(wanted, std::max(room - 2.5f, 0.0f) * 0.8f);
     // A car that stands where it meant to drive, behind a wreck, a car left in the road, another that waits for it, or
@@ -482,7 +572,7 @@ void Car::steer(float step)
     // car nobody sits in that keeps it from there.
     const bool standing = std::fabs(now) < 0.4f && meant > 2.0f && !arrived_ && (!atLight_ || (left && room < 6.0f));
     held_ = standing ? held_ + step : std::max(held_ - step * 2.0f, 0.0f);
-    if (held_ > (left ? 2.5f : 5.0f) && evade_ <= 0.0f)
+    if (held_ > (prey != nullptr ? 1.2f : left ? 2.5f : 5.0f) && evade_ <= 0.0f)
     {
         held_ = jammed_ = 0.0f;
         evade_ = 9.0f;
@@ -773,24 +863,34 @@ void Car::onUpdate(float elapsed)
             source->volume = loud;
         }
     }
-    // Those who are after somebody shoot from the window when they are near enough, if the man beside the driver has a gun.
-    if (driver == Driver::Chase && manned)
+    // Those who are after somebody shoot from the window when they are near enough, if the man beside the driver has a gun;
+    // officers when they have been told to.
+    const Entity* place = childOf(entity(), "Seat2");
+    Person* gunman = place != nullptr && !place->children().empty() ? place->children().front()->get<Person>() : nullptr;
+    if (gunman != nullptr && gunman->faction != Faction::Player && !gunman->isDead())
     {
         volley_ -= elapsed;
-        Entity* prey = world().find(chased_);
-        const Entity* place = childOf(entity(), "Seat2");
-        Person* gunman = place != nullptr && !place->children().empty() ? place->children().front()->get<Person>() : nullptr;
-        if (prey != nullptr && gunman != nullptr && !gunman->isDead() && gunman->arm >= Arm::Pistol && volley_ <= 0.0f && flatDistance(prey->transform().worldPosition(), transform().worldPosition()) < 30.0f)
+        const Entity* prey = manned && (driver == Driver::Chase || (driver == Driver::Police && game != nullptr && game->wanted() >= 3)) ? world().find(chased_) : nullptr;
+        const Vector3 at = prey != nullptr ? prey->transform().worldPosition() : Vector3{};
+        const float away = prey != nullptr ? flatDistance(at, transform().worldPosition()) : 1000.0f;
+        if (away < 40.0f && driver == Driver::Police && gunman->arm < Arm::Pistol) { gunman->take(Arm::Pistol); }
+        if (away < 40.0f && gunman->arm >= Arm::Pistol)
         {
-            volley_ = gunman->arm == Arm::Tommy ? 0.22f : 0.7f;
-            playSound(gunman->entity(), gunman->arm == Arm::Tommy ? "Burst" : "Shot");
-            if (dice().chance(0.45f))
+            // At the windows, not at the wheels.
+            const Vector3 point = at + Vector3{0.0f, prey->get<Car>() != nullptr ? 1.15f : 1.2f, 0.0f};
+            gunman->aim(point);
+            if (volley_ <= 0.0f && away < 30.0f)
             {
-                if (Car* struck = prey->get<Car>()) { struck->hurt(1.3f, &gunman->entity()); }
-                else if (Person* one = prey->get<Person>()) { one->hurt(9.0f, &gunman->entity(), transform().worldPosition()); }
-                if (Game* told = theOnly<Game>(world())) { told->spark(prey->transform().worldPosition() + Vector3{dice().between(-0.8f, 0.8f), dice().between(0.6f, 1.5f), dice().between(-0.8f, 0.8f)}, {0.0f, 1.0f, 0.0f}, false); }
+                // A few one after the other, and then he looks where they went.
+                if (burst_ <= 0) { burst_ = gunman->arm == Arm::Tommy ? 4 + dice().below(4) : 1 + dice().below(2); }
+                gunman->force = 0.2f;
+                const bool fired = gunman->fire(point);
+                gunman->force = 1.0f;  // On his feet he shoots as anybody does.
+                if (fired) { --burst_; }
+                if (burst_ <= 0) { volley_ = gunman->arm == Arm::Tommy ? dice().between(1.0f, 1.9f) : dice().between(0.7f, 1.4f); }
             }
         }
+        else if (gunman->isAiming()) { gunman->aim(std::nullopt); burst_ = 0; }
     }
     // And when they have him standing, they get out and finish it on foot. Those of the town, that is: who chases in a
     // chapter of the story gets out when the story says so.
