@@ -30,6 +30,15 @@ public:
     float accuracy = 0.45f;  ///< 0 hits nothing, 1 hits what it aims at.
     float sight = 38.0f;     ///< Metres.
     float apart_ = 0.0f;        // Seconds its leader has been on another floor than it.
+    /** @brief Turns its head to whom it has a reason to look at, and has it blink. */
+    void lookAbout(ModelAnimation& animation, float elapsed);
+    /** @brief Whom or what it looks at now, or nothing: decided a few times a second. */
+    [[nodiscard]] std::optional<Vector3> regards();
+    std::optional<Vector3> regard_;
+    float gaze_ = 0.0f;         // Seconds until it thinks again of where to look.
+    float glance_ = 0.0f;       // Seconds it still looks at whoever passes; below nought, seconds until it does again.
+    float turnAside_ = 0.0f, turnDown_ = 0.0f;  // How its head is turned, against its shoulders.
+    float blink_ = 1.0f;        // Seconds until it blinks; below nought, since when it does.
     float slide_ = 0.0f;        // Of its way onto a seat or off it: 1 at the beginning, 0 when it is done.
     float slideTurn_ = 0.0f;    // How it stood beside the seat, against the way the seat looks.
     Vector3 slideBy_;           // The place beside the car, as the seat has it.
@@ -46,6 +55,8 @@ public:
     void go(const Vector3& velocity) { wish_ = flat(velocity); }
     void face(float heading) { facing_ = heading; }
     [[nodiscard]] float heading() const { return heading_; }
+    /** @brief Whether it says something at the moment. */
+    [[nodiscard]] bool isSpeaking() const { return speaking_ > 0.0f; }
     [[nodiscard]] Vector3 chest() const;
     /** @brief Whether nothing stands between its eyes and @p point, as far as it sees; @p whom, and a car they sit in, are not in the way. */
     [[nodiscard]] bool sees(const Vector3& point, const Entity* whom) const;

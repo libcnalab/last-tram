@@ -69,6 +69,9 @@ people walk.
   until a garage puts new in.
 - **By night every street lamp has its pool of light on the ground**, as far down the street as one sees, on every
   level of graphics.
+- **People look at each other**: at whoever speaks, at whom they talk to, now and then at whoever passes, and all of
+  them at a gun; an officer keeps an eye on one from farther off, and whoever plays looks where the picture looks.
+  They blink, and the dead have their eyes shut.
 - **A talk in the street is seen over the shoulder** of whoever plays: both are in the picture, and the face of the
   one who answers.
 - **Into a car by its door**: whoever gets in goes to the nearer front door, opens it, stoops onto the seat and lets it

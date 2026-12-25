@@ -201,6 +201,29 @@ def cut(skeleton, world, hips, a, size, loop, in_place, yaw=None, ground=True):
         where = where + t[:, None] * (where[0] - where[-1])
     return local, where
 
+# How a head is held in what is only standing about, talking or going somewhere: (how far bowed on the whole, how much of
+# what it moves about that is kept). Those who were filmed looked at the floor, at the wall, at whoever filmed them: one
+# went his whole way with his head turned aside by sixty degrees, and one who waited had his chin on his chest.
+HEADS = {**dict.fromkeys(('Walk', 'WalkCasual', 'WalkStern', 'WalkLady', 'Quick', 'Run', 'Jog', 'Back', 'Carry'), (2.0, 0.5)), **dict.fromkeys(('Idle', 'Wait', 'Wait2'), (3.0, 0.3)),
+         **dict.fromkeys(('Talk', 'Talk2', 'Argue', 'Phone', 'Smoke'), (0.0, 0.45))}
+def level(skeleton, name, clip):
+    """The same clip with the head held up and looking ahead; what it nods and turns is kept in part, and its tilt as it was."""
+    if name not in HEADS: return clip
+    bowed, keep = HEADS[name]; turns, where = clip; long = len(turns['Head']); line = []; joint = 'Head'
+    while joint in turns: line.append(joint); joint = skeleton.nodes[skeleton.parent[skeleton.index[joint]]]['name']
+    above = R.from_quat(np.tile(skeleton.above(line[-1])[0].as_quat(), (long, 1)))
+    chest = None
+    for one in line[:0:-1]:
+        above = above * R.from_quat(turns[one])
+        if one == 'Spine1': chest = (above * skeleton.rest('Spine1').inv()).apply([0.0, 0.0, 1.0])      # Ahead is where the chest looks: somebody who waits may turn round altogether.
+    head = above * R.from_quat(turns['Head']); way = (head * skeleton.rest('Head').inv()).apply([0.0, 0.0, 1.0])
+    aside, down = np.unwrap(np.arctan2(way[:, 0], way[:, 2])), np.arctan2(-way[:, 1], np.hypot(way[:, 0], way[:, 2]))
+    look = lambda y, x: R.from_euler('yx', np.stack([y, x], 1))
+    front = np.unwrap(np.arctan2(chest[:, 0], chest[:, 2])); over = np.angle(np.exp(1j * (aside - front))); usual = np.angle(np.exp(1j * over).mean())
+    wanted = look(front + np.angle(np.exp(1j * (over - usual))) * keep, np.radians(bowed) + (down - down.mean()) * keep)
+    print(f'{name}: the head was turned by {np.degrees(usual):.0f} against the chest and bowed by {np.degrees(down.mean()):.0f} degrees, at most {np.degrees(down.max()):.0f}')
+    return {**turns, 'Head': unroll((above.inv() * wanted * look(aside, down).inv() * head).as_quat())}, where
+
 def write(skeleton, clips, speeds):
     """One .glb: the skeleton, a triangle that hangs on it so that it is a model, and all the animations."""
     doc = skeleton.doc; blob = bytearray(skeleton.blob[:doc['buffers'][0]['byteLength']])
@@ -329,6 +352,10 @@ def main(whole):
         t = np.arange(2 * RATE + 1) / RATE; open_ = np.maximum(np.sin(2 * np.pi * 3.5 * t), 0.0) ** 0.8 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.5 * t + 0.6) ** 2) * np.radians(7.5)
         above = skeleton.above('Jaw')[0]; rest = skeleton.rest('Jaw')
         clips['Speak'] = ({'Jaw': unroll(np.array([(above.inv() * R.from_euler('x', angle) * rest).as_quat() for angle in open_]))}, None)
+    # Eyes that stay shut, of those who will not open them again. (A blink the game does by itself: it is too quick to be blended.)
+    if 'Lids' in skeleton.index:
+        above = skeleton.above('Lids')[0]; rest = skeleton.rest('Lids')
+        clips['Shut'] = ({'Lids': unroll(np.array([(above.inv() * R.from_euler('x', np.radians(46)) * rest).as_quat() for _ in range(RATE)]))}, None)
     if '--test' in sys.argv:
         still = {name: R.from_quat(np.tile(skeleton.rest(name).as_quat(), (20, 1))) for name in MOVED}; where = np.tile(skeleton.at('Hips'), (20, 1))
         clips['Rest'] = locals_of(skeleton, still, where)
@@ -337,5 +364,6 @@ def main(whole):
         for name, trial in WHOLE.items():
             if not (SOURCE / f'{trial}.bvh').exists(): print('missing', trial); continue
             world, hips = retarget(skeleton, trial); size = min(len(hips) - 2, 40 * RATE); clips['Raw' + name] = cut(skeleton, world, hips, 0, size, False, False); print(f'Raw{name}: {trial}, {size / RATE:.1f} s')
+    clips = {name: level(skeleton, name, clip) for name, clip in clips.items()}
     write(skeleton, clips, speeds)
 main('--whole' in sys.argv)

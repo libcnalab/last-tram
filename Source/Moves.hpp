@@ -46,4 +46,5 @@ inline constexpr MoveInfo kMoves[] = {
     {"Hit", 0.000f, 0.600f},
     {"Crouch", 0.000f, 2.000f},
     {"Speak", 0.000f, 2.000f},
+    {"Shut", 0.000f, 0.967f},
 };

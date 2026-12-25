@@ -4,8 +4,10 @@
 #include "Rail.hpp"
 
 #include "Car.hpp"
+#include "FollowCamera.hpp"
 #include "Game.hpp"
 #include "Moves.hpp"
+#include "Player.hpp"
 #include "Roads.hpp"
 
 CNA_GAMEPLAY_COMPONENT(Person, "LastTram.Person")
@@ -326,6 +328,8 @@ void Person::die(const Vector3& from)
         const bool behind = dot(flat(from - transform().worldPosition()), aheadOf(heading_)) < 0.0f;
         animation->speed = 1.0f;
         animation->play(behind ? "FallFace" : "FallBack", false);
+        for (const char* joint : {"Neck1", "Head", "Lids"}) { animation->turnJoint(joint, {}); }
+        animation->playOver("Lids", "Shut", true);
     }
     for (const std::unique_ptr<Component>& component : entity().components())
     {
@@ -653,10 +657,91 @@ void Person::move(float elapsed)
     transform().rotation = turned(heading_);
 }
 
+std::optional<Vector3> Person::regards()
+{
+    const Game* game = theOnly<Game>(world());
+    const Player* one = game != nullptr ? game->player() : nullptr;
+    const Person* lead = one != nullptr ? one->entity().get<Person>() : nullptr;
+    const auto eyes = [](const Person& who) { return who.transform().worldPosition() + Vector3{0.0f, who.isSeated() ? 1.05f : who.isCrouched() ? 1.0f : 1.62f, 0.0f}; };
+    // Whoever talks in the street and whom one talks to look at each other.
+    const Entity* partner = game != nullptr ? game->talksWith() : nullptr;
+    if (partner != nullptr && lead != nullptr)
+    {
+        if (this == lead) { if (const Person* other = partner->get<Person>()) { return eyes(*other); } }
+        else if (partner == &entity()) { return eyes(*lead); }
+    }
+    // One listens to whoever speaks, and speaks to whoever is nearest.
+    const Vector3 here = transform().worldPosition();
+    const Person* heard = nullptr;
+    float best = 6.5f;
+    world().each<Person>([&](const Person& other) {
+        if (&other == this || other.isDead() || !(isSpeaking() || other.isSpeaking())) { return; }
+        const float away = length(other.transform().worldPosition() - here);
+        if (away < best) { best = away; heard = &other; }
+    });
+    if (heard != nullptr) { return eyes(*heard); }
+    if (this == lead || lead == nullptr || lead->isDead() || mind == Mind::Attack || mind == Mind::Flee) { return std::nullopt; }
+    // Whoever passes is looked at now and then; an officer keeps an eye on people, and somebody with a gun is looked at by all.
+    const float away = length(lead->transform().worldPosition() - here);
+    const bool armed = lead->arm >= Arm::Pistol && one->isOnFoot();
+    if (away < (faction == Faction::Police ? 13.0f : 5.0f) + (armed ? 6.0f : 0.0f))
+    {
+        glance_ -= 0.2f;
+        if (glance_ < -(armed ? 0.5f : 4.0f)) { glance_ = dice().chance(faction == Faction::Police || armed ? 0.9f : 0.5f) ? dice().between(1.0f, 2.6f) : 0.0f; }
+        if (glance_ > 0.0f) { return eyes(*lead); }
+    }
+    return std::nullopt;
+}
+
+void Person::lookAbout(ModelAnimation& animation, float elapsed)
+{
+    const FollowCamera* camera = theOnly<FollowCamera>(world());
+    // Far off nobody sees where a head is turned, and nobody sees a blink.
+    if (camera == nullptr || length(camera->transform().worldPosition() - transform().worldPosition()) > 22.0f)
+    {
+        if (turnAside_ != 0.0f || turnDown_ != 0.0f) { turnAside_ = turnDown_ = 0.0f; for (const char* joint : {"Neck1", "Head", "Lids"}) { animation.turnJoint(joint, {}); } }
+        return;
+    }
+    gaze_ -= elapsed;
+    if (gaze_ <= 0.0f) { gaze_ = 0.2f; regard_ = regards(); }
+    const float front = headingOf(rotate(transform().world().rotation, {0.0f, 0.0f, 1.0f}));
+    float aside = 0.0f, down = 0.0f;
+    if (regard_)
+    {
+        const Vector3 to = *regard_ - (transform().worldPosition() + Vector3{0.0f, seated_ ? 1.05f : crouched_ ? 1.0f : 1.62f, 0.0f});
+        aside = std::remainder(headingOf(to) - front, 2.0f * kPi);
+        down = std::atan2(-to.y, std::max(length(flat(to)), 0.2f));
+        if (std::fabs(aside) > 2.0f) { aside = down = 0.0f; }  // Behind it: for that one would have to turn round.
+    }
+    else if (faction == Faction::Player && !aimed_ && !inside_ && entity().get<Player>() != nullptr)
+    {
+        // Whoever plays looks where the picture looks, as far as a neck goes; not over his shoulder at the camera.
+        const Game* game = theOnly<Game>(world());
+        aside = game == nullptr || game->playerActs() ? std::remainder(camera->heading() - front, 2.0f * kPi) : 0.0f;
+        if (std::fabs(aside) > 2.2f) { aside = 0.0f; }
+    }
+    const float soft = std::min(elapsed * 6.0f, 1.0f);
+    turnAside_ += (std::clamp(aside, -1.1f, 1.1f) - turnAside_) * soft;
+    turnDown_ += (std::clamp(down, -0.4f, 0.45f) - turnDown_) * soft;
+    const auto turn = [](float share, float sideways, float tilt) {
+        return Studio::multiply(axisAngle({0.0f, 1.0f, 0.0f}, sideways * share), axisAngle({1.0f, 0.0f, 0.0f}, tilt * share));
+    };
+    animation.turnJoint("Neck1", turn(0.35f, turnAside_, turnDown_));
+    animation.turnJoint("Head", turn(0.65f, turnAside_, turnDown_));
+    // A blink: down in less than a tenth of a second and up a little slower, every few seconds.
+    blink_ -= elapsed;
+    if (blink_ < -0.3f) { blink_ = dice().between(1.4f, 5.0f); }
+    const float since = -blink_, shut = since <= 0.0f ? 0.0f : since < 0.08f ? since / 0.08f : since < 0.12f ? 1.0f : std::max(1.0f - (since - 0.12f) / 0.18f, 0.0f);
+    // About the line from eye to eye, which goes round with the head.
+    const Quaternion head = axisAngle({0.0f, 1.0f, 0.0f}, turnAside_);
+    animation.turnJoint("Lids", axisAngle(rotate(head, {1.0f, 0.0f, 0.0f}), 0.8f * shut));
+}
+
 void Person::show(float elapsed)
 {
     ModelAnimation* animation = entity().get<ModelAnimation>();
     if (animation == nullptr) { return; }
+    if (!isDead()) { lookAbout(*animation, elapsed); }
     // What is in the hand.
     if (shown_ != arm)
     {

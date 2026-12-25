@@ -822,6 +822,10 @@ def trials():
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.write()
     # East of the channel no two blocks are as wide: the cars of the town and those on foot keep to the streets there all the same.
     s, _ = scene('Dev/East', 'day', at=(city.street_x(15) + 10.0, 0.2, city.street_z(3) + 9.0), turn=90, cars=14, walkers=12, police=0.0); s.write()
+    # Faces, to be looked at: eyes that blink and heads that turn to whoever speaks.
+    s, _ = scene('Dev/Faces', 'day', at=(140.0, 0.2, 280.0), turn=90, cars=0, walkers=0, police=0.0, story='hold\ncamera "Cam Faces"\nwait 1.9\ntalk Two 4\nwait 4\n')
+    for name, who, x in (('One', 'Clara', 125.0), ('Two', 'Marchetti', 125.75), ('Three', 'Cop1', 126.5)): someone(s, who, name, (x, 0.05, 283.0), 180, mind='Stand')
+    camera(s, 'Cam Faces', (125.75, 1.72, 281.3), (125.75, 1.62, 283.0), 38); s.write()
     # The doors of the other bodies, to be looked at: a roadster, a coupe, a lorry and a car of the police, somebody getting into each.
     s, _ = scene('Dev/DoorShow', 'day', at=(129.0, 0.2, 280.0), turn=0, cars=0, walkers=0, police=0.0, story='hold\ncamera "Cam Doors"\nwait 0.5\n' + ''.join(f'seat Man{k} Show{k} wheel\n' for k in range(1, 5)))
     for k, name in enumerate(('Tolland', 'Lark', 'Hauler', 'Pursuit'), 1):

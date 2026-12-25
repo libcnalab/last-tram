@@ -113,6 +113,20 @@ def under_hat(meshes):
     bmesh.ops.delete(bm, geom=gone, context='VERTS'); bm.to_mesh(hair.data); bm.free(); hair.data.update()
     log(hat.name, 'covers', len(gone), 'points of', hair.name)
 
+def finished(body):
+    """Where the points of a body are once its shape keys have made it this person: the bare mesh is somebody shorter, with
+    the eyes and the mouth eight centimetres lower. A jaw hinged there swung from the neck."""
+    keys = body.data.shape_keys; world = body.matrix_world
+    if keys is None: return [world @ v.co for v in body.data.vertices]
+    n = len(body.data.vertices); basis = np.empty(n * 3); keys.key_blocks[0].data.foreach_get('co', basis); mixed = basis.copy(); one = np.empty(n * 3)
+    for key in keys.key_blocks[1:]:
+        if key.value: key.data.foreach_get('co', one); mixed += key.value * (one - basis)
+    return [world @ Vector(p) for p in mixed.reshape(-1, 3)]
+def joint(body, at, name):
+    """The middle of one of MakeHuman's little cubes that mark where a joint is."""
+    group = body.vertex_groups[name].index; cube = [at[v.index] for v in body.data.vertices if any(g.group == group for g in v.groups)]
+    return sum(cube, cube[0] * 0.0) / len(cube)
+
 _jaw = {}
 def jaw(body, rig):
     """A jaw that opens: one more bone below the head, so that a mouth can move when its owner speaks. The rig of the
@@ -130,9 +144,7 @@ def jaw(body, rig):
         for name in below:
             for index, weight in weights.get(name, []): _jaw[index] = _jaw.get(index, 0.0) + weight
         _jaw['tail'] = bones['jaw']['tail']['vertex_index']
-    hinge = body.vertex_groups['joint-mouth'].index; world = body.matrix_world
-    cube = [world @ v.co for v in body.data.vertices if any(g.group == hinge for g in v.groups)]
-    head = sum(cube, cube[0] * 0.0) / len(cube); tail = world @ body.data.vertices[_jaw['tail']].co
+    at = finished(body); head = joint(body, at, 'joint-mouth'); tail = at[_jaw['tail']]
     bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT')
     bone = rig.data.edit_bones.new('Jaw'); inverse = rig.matrix_world.inverted(); bone.head = inverse @ head; bone.tail = inverse @ tail; bone.parent = rig.data.edit_bones['Head']; bone.use_connect = False
     bpy.ops.object.mode_set(mode='OBJECT')
@@ -146,10 +158,34 @@ def jaw(body, rig):
         group.add([index], take, 'REPLACE'); skull.add([index], held - take, 'REPLACE'); moved += 1
     log('a jaw for', body.name, 'that moves', moved, 'points')
 
+_lids = {}
+def lids(body, rig):
+    """Upper eyelids that close: one bone for the two of them, across the head from eye to eye, as they always close
+    together. Which points of the face are eyelid MakeHuman's own rig says, as it does for the jaw."""
+    import json, glob
+    if not _lids:
+        folder = glob.glob(os.path.expanduser('~/deps/blender-rust-and-rye/extensions/*/mpfb/data/rigs/standard'))[0]
+        weights = json.load(open(os.path.join(folder, 'weights.default.json')))['weights']
+        for name in ('orbicularis03.L', 'orbicularis03.R'):
+            for index, weight in weights[name]: _lids[index] = _lids.get(index, 0.0) + weight
+    at = finished(body); middle = (joint(body, at, 'joint-l-eye') + joint(body, at, 'joint-r-eye')) / 2
+    bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT')
+    bone = rig.data.edit_bones.new('Lids'); inverse = rig.matrix_world.inverted(); bone.head = inverse @ middle; bone.tail = inverse @ (middle + Vector((0, -0.03, 0))); bone.parent = rig.data.edit_bones['Head']; bone.use_connect = False
+    bpy.ops.object.mode_set(mode='OBJECT')
+    group = body.vertex_groups.new(name='Lids'); skull = body.vertex_groups['Head']; moved = 0
+    for index, weight in _lids.items():
+        if index >= len(body.data.vertices): continue
+        try: held = skull.weight(index)
+        except RuntimeError: continue
+        take = min(weight, held)
+        if take < 0.02: continue
+        group.add([index], take, 'REPLACE'); skull.add([index], held - take, 'REPLACE'); moved += 1
+    log('eyelids for', body.name, 'of', moved, 'points')
+
 def make(person):
     common.clear()
     body, rig, meshes = common.human(person); looks = {}
-    under_hat(meshes); jaw(body, rig)
+    under_hat(meshes); jaw(body, rig); lids(body, rig)
     for kind, colour in person.get('caps', {}).items(): meshes.append(cap(rig, kind, colour))
     tints = person.get('tints', {})
     for obj in meshes:
