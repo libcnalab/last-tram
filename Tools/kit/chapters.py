@@ -1,7 +1,7 @@
 """Chapters three to seven: the Blue Heron, where each begins, and what is done after one leaves by its back door."""
 import numpy as np
 from . import city, country as lands, meadow, prefabs, rooms, story as tales, ui
-from .play import INFO, camera, car, country, figure, mark, scene
+from .play import INFO, camera, car, country, figure, mark, scene, weather
 from .scenes import Asset, Scene
 
 def auto(s, pairs):
@@ -11,10 +11,8 @@ def auto(s, pairs):
         assert line + '\n' in story['script'], line
         story['script'] = story['script'].replace(line + '\n', line + '\n' + more + '\n', 1)
 def rain(s, player):
-    """Rain on whoever plays, wherever they go: drops that begin above them and fall past, and the sound of it."""
-    s.add('Rain', (0, 9.0, 0), parent=player, ParticleEmitter={'texture': Asset('Sprites/rain.png'), 'rate': 800.0, 'maximum': 800, 'lifetime': 0.75, 'speed': -15.0, 'angle': 3.0, 'area': [28.0, 0.0, 28.0], 'variation': 0.25,
-                                                               'startSize': 0.45, 'endSize': 0.45, 'startColor': [205, 214, 228, 110], 'endColor': [205, 214, 228, 70]})
-    s.add('Rain Sound', AudioSource={'clip': Asset('Sounds/rain.wav'), 'playOnAwake': True, 'loop': True, 'volume': 0.45, 'group': 'Ambience'})
+    """Rain over a whole chapter: drops, thunder and wet streets, and no stars."""
+    weather(s, 'night', 'Rain')
 def off(s, ref): s.entities[[e['id'] for e in s.entities].index(str(ref))]['enabled'] = False
 def someone(s, who, title, at, heading, **more): return prefabs.person(s, who, (at[0], at[1] + 0.15, at[2]), heading, title=title, keep=True, **more)
 
@@ -730,6 +728,11 @@ def levelcrossing():
         x, y, z, h = on_rails(rails.crossing + 62.0); prefabs.car(s, 'Marlow', 'Green', INFO['Marlow'], (x, y + 0.35, z), h + 90, title='Stuck')
         x, y, z, h = on_rails(rails.crossing - 40.0); someone(s, 'Man4', 'Tramp', (x, y, z), h, mind='Stand'); s.write()
 
+def showers():
+    """Two cars that want to stop: one on dry stones and one in the rain; and a shower that has just come up."""
+    for name, kind, more in (('Dev/Dry', 'Fair', {}), ('Dev/Rain', 'Rain', {}), ('Dev/Shower', 'Changeable', {'clock': 98.0})):
+        s, _ = scene(name, 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='seat Player Start wheel\n'); weather(s, 'day', kind, **more); car(s, 'Calder', 'Grey', 'Start', (123.0, 289.72), -90); s.write()
+
 def wheatfield():
     """A car stands in the middle of the largest field of wheat; whoever sits in it drives off, and leaves a lane behind."""
     from scipy import ndimage
@@ -875,7 +878,7 @@ def trials():
 
 def make():
     trials()
-    carshot(); tramshot(); railshow(); levelcrossing(); wheatfield(); gaits(); seats(); tours(); tutorial(); tutorial('Dev/Tutorialwhole', test=True)
+    carshot(); tramshot(); railshow(); levelcrossing(); wheatfield(); showers(); gaits(); seats(); tours(); tutorial(); tutorial('Dev/Tutorialwhole', test=True)
     for chapter in TALES: tale(chapter)
     tale(3, test=True)
     for chapter, (talk, hobbs, gift) in BARS.items(): bar(chapter, talk, hobbs, gift); bar(chapter, talk, hobbs, gift, test=True)

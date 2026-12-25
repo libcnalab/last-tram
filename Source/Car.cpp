@@ -61,13 +61,13 @@ void Car::strikeWheel(std::size_t found)
     {
         // Flat, it holds a third of what it held, and the car pulls to that side.
         tyres_[found] = 1;
-        wheel.grip = grips_[found] * 0.35f;
+        holdRoad();
         if (told != nullptr) { told->note("A tyre is shot flat. A garage puts a new one on.", 5.0f); }
         return;
     }
     // Off: the car comes down on its brake drum, which holds nothing, and the wheel goes its own way down the street.
     tyres_[found] = 2;
-    wheel.grip = grips_[found] * 0.08f;
+    holdRoad();
     wheel.radius = radii_[found] * 0.55f;
     wheel.driven = false;  // A drum that turns on the stones drives nothing.
     const Vector3 centre = node->transform().worldPosition(), out = normalize(flat(centre - transform().worldPosition()));
@@ -100,6 +100,20 @@ void Car::strikeWheel(std::size_t found)
     if (told != nullptr) { told->note(wheelsOff() >= 3 ? "The car is down on its drums: it goes nowhere." : "A wheel is shot off. A garage puts a new one on.", 5.0f); }
 }
 
+void Car::holdRoad()
+{
+    // A flat tyre holds a third of what it held, and a bare drum nothing to speak of; on a wet street every one holds less.
+    constexpr float kHolds[] = {1.0f, 0.35f, 0.08f};
+    std::size_t at = 0;
+    for (Entity* child : entity().children())
+    {
+        Wheel* wheel = child->get<Wheel>();
+        if (wheel == nullptr || at >= grips_.size()) { continue; }
+        wheel->grip = grips_[at] * kHolds[std::clamp(tyres_[at], 0, 2)] * (1.0f - 0.3f * wet_);
+        ++at;
+    }
+}
+
 void Car::mend()
 {
     health = 100.0f;
@@ -116,12 +130,12 @@ void Car::mend()
     {
         Wheel* wheel = child->get<Wheel>();
         if (wheel == nullptr || at >= grips_.size()) { continue; }
-        wheel->grip = grips_[at];
         wheel->radius = radii_[at];
         wheel->driven = drives_[at];
         tyres_[at++] = 0;
         for (Entity* rim : child->children()) { if (rim->get<ModelRenderer>() != nullptr) { rim->setEnabled(true); } }
     }
+    holdRoad();
 }
 
 void Car::dent(const Vector3& lostHere, float lost)
@@ -527,6 +541,7 @@ void Car::onFixedUpdate(float step)
     Vehicle* vehicle = entity().get<Vehicle>();
     const RigidBody* body = entity().get<RigidBody>();
     if (vehicle == nullptr || body == nullptr) { return; }
+    if (const float wet = world().environment().wetness; wet != wet_) { wet_ = wet; holdRoad(); }
     // A blow is a speed that is gone within one step.
     const float lost = length(body->velocity - lastVelocity_);
     blow_ = body->velocity - lastVelocity_;

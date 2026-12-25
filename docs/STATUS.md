@@ -102,6 +102,10 @@ people walk.
 - **Trees that look like trees.** Firs have whorls of boughs with needles, where they were rings of cones. From
   seventy metres on, a tree is two cards that cross, with its own likeness on them; so are the woods, which are mixed
   now and take a fifth of the space on disk they took.
+- **Rain that wets the streets.** Wet stones are dark and mirror what stands over them: lit windows, lamps, signals and
+  cars, drawn out into streaks, and strongest where water stands. Drops strike the ground, it thunders, no stars are
+  out, and tyres hold a third less. It rains in the chapters of the last nights; for a free ride one chooses **FAIR,
+  RAIN or CHANGEABLE**, where a shower comes up, passes, and the streets dry again. On Low nothing is mirrored.
 - **Things grow out there**: grass with flowers in it, wheat that comes up to one's chest, ferns under the trees and
   reeds by the water, blade by blade for twenty metres round whoever looks. Where a car goes through a field the
   wheat lies, the way it went.
@@ -202,8 +206,6 @@ people walk.
 - **The Blue Heron**, a room one walks about in: the counter and its bottles, tables, booths, a stage with a piano and
   a singer, guests. Chapters three to seven begin there: one sits down with Mr. Marchetti, is armed by Old Hobbs at
   the end of the bar, and leaves by the back door.
-- **Rain** in the two chapters of the last nights, with its sound: streaks that fall round whoever plays. The ground
-  does not get wet.
 - **Music**, made by the tools from a rule and not from a recording: twelve bars of blues with a walking bass, a piano,
   brushes and a horn, in four moods: the menu, the bar, the wheel, and trouble.
 - **The country** north of the town: two kilometres square of hills, meadows, fields of wheat with fences and hay,

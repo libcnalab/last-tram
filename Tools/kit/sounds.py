@@ -123,6 +123,9 @@ def make():
     drops = band(noise(5.0, 42), 1500, 9000) * 0.5 + band(noise(5.0, 43), 300, 1500) * 0.5; rng = np.random.default_rng(44)
     for _ in range(260): i = rng.integers(0, len(drops) - 400); drops[i:i + 300] += np.exp(-np.arange(300) / 40.0) * rng.uniform(0.3, 1.2) * np.sin(np.arange(300) * rng.uniform(0.5, 1.4))
     save('rain', loop(drops, 0.4), 0.45)
+    # Thunder: a crack, and what the clouds and the streets make of it for five seconds.
+    x = t(5.5); rng = np.random.default_rng(90); roll = sum(a * np.exp(-((x - at) / wide) ** 2) for at, wide, a in ((0.12, 0.1, 1.0), (0.5, 0.3, 0.8), (1.25, 0.45, 0.65), (2.1, 0.5, 0.42), (3.2, 0.8, 0.22)))
+    save('thunder', fade(band(noise(5.5, 91), 28, 160) * roll * 1.6 + band(noise(5.5, 92), 150, 900) * roll * np.exp(-x * 1.5) * 0.7 + band(noise(5.5, 93), 900, 5000) * np.exp(-((x - 0.08) / 0.05) ** 2) * 0.35, 0.004, 1.2), 0.8)
     x = t(5.0); save('harbour', loop(band(noise(5.0, 45), 80, 700) * (0.55 + 0.45 * np.sin(2 * np.pi * 0.2 * x) ** 2) + band(noise(5.0, 46), 2000, 6000) * 0.04, 0.5), 0.3)
     save('rain', loop(band(noise(6.0, 52), 1800, 9000) * 0.5 + band(noise(6.0, 53), 300, 1200) * 0.25, 0.5), 0.35)
     x = t(5.0); save('night', loop(band(noise(5.0, 47), 60, 300) * 0.5 + 0.06 * np.sin(2 * np.pi * 4200 * x) * (signal.square(2 * np.pi * 13 * x) > 0) * (np.sin(2 * np.pi * 0.9 * x) > 0.3), 0.5), 0.25)

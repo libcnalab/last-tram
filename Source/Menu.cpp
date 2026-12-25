@@ -48,6 +48,7 @@ void Menu::open(const char* page)
     {
         chooseRideCar(0);
         chooseRideCrowd(nullptr);
+        chooseRideWeather(false);
         // The other free ride is for whoever has come to the end of the story.
         if (Entity* button = world().find("RideExtreme")) { if (UiButton* one = button->get<UiButton>()) { one->interactable = std::max(world().settings().number("chapter"), world().progress().number("chapter")) >= 7.0; } }
     }
@@ -90,6 +91,15 @@ void Menu::chooseRideCrowd(const char* which)
         if (which != nullptr && std::string_view{which} == crowd.line) { amount = (amount + 1) % 4; settings.set(crowd.key, Studio::JsonValue{static_cast<double>(amount)}); (void)settings.save(); }
         if (Entity* line = world().find(crowd.line)) { if (Text* text = line->get<Text>()) { text->text = std::string{"   "} + crowd.label + ":  " + kAmounts[amount]; } }
     }
+}
+
+void Menu::chooseRideWeather(bool next)
+{
+    constexpr const char* kWeathers[] = {"FAIR", "RAIN", "CHANGEABLE"};
+    Progress& settings = world().settings();
+    int at = std::clamp(settings.integer("rideWeather", 0), 0, 2);
+    if (next) { at = (at + 1) % 3; settings.set("rideWeather", Studio::JsonValue{static_cast<double>(at)}); (void)settings.save(); }
+    if (Entity* line = world().find("RideWeather")) { if (Text* text = line->get<Text>()) { text->text = std::string{"   WEATHER:  "} + kWeathers[at]; } }
 }
 
 void Menu::choosePlayer(int step)
@@ -137,6 +147,7 @@ void Menu::choosePicture(const char* which)
         settings.set("shadows", Studio::JsonValue{kLevels[next].shadows});
         settings.set("lamps", Studio::JsonValue{kLevels[next].lamps});
         settings.set("renderScale", Studio::JsonValue{kLevels[next].scale});
+        settings.set("reflections", Studio::JsonValue{next == 0 ? 0.0 : 1.0});
         if (Entity* entity = world().find("View")) { if (UiSlider* slider = entity->get<UiSlider>()) { slider->value = static_cast<float>(kLevels[next].view); } }
     }
     else if (asked == "Shadows") { settings.set("shadows", Studio::JsonValue{static_cast<double>((std::clamp(static_cast<int>(number("shadows", 1.0)), 0, 2) + 1) % 3)}); }
@@ -294,6 +305,7 @@ void Menu::onUi(const UiEvent& event)
     else if (name == "Intro") { leave(world(), "Scenes/Intro.cnascene", 0.6f); }
     else if (name == "Who") { choosePlayer(1); }
     else if (name == "RideCar") { chooseRideCar(1); }
+    else if (name == "RideWeather") { chooseRideWeather(true); }
     else if (name == "RideCars" || name == "RideWalkers" || name == "RidePolice" || name == "RideMob") { chooseRideCrowd(name.c_str()); }
     else if (name == "Tutor") { begin("Scenes/Tutorial.cnascene"); }
     else if (name == "Cars") { open("Album"); }

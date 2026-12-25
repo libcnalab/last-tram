@@ -18,7 +18,7 @@ def city_scene(town):
     """Scenes/City: the town itself, which the scenes of the game include."""
     s = Scene('City')
     models = s.add('Town')
-    for name in town.models: s.add(name, parent=models, ModelRenderer={'model': Asset(f'Models/City/{name}.glb'), 'castShadows': not name.startswith(('Street', 'Sea', 'Walk', 'TramTrack', 'Land', 'Skyline'))})
+    for name in town.models: s.add(name, parent=models, ModelRenderer={'model': Asset(f'Models/City/{name}.glb'), 'castShadows': not name.startswith(('Street', 'Sea', 'Walk', 'TramTrack', 'Land', 'Skyline')), **({'getsWet': False} if name == 'Tunnel' else {})})
     # What stops things: not a box for each wall and lamp, which the runtime would ask about one by one in every step,
     # but a few models made of all those boxes, one for each strip of the town from west to east.
     from kit.shapes import Material, Shape
@@ -57,7 +57,7 @@ def city_scene(town):
     built = rooms.make(); under = s.add('Rooms')
     for name, x, z, looks in town.doors:
         room = built[name]; rx, ry, rz = round(x - room.wide / 2, 2), -40.0, round(z - room.deep / 2, 2); here = s.add(name, (rx, ry, rz), parent=under)
-        s.add(name + ' Room', parent=here, ModelRenderer={'model': Asset(f'Models/Rooms/{name}.glb'), 'castShadows': False}); s.add(name + ' Solid', parent=here, ModelCollider={'model': Asset(f'Models/Rooms/{name}Solid.glb')})
+        s.add(name + ' Room', parent=here, ModelRenderer={'model': Asset(f'Models/Rooms/{name}.glb'), 'castShadows': False, 'getsWet': False}); s.add(name + ' Solid', parent=here, ModelCollider={'model': Asset(f'Models/Rooms/{name}Solid.glb')})
         for k, at in enumerate(room.lamps): s.add(f'{name} Lamp {k}', at, parent=here, Light={'kind': 'Point', 'color': [255, 214, 164, 255], 'intensity': 1.6, 'range': 8.0, 'drawDistance': 60.0})
         for who, called, px, pz, heading, idle in room.people: figures.person(s, who, (px, 0.05, pz), heading, parent=here, title=called, mind='Stand', idle=idle)
         for k, (kind, px, pz, reach) in enumerate(room.sold): s.add(f'{name} {kind}', (px, 0.1, pz), parent=here, G_Service={'kind': kind, 'reach': reach})
@@ -76,7 +76,7 @@ def city_scene(town):
     # What runs on rails: two streetcars of line 6, and a train of two cars on the elevated.
     rails = s.add('Rails')
     def railcar(name, model, line, at, size, height, floor=0.72, **more):
-        one = s.add(name, (0, -50, 0), parent=rails, ModelRenderer={'model': Asset(f'Models/Rail/{model}.glb'), 'drawDistance': 420.0}, BoxCollider={'size': list(size), 'center': [0, height + size[1] / 2, 0]},
+        one = s.add(name, (0, -50, 0), parent=rails, ModelRenderer={'model': Asset(f'Models/Rail/{model}.glb'), 'drawDistance': 420.0, 'getsWet': False}, BoxCollider={'size': list(size), 'center': [0, height + size[1] / 2, 0]},
                     G_RailCar={'line': line, 'begin': at, 'floor': floor, 'halfLength': size[2] / 2, 'aisle': size[0] / 2 - 0.58, **more})
         # A place on the benches for those who ride: now to the left, now to the right, looking across the car.
         for k, z in enumerate(np.linspace(-size[2] / 2 + 2.2, size[2] / 2 - 2.2, 5 if line == 'el' else 4)):

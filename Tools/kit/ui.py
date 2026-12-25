@@ -69,6 +69,9 @@ def sprites():
     # A drop of rain as one sees it fall: a streak, faint at both ends.
     a = np.zeros((64, 16, 4), np.float32); a[..., :3] = (205, 214, 228); a[:, 7:9, 3] = (np.sin(np.linspace(0, np.pi, 64)) ** 0.6 * 255)[:, None]; a[:, 6, 3] = a[:, 9, 3] = a[:, 7, 3] * 0.35
     sprite('rain.png', Image.fromarray(a.astype(np.uint8), 'RGBA'))
+    # And as it strikes: a low crown, wider than it is high, with the drops it throws up.
+    y, x = np.mgrid[0:64, 0:64] / 63.0 * 2 - 1; foot = np.exp(-((x / 0.5) ** 2 + ((y - 0.6) / 0.13) ** 2)); up = sum(w * np.exp(-(((x - cx) / r) ** 2 + ((y - cy) / r) ** 2)) for cx, cy, r, w in ((-0.5, 0.15, 0.09, 0.8), (-0.22, -0.2, 0.08, 1.0), (0.08, 0.2, 0.1, 0.8), (0.3, -0.35, 0.07, 0.9), (0.55, 0.1, 0.08, 0.7)))
+    a = np.zeros((64, 64, 4), np.float32); a[..., :3] = (222, 230, 240); a[..., 3] = np.clip(foot * 0.55 + up, 0, 1) * 255; sprite('splash.png', Image.fromarray(a.astype(np.uint8), 'RGBA'))
     # A vignette for the menu: dark at the edges.
     y, x = np.mgrid[0:256, 0:256]; r = np.hypot((x - 127.5) / 127.5, (y - 127.5) / 127.5); a = np.clip((r - 0.45) * 1.5, 0, 1) ** 1.5 * 235
     sprite('shade.png', Image.fromarray(np.dstack([np.zeros((256, 256, 3)), a]).astype(np.uint8), 'RGBA'))
@@ -233,7 +236,7 @@ def menu(s):
     for k, title in enumerate(CHAPTERS): item(s, chapters, f'Chapter{k + 1}', f'{k + 1}.  {title.upper()}', k == 0, 440)
     item(s, chapters, 'BackChapters', 'BACK', False, 440)
     rides = s.add('RidesPage', up((70, 100)), parent=root, enabled=False, UiElement=element(520, 500, 'Left'), UiLayout={'gather': 'Middle', 'spacing': 3, 'padding': [0, 0]})
-    for k, (name, words) in enumerate((('Ride', 'THE CITY BY DAY'), ('RideNight', 'THE CITY BY NIGHT'), ('RideCountry', 'THE COUNTRYSIDE'), ('RideCar', 'CAR:  MARLOW SIX'), ('RideCars', 'TRAFFIC:  USUAL'), ('RideWalkers', 'PEOPLE:  USUAL'),
+    for k, (name, words) in enumerate((('Ride', 'THE CITY BY DAY'), ('RideNight', 'THE CITY BY NIGHT'), ('RideCountry', 'THE COUNTRYSIDE'), ('RideWeather', 'WEATHER:  FAIR'), ('RideCar', 'CAR:  MARLOW SIX'), ('RideCars', 'TRAFFIC:  USUAL'), ('RideWalkers', 'PEOPLE:  USUAL'),
                                        ('RidePolice', 'POLICE:  USUAL'), ('RideMob', 'GANGSTERS:  FEW'), ('RideExtreme', 'FREE RIDE EXTREME'), ('BackRides', 'BACK'))): item(s, rides, name, words, k == 0, 500)
     album = s.add('AlbumPage', up((70, 40)), parent=root, enabled=False, UiElement=element(520, 420, 'Left'), UiImage=PANEL, UiLayout={'gather': 'Middle', 'spacing': 10})
     s.add('CarName', parent=album, UiElement=element(480, 60), Text=text('', 44, font=TITLE, color=GOLD))

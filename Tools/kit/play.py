@@ -260,7 +260,7 @@ goal "The road goes round the lake. Shore Road, they call it. Every road south o
     return s, land
 
 def shore_road():
-    s, land = country(freeRide=True)
+    s, land = country(freeRide=True); weather(s, 'day')
     s.add('Traffic', G_Traffic={'cars': 14, 'walkers': 20, 'police': 0.1})      # For the town, when one drives down to it; and for the road round the lake.
     cx, cy, cz, ch = land.marks['car']; prefabs.car(s, 'Comet', 'Silver', INFO['Comet'], (cx, cy + 0.25, cz), ch, title='Start')
     s.write()
@@ -379,6 +379,18 @@ done 2
     car(s, 'Marlow', 'Black', 'Theirs', (178.44, 171.0), 180)
     s.write()
 
+UNDER_CLOUDS = {     # What the light is like where it rains: how bright the sky, the sun behind it, the windows and lamps, and the haze.
+    'day': dict(brightness=0.62, sun=0.35, glow=0.45, haze=[122, 130, 138, 255]), 'dusk': dict(brightness=0.3, sun=0.3, glow=1.1, haze=[74, 74, 82, 255]), 'night': dict(brightness=0.05, sun=0.2, glow=1.6, haze=[14, 16, 20, 255])}
+def weather(s, hour, kind='Asked', **more):
+    """@param kind Rain, Changeable or Fair; Asked for what whoever plays has chosen for a free ride."""
+    here = s.add('Weather', G_Weather={'kind': kind, 'clouds': Asset('Textures/Sky/Overcast.cnaenv'), **UNDER_CLOUDS[hour], **more})
+    s.add('Drops', (0, -60, 0), parent=here, ParticleEmitter={'texture': Asset('Sprites/rain.png'), 'rate': 0.0, 'maximum': 1000, 'lifetime': 0.75, 'speed': -15.0, 'angle': 3.0, 'area': [28.0, 0.0, 28.0], 'variation': 0.25,
+                                                                'startSize': 0.4, 'endSize': 0.4, 'startColor': [205, 214, 228, 105], 'endColor': [205, 214, 228, 65]})
+    s.add('Splashes', (0, -60, 0), parent=here, ParticleEmitter={'texture': Asset('Sprites/splash.png'), 'rate': 0.0, 'maximum': 120, 'lifetime': 0.2, 'speed': 0.25, 'angle': 5.0, 'variation': 0.4,
+                                                                   'startSize': 0.05, 'endSize': 0.14, 'startColor': [214, 222, 234, 130], 'endColor': [214, 222, 234, 0]})
+    s.add('Rain Sound', parent=here, AudioSource={'clip': Asset('Sounds/rain.wav'), 'playOnAwake': True, 'loop': True, 'volume': 0.0, 'group': 'Ambience'})
+    s.add('Thunder', parent=here, AudioSource={'clip': Asset('Sounds/thunder.wav'), 'volume': 0.8, 'group': 'Ambience'})
+
 def free_ride():
     for hour in ('day', 'night'):
         s, _ = scene('FreeRide' if hour == 'day' else 'FreeRideNight', hour, at=(130.0, 0.2, 291.9), cars=24 if hour == 'day' else 12, walkers=40 if hour == 'day' else 16, freeRide=True, title='Port Merrow, 1931', story='''
@@ -387,7 +399,7 @@ give Pistol 28
 arm Emil Fists
 note "Your pistol is in your pocket: H draws it. A gun in the hand, where an officer sees it, is an arrest." 9
 ''')
-        car(s, 'Marlow', 'Maroon', 'Start', (123.0, 289.72), -90)
+        weather(s, hour); car(s, 'Marlow', 'Maroon', 'Start', (123.0, 289.72), -90)
         # Three that are worth looking for: in the yard of the Heron, in the yard of the depot, and on the quay.
         car(s, 'Ardent', 'Silver', 'Special 1', (146.0, 322.0), 90); car(s, 'Vandal', 'Flame', 'Special 2', (590.0, 262.0), 180); car(s, 'Brannock', 'Red', 'Special 3', (420.0, 436.0), 90)
         s.write()

@@ -128,6 +128,9 @@ private:
     bool blown_ = false, dry_ = false, leaking_ = false;  // Gone up; out of petrol; and a hole in the tank, through which the rest runs out.
     bool manual_ = false;        // Gears by hand, for whoever plays.
     int gear_ = 1;
+    /** @brief Gives every wheel what it holds: by its tyre, and by how wet the street is. */
+    void holdRoad();
+    float wet_ = 0.0f;
     std::vector<float> grips_;   // What each tyre held before one of them was shot flat.
     std::vector<float> radii_;   // How large each wheel was before it came off.
     std::vector<bool> drives_;   // Whether each wheel was driven, before it came off.

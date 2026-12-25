@@ -35,6 +35,8 @@ it, only slower. More of them are in [`docs/pictures`](docs/pictures).
 | A car that is shot to pieces goes up | The Blue Heron, where five chapters begin |
 | ![The town by night](docs/pictures/night-town.jpg) | ![Through the wheat](docs/pictures/wheat.jpg) |
 | The town by night | Through the wheat |
+| ![A night of rain](docs/pictures/rain-night.jpg) | ![A day of rain](docs/pictures/rain-day.jpg) |
+| A night of rain | A day of rain |
 | ![In the woods](docs/pictures/wood.jpg) | ![The crossing on Shore Road](docs/pictures/goods-train.jpg) |
 | In the woods by Loon Lake | The goods train at the crossing on Shore Road |
 | ![Loon Corners](docs/pictures/village.jpg) | ![The flying club](docs/pictures/airfield.jpg) |

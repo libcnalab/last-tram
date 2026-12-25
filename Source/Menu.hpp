@@ -24,6 +24,7 @@ private:
     void chooseRideCar(int step);
     /** @brief Writes how full the streets of a free ride are to be; `which` of them goes on to the next amount. */
     void chooseRideCrowd(const char* which);
+    void chooseRideWeather(bool next);
     /** @brief Writes who plays; `step` goes on to the next of the three, each of whom has a game of their own. */
     void choosePlayer(int step);
     /** @brief Writes what the picture is set to; `which` of its settings goes on to the next. "Detail" sets all of them at once. */
