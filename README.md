@@ -35,7 +35,7 @@ it, only slower. More of them are in [`docs/pictures`](docs/pictures).
 | Anybody in the street has something to say | Downtown by night, under the elevated |
 | ![Hill Road bends](docs/pictures/bent-street.jpg) | ![The plan of the east](docs/pictures/map-of-the-east.jpg) |
 | Hill Road, east of the Channel, where no street is straight | The same quarter on the plan |
-| ![Into a car by its door](docs/pictures/getting-in.jpg) | ![The village](docs/pictures/harvest.jpg) |
+| ![Into a car by its door](docs/pictures/getting-in.jpg) | ![Ashdown Farm](docs/pictures/harvest.jpg) |
 | Into a car by its door | The fields by Shore Road |
 | ![Market Street goes under the river](docs/pictures/tunnel.jpg) | ![The iron bridge](docs/pictures/iron-bridge.jpg) |
 | Market Street goes under the Merrow | The iron bridge, and a tug below it |

@@ -6,7 +6,7 @@ the camera are drawn; the road lies on it and the ground is laid up to the road.
 import math, random
 import numpy as np
 from scipy import ndimage
-from . import cards, city, fringe, ground as ground_, meadow, props, railway, signs
+from . import cards, city, fringe, ground as ground_, homestead, meadow, props, railway, signs
 from .city import BLACK, M, SIGNS, board
 from .facades import on_sheets
 from .shapes import Material, Shape
@@ -80,6 +80,8 @@ class Country:
         self.walkers = []      # Who goes to and fro out there: where from, how far in the world's measure, and who.
         self.sites, self.services, self.folk, self.lights = {}, [], [], []      # What is built where; where money buys something; who stands about; what burns by night.
         self.soups = []      # What stops things and is no box: triangles.
+        self.covered = []    # Where something is built or laid on the ground, a point for every step: no grass grows through it.
+        self.turning = []    # Wheels that the wind turns: where their hubs are, which way they look, and how high over the ground.
         n = SIDE + 1; gz, gx = np.mgrid[0:n, 0:n] * CELL; self.h = self.h + railway.mound(gx, gz)
         # Towards the town the land comes down to the level of its streets; and the river cuts its bed through all of it.
         from scipy.spatial import cKDTree
@@ -141,10 +143,14 @@ class Country:
         return float(h[j, i] * (1 - u) * (1 - v) + h[j, i + 1] * u * (1 - v) + h[j + 1, i] * (1 - u) * v + h[j + 1, i + 1] * u * v)
     def save(self, shape, name): (on_sheets(shape) if name == 'Hills' else on_sheets(shape).finer()).save('Country/' + name); self.models.append(name)
 
+    def unsown(self, x, z):
+        """Whether nobody would sow here, since something is built: a village is not in a field of wheat. A farm may be, up to its fence."""
+        return any(math.hypot(x - px, z - pz) < radius * (0.5 if k == 0 else 0.87) for k, (px, pz, radius) in enumerate(self.pads))
     def kind(self, i, j, h=None):
         """What grows on a square of the ground. @param h The ground as it was before, when that is what is asked."""
         h = self.h if h is None else h; woods = self.woods; a = h[max(j - 1, 0):j + 3, max(i - 1, 0):i + 3]; hs = [h[j, i], h[j, i + 1], h[j + 1, i + 1], h[j + 1, i]]
         gy, gx = np.gradient(a, CELL); steep = np.hypot(gx, gy); oj, oi = j - max(j - 1, 0), i - max(i - 1, 0); slope = max(steep[oj, oi], steep[oj + 1, oi + 1]); low = min(hs)
+        if slope < 0.3 and low > 0.0 and self.unsown((i + 0.5) * CELL, (j + 0.5) * CELL): return 'meadow'      # All of one kind: no ragged edges over what is laid there.
         field = (i // 11 * 7 + j // 8 * 13) % 10        # Strips of land, each sown with one thing.
         return 'rock' if slope > 0.55 else 'mud' if low < -0.25 else 'forest' if woods[j, i] > 0.35 else 'wheat' if field < 2 and slope < 0.16 else 'plough' if field == 2 and slope < 0.16 else 'meadow' if (i // 3 + j // 5) % 7 else 'grass'
     def ground(self):
@@ -306,7 +312,7 @@ class Country:
         hay = Material('hay', 'Ground/meadow', colour=(1.6, 1.3, 0.6)); rng = random.Random(4)
         for _ in range(4000):
             x, z = rng.uniform(40, SIZE - 40), rng.uniform(40, SIZE - 40); i, j = int(x / CELL), int(z / CELL)
-            if (i // 11 * 7 + j // 8 * 13) % 10 >= 2 or self.woods[j, i] > 0.35 or self.near[j, i] < 14 or self.near[j, i] > 160 or rng.random() > 0.12: continue
+            if (i // 11 * 7 + j // 8 * 13) % 10 >= 2 or self.woods[j, i] > 0.35 or self.near[j, i] < 14 or self.near[j, i] > 160 or rng.random() > 0.12 or self.unsown(x, z): continue
             y = self.height(x, z)
             turn = rng.uniform(0, 360) if y > 1.0 else 0.0
             if y > 1.0 and self.rails.away(x, z) > 9.0: s.place((x, y, z), turn).lathe(hay, [(0.0, 0.0), (0.0, 0.8), (1.4, 0.8), (1.4, 0.0)], 9, (0, 0.8, 0), axis='x', metres=2.0)
@@ -316,48 +322,63 @@ class Country:
         """Ashdown Farm: a house, a barn and sheds on level ground beside the road, a fence, a sign."""
         x, y, z, heading = self.spot(*FARM); self.marks['farm'] = (x + OX, y, z + OZ); s = Shape(); c = city.City(); rng = random.Random(3)
         self.folk += [(self.within((x, y, z, heading), 4.0, 9.0, 150), 'Man4', 'Wait'), (self.within((x, y, z, heading), 20.0, 7.0, -90), 'Man6', 'Smoke')]
-        white, red = 'white', Material('barn', 'Facades/white', colour=(0.62, 0.16, 0.12))
-        h = c.house(s, 'H', -9, -6, 1.24, 4.24, 'nsew', rng, 2, 'white', back='nsew'); c.gable(s, h)
-        barn = city.House(s, 8, -10, 22.08, 4.08, 'nsew', 'white', 'homes3', 2, 'plaster', rng)
-        for name, (a, b, out) in barn.edges().items():
-            long = math.dist(a, b); p = lambda t, yy: (a[0] + (b[0] - a[0]) * t, yy, a[1] + (b[1] - a[1]) * t)
-            s.quad(red, p(0, 0), p(1, 0), p(1, 8.0), p(0, 8.0), ((0, 1), (long / 10.24, 1), (long / 10.24, 0.2), (0, 0.2)))
-        barn.top = 8.0; c.gable(s, barn); s.box(M['panel'], (13, 0, 4.08), (17, 3.6, 4.2), 2.0, 'b')
-        s.flat(M['mud'], -16, -16, 30, 14, 0.02, 4.0)
+        stops = homestead.farmhouse(s, rng) + homestead.barn(s, 8, -10, 22, 4) + homestead.silo(s, 26.2, -4.0) + homestead.tower(s, -13.0, -11.5) + homestead.privy(s, -13.2, -4.0) + homestead.coop(s, -12.6, 8.0)
+        for cx, cz in ((2.0, 5.6), (2.45, 5.75), (2.15, 6.05)): homestead.can(s, cx, cz)
+        self.turning.append((*self.within((x, y, z, heading), -13.0, -11.1)[:3], heading, 10.7))
+        s.flat(M['mud'], -16, -16, 30, 14, 0.07, 4.0)
         for a, b, cc, d in ((-16, -16, 30, -16), (30, -16, 30, 14), (-16, -16, -16, 14), (-16, 14, 2, 14), (9, 14, 30, 14)):
             nn = max(1, round(math.dist((a, b), (cc, d)) / 2.6))
             for k in range(nn + 1): t = k / nn; s.box(M['planks'], (a + (cc - a) * t - 0.06, 0, b + (d - b) * t - 0.06), (a + (cc - a) * t + 0.06, 1.2, b + (d - b) * t + 0.06), 1.0, 'b')
             for yy in (0.45, 0.95): s.rod(M['planks'], (a, yy, b), (cc, yy, d), 0.04, 4)
         for k in range(8): s.lathe(Material('hay', 'Ground/meadow', colour=(1.6, 1.3, 0.6)), [(0.0, 0.0), (0.0, 0.75), (1.3, 0.75), (1.3, 0.0)], 10, (24 + (k % 2) * 1.7, 0.76, -13 + (k // 2) * 1.5), axis='x', metres=2.0)
         for q in (-1.3, 1.3): s.rod(M['planks'], (5.5 + q, 0, 16.5), (5.5 + q, 3.4, 16.5), 0.09, 6)
-        board(s, 'dairy', (5.5, 16.5), 2.6, (0, 1), 3.6, 0.06); self.save(s, 'Farm')
+        board(s, 'dairy', (5.5, 16.58), 2.6, (0, 1), 3.6, 0.06); self.drape(s, (x, y, z, heading)); self.save(s, 'Farm')
         self.things.append(('#Farm', x, y, z, heading, 1.0, False)); self.solids += [((x, y + 4, z), (40, 8, 30))] if False else []
-        self.farm_solids = [(cc, ss) for cc, ss in c.colliders] + [((15.0, 4.0, -3.0), (14.1, 8.0, 14.1))]; self.farm_at = (x, y, z, heading)
+        self.farm_solids = stops; self.farm_at = (x, y, z, heading)
 
     def station(self):
         """A filling station with a canopy and two pumps, a diner beside it, and cabins behind."""
         x, y, z, heading = self.spot(*STATION); self.marks['station'] = (x + OX, y, z + OZ); s = Shape(); c = city.City(); rng = random.Random(5)
         self.services.append(('fuel', *self.within((x, y, z, heading), 7.0, 4.6)[:3], 9.0)); self.folk.append((self.within((x, y, z, heading), 1.0, 3.4, 90), 'Man2', 'Wait'))
         s.flat(M['yard'], -16, -13, 22, 12, 0.03, 3.0)
-        h = c.house(s, 'H', -13, -9, -2.76, 1.24, 'nsew', rng, 1, 'cream', 'shops2', trade='diner'); c.gable(s, h); board(s, 'diner', (-7.9, 1.26), 4.3, (0, 1), 7.0, 0.1)
+        c.colliders += homestead.store(s, -13.0, -9.0, -2.76, 1.24, rng, 'cream', 'diner', 'diner', False)
         for px in (3.0, 11.0):
             for pz in (-1.0, 5.0): s.box(M['plaster'], (px - 0.14, 0, pz - 0.14), (px + 0.14, 3.6, pz + 0.14), 1.0, 'b')
         s.box(M['plaster'], (1.6, 3.6, -2.4), (12.4, 3.95, 6.4), 2.0); red = Material('pump', colour=(0.5, 0.06, 0.04), rough=0.4, metal=0.3)
         for px in (5.2, 8.8):
             s.box(red, (px - 0.3, 0.12, 1.75), (px + 0.3, 1.5, 2.25), 1.0, 'b'); s.lathe(Material('pumpglass', colour=(0.9, 0.85, 0.7), rough=0.2, glow=(1.0, 0.85, 0.5)), [(1.5, 0.2), (1.9, 0.28), (2.2, 0.2), (2.3, 0.0)], 10, (px, 0, 2.0)); s.box(M['concrete'], (px - 0.9, 0, 1.4), (px + 0.9, 0.12, 2.6), 1.0, 'b')
-        s.rod(BLACK, (15.5, 0, 9.0), (15.5, 6.2, 9.0), 0.1, 6); board(s, 'gas', (15.5, 9.0), 5.4, (0, 1), 3.0, 0.08); board(s, 'gas', (15.5, 8.84), 5.4, (0, -1), 3.0, 0.0)
+        s.rod(BLACK, (15.5, 0, 9.0), (15.5, 6.2, 9.0), 0.1, 6); board(s, 'gas', (15.5, 9.06), 5.4, (0, 1), 3.0, 0.06); board(s, 'gas', (15.5, 8.94), 5.4, (0, -1), 3.0, 0.06)
         for k in range(3):
-            cx = -10 + k * 9.5; cab = c.house(s, 'H', cx, -30, cx + 5.12, -24.88, 'nsew', rng, 1, 'green', 'homes3', back='nsew'); c.gable(s, cab)
-        s.rod(M['planks'], (-13.5, 0, -18.0), (-13.5, 3.0, -18.0), 0.08, 6); board(s, 'motel', (-13.5, -18.0), 2.3, (0, 1), 3.0, 0.06)
-        self.save(s, 'Station'); self.things.append(('#Station', x, y, z, heading, 1.0, False)); self.station_solids = list(c.colliders) + [((px, 0.8, 2.0), (0.7, 1.6, 0.6)) for px in (5.2, 8.8)]; self.station_at = (x, y, z, heading)
+            c.colliders += homestead.cottage(s, -7.4 + k * 9.5, -27.4, rng, 'sage', 2)
+        s.rod(M['planks'], (-13.5, 0, -18.0), (-13.5, 3.0, -18.0), 0.08, 6); board(s, 'motel', (-13.5, -17.93), 2.3, (0, 1), 3.0, 0.06)
+        self.station_solids = self.drape(s, (x, y, z, heading), list(c.colliders) + [((px, 0.8, 2.0), (0.7, 1.6, 0.6)) for px in (5.2, 8.8)]); self.save(s, 'Station'); self.things.append(('#Station', x, y, z, heading, 1.0, False)); self.station_at = (x, y, z, heading)
 
     def within(self, at, lx, lz, turn=0.0):
-        """A place given as something built has it: so far along the road from its middle, so far towards the road. @return x, y, z as the world has them, and a heading."""
-        x, y, z, heading = at; a = math.radians(heading); c, s_ = math.cos(a), math.sin(a)
-        return x + lx * c + lz * s_ + OX, y, z - lx * s_ + lz * c + OZ, heading + turn
+        """A place given as something built has it: so far along the road from its middle, so far towards the road. @return x, y, z on the ground as the world has them, and a heading."""
+        x, y, z, heading = at; a = math.radians(heading); c, s_ = math.cos(a), math.sin(a); wx, wz = x + lx * c + lz * s_, z - lx * s_ + lz * c
+        return wx + OX, float(self.lie(wx, wz)), wz + OZ, heading + turn
+    def lie(self, x, z):
+        """How high the ground is, by its two triangles to a square: `height` is a little off where a square is bent. Takes many at once."""
+        fx, fz = np.clip(np.asarray(x) / CELL, 0, SIDE - 1e-3), np.clip(np.asarray(z) / CELL, 0, SIDE - 1e-3); i, j = fx.astype(int), fz.astype(int); u, v = fx - i, fz - j; h = self.h
+        a, b, c, d = h[j, i], h[j, i + 1], h[j + 1, i + 1], h[j + 1, i]; return np.where(v > u, a + v * (d - a) + u * (c - d), a + u * (b - a) + v * (c - b))
+    def drape(self, s, at, boxes=()):
+        """Lays what is built on the ground as it is: level where the houses are, and down or up to the road beside that. @return The same boxes, on it."""
+        x, y, z, heading = at; a = math.radians(heading); co, si = math.cos(a), math.sin(a); rise = lambda lx, lz: self.lie(x + lx * co + lz * si, z - lx * si + lz * co) - y
+        low = Shape(); low.parts = {m: [tuple(np.hstack(one).reshape(-1, 3, 8)[np.hstack(one).reshape(-1, 3, 8)[:, :, 1].min(1) < 0.4].reshape(-1, 8)[:, k] for k in (slice(0, 3), slice(3, 6), slice(6, 8))) for one in soups] for m, soups in s.parts.items()}
+        for ((points, _, _),) in low.finer(1.0).parts.values(): self.covered.append(np.stack([x + points[:, 0] * co + points[:, 2] * si, z - points[:, 0] * si + points[:, 2] * co], 1))
+        for material, soups in s.parts.items():
+            rows = np.concatenate([np.hstack(one) for one in soups]).reshape(-1, 3, 8); flat = (rows[:, :, 1].max(1) < 0.15) & (rows[:, :, 4].min(1) > 0.95) & (np.ptp(rows[:, :, (0, 2)], axis=1).max(1) > 2.5)
+            if flat.any():      # A piece of ground bends with it, and lies a little higher where it does.
+                laid = Shape(); one = rows[flat].reshape(-1, 8); laid.parts[material] = [(one[:, :3], one[:, 3:6], one[:, 6:])]; one = np.hstack(laid.finer(3.5).parts[material][0]); up = rise(one[:, 0], one[:, 2]); one[:, 1] += np.minimum(np.abs(up), 0.03)
+                rows = np.concatenate([rows[~flat], one.reshape(-1, 3, 8)])
+            rows = rows.reshape(-1, 8); rows[:, 1] += rise(rows[:, 0], rows[:, 2]); s.parts[material] = [(rows[:, :3], rows[:, 3:6], rows[:, 6:])]
+        return [((cx, cy + float(rise(cx, cz)), cz), size) for (cx, cy, cz), size in boxes]
     def span(self, at, lx, lz, tx, tz):
         """From one place of a site to another, as the world has it: what somebody who paces is told."""
         a, b = self.within(at, lx, lz), self.within(at, tx, tz); return (b[0] - a[0], 0.0, b[2] - a[2])
+    def beside(self, at, kind, lx, lz, rng, size):
+        """Something that grows on a site: a tree, a bush."""
+        x, y, z, _ = self.within(at, lx, lz); self.things.append((kind, x - OX, y, z - OZ, rng.uniform(0, 360), size * rng.uniform(0.85, 1.15), kind != 'bush'))
     def site(self, name, where, build):
         """Something built on level ground beside the road: its model, where it stands, and what of it stops things."""
         if isinstance(where, str): x, z, heading = self.bysites[where]; y = self.height(x, z)      # Beside one of the roads that leave the loop.
@@ -368,29 +389,36 @@ class Country:
         # A lane of trodden earth from the road to what is built: one does not drive over the grass to a chapel.
         aside = BYSITES[where][2] if isinstance(where, str) else where[1]
         if aside > ROAD / 2 + 12.0: s.flat(Material('dirt', 'Ground/dirt', rough=1.0), -3.0, 9.0, 3.0, aside - ROAD / 2 + 0.4, 0.06, 4.0)
-        pass; self.save(s, title); self.things.append(('#' + title, x, y, z, heading, 1.0, False)); self.sites[name] = (at, list(c.colliders) + more)
+        boxes = self.drape(s, at, list(c.colliders) + more); self.save(s, title); self.things.append(('#' + title, x, y, z, heading, 1.0, False)); self.sites[name] = (at, boxes)
     def village(self):
         """Loon Corners: a row of houses that look at the road over a green, a chapel, and the store that sells everything, petrol too."""
         def build(s, c, rng, at):
-            s.flat(M['yard'], -92, -14, 86, 46, 0.03, 3.0); s.flat(M['grass'], -60, 30, 44, 44, 0.05, 5.0)
-            for k in range(5):
-                x0 = -46 + k * 18.5; h = c.house(s, 'H', x0, 16, x0 + 10.24, 26.24, 'nsew', rng, rng.choice([1, 2, 2]), rng.choice(['white', 'green', 'cream']), back='nsew'); c.gable(s, h)
+            gravel, bed = M['gravel'], Material('plough', 'Ground/plough')
+            s.flat(gravel, -84, 29.2, 54, 33.0, 0.05, 4.0); s.flat(gravel, 50, 25, 86, 46.4, 0.055, 4.0); s.flat(gravel, -84, 24, -72, 29.4, 0.05, 4.0)
+            for k, (hx, paint, kind) in enumerate(((-44.0, 'white', 1), (-26.5, 'yellow', 0), (-9.5, 'sage', 1), (10.5, 'white', 0), (28.0, 'blue', 1))):      # Along the green: each with a garden behind pales.
+                c.colliders += homestead.cottage(s, hx, 18.0 + (k % 2) * 0.6, rng, paint, kind); w = (3.5, 4.6)[kind == 0]; door = hx - (1.9 if kind else 0.0); x0, x1 = hx - w - 1.6, hx + w + 1.6
+                for a, b in (((x0, 28.4), (door - 0.7, 28.4)), ((door + 0.7, 28.4), (x1, 28.4)), ((x0, 16.0), (x0, 28.4)), ((x1, 28.4), (x1, 16.0))): homestead.pickets(s, a, b); c.solid((min(a[0], b[0]) - 0.05, 0.0, min(a[1], b[1]) - 0.05), (max(a[0], b[0]) + 0.05, 1.0, max(a[1], b[1]) + 0.05))
+                s.flat(M['slabs'], door - 0.5, 24.0, door + 0.5, 29.3, 0.06, 2.0); s.flat(bed, x0 + 0.2, 26.9, door - 1.0, 28.2, 0.06, 2.0); s.flat(bed, door + 1.0, 26.9, x1 - 0.2, 28.2, 0.06, 2.0); homestead.letterbox(s, door + 1.05, 28.75)
+                homestead.kitchen(s, hx - 3.4, 4.6, hx + 2.2, 9.8, rng)      # What grows for the kitchen, behind the house,
+                if k % 2 == 0: homestead.washing(s, (hx - 3.0, 11.2), (hx + 3.2, 11.4), rng)      # and what dries.
+                else: c.colliders += homestead.privy(s, hx + 4.2, 6.0)
+                for _ in range(5): bx = rng.choice([rng.uniform(x0 + 0.5, door - 1.2), rng.uniform(door + 1.2, x1 - 0.5)]); self.beside(at, 'bush', bx, 27.5, rng, 0.42)
             for k in range(3):
-                x0 = -30 + k * 24.0; h = c.house(s, 'H', x0, -10, x0 + 10.24, 0.24, 'nsew', rng, 1, rng.choice(['white', 'cream']), back='nsew'); c.gable(s, h)
-            store = c.house(s, 'H', 54, 14, 69.36, 26.8, 'nsew', rng, 2, 'cream', 'shops2', back='nsew', trade='grocer'); c.gable(s, store); board(s, 'store', (61.7, 26.82), 4.3, (0, 1), 9.0, 0.1)
+                c.colliders += homestead.cottage(s, -34.0 + k * 26.0, -6.0, rng, ('cream', 'white', 'rose')[k], (0, 1, 0)[k])
+            for tx, tz in ((-52.5, 21.0), (-17.8, 10.0), (19.0, 24.5), (37.5, 9.0), (-21.0, -3.0), (4.5, -9.0), (31.0, -8.0), (-66.0, 38.5), (-46.0, 39.5), (24.0, 38.0), (42.0, 39.5), (-60.0, 9.0), (80.0, 10.0)): self.beside(at, rng.choice(['tree', 'tree2']), tx, tz, rng, 0.62)
+            c.colliders += homestead.store(s, 56.6, 15.0, 66.84, 26.8, rng, 'cream', 'grocer', 'store')
+            for px, tall in ((57.3, 0.9), (58.0, 0.75), (65.9, 0.9)): s.lathe(M['planks'], [(0.12, 0.0), (0.12, 0.26), (0.12 + tall / 2, 0.33), (0.12 + tall, 0.26), (0.12 + tall, 0.0)], 12, (px, 0, 27.4), 2.0)
             red = Material('pump', colour=(0.5, 0.06, 0.04), rough=0.4, metal=0.3)
             for px in (58.5, 64.5):
                 s.box(red, (px - 0.3, 0.03, 31.75), (px + 0.3, 1.5, 32.25), 1.0, 'b'); s.lathe(Material('pumpglass', colour=(0.9, 0.85, 0.7), rough=0.2, glow=(1.0, 0.85, 0.5)), [(1.5, 0.2), (1.9, 0.28), (2.2, 0.2), (2.3, 0.0)], 10, (px, 0, 32.0))
             self.services.append(('fuel', *self.within(at, 61.5, 35.5)[:3], 9.0))
-            # The chapel: one room, and a steeple over its door.
-            chapel = c.house(s, 'H', -84, 10, -73.76, 25.36, 'nsew', rng, 1, 'white', 'homes3', back='nsew'); c.gable(s, chapel)
-            s.box(M['plaster'], (-80.6, 0, 25.36), (-77.2, 9.0, 28.4), 2.0, 'b'); s.lathe(M['slate'], [(9.0, 2.5), (14.5, 0.05)], 4, (-78.9, 0, 26.88), 2.0); s.rod(BLACK, (-78.9, 14.4, 26.88), (-78.9, 15.6, 26.88), 0.04, 4); s.rod(BLACK, (-79.3, 15.2, 26.88), (-78.5, 15.2, 26.88), 0.04, 4)
+            c.colliders += homestead.chapel(s, -82.0, 7.0, -74.0, 22.0, 4.6, 8.4, 9.6, rng)
             for k in range(9): s.box(M['planks'], (-60 + k * 13.0 - 0.06, 0, 44.9), (-60 + k * 13.0 + 0.06, 1.1, 45.1), 1.0, 'b')
             for yy in (0.45, 0.95): s.rod(M['planks'], (-60, yy, 45.0), (44, yy, 45.0), 0.04, 4)
-            self.folk += [(self.within(at, -8.0, 33.0, 60), 'Man1', 'Talk'), (self.within(at, -6.6, 33.8, -120), 'Lady2', 'Talk'), (self.within(at, 60.0, 29.0, 0), 'Man5', 'Wait'), (self.within(at, -76.0, 30.5, 20), 'Lady4', 'Idle'), (self.within(at, 22.0, 30.0, 180), 'Man3', 'Smoke')]
+            self.folk += [(self.within(at, -8.0, 33.0, 60), 'Man1', 'Talk'), (self.within(at, -6.6, 33.8, -120), 'Lady2', 'Talk'), (self.within(at, 60.2, 28.0, 0), 'Man5', 'Wait'), (self.within(at, -76.0, 30.5, 20), 'Lady4', 'Idle'), (self.within(at, 22.0, 30.0, 180), 'Man3', 'Smoke')]
             # And those who have somewhere to go: along the green, to the store and back, to chapel.
-            for (lx, lz), (tx, tz), who in (((-40.0, 36.0), (38.0, 36.0), 'Lady1'), ((30.0, 31.0), (58.0, 30.0), 'Man2'), ((-20.0, 29.5), (-72.0, 31.0), 'Lady3'), ((10.0, 8.0), (10.0, 30.0), 'Man6'), ((-50.0, 40.0), (20.0, 41.0), 'Man4')): self.walkers.append((self.within(at, lx, lz), self.span(at, lx, lz, tx, tz), who))
-            return [((px, 0.8, 32.0), (0.7, 1.6, 0.6)) for px in (58.5, 64.5)] + [((-78.9, 4.5, 26.9), (3.4, 9.0, 3.1))]
+            for (lx, lz), (tx, tz), who in (((-40.0, 36.0), (38.0, 36.0), 'Lady1'), ((30.0, 31.0), (58.0, 30.0), 'Man2'), ((-20.0, 29.5), (-72.0, 31.0), 'Lady3'), ((0.0, 8.0), (0.0, 30.0), 'Man6'), ((-50.0, 40.0), (20.0, 41.0), 'Man4')): self.walkers.append((self.within(at, lx, lz), self.span(at, lx, lz, tx, tz), who))
+            return [((px, 0.8, 32.0), (0.7, 1.6, 0.6)) for px in (58.5, 64.5)]
         self.site('village', VILLAGE, build)
     def sawmill(self):
         """Harte & Sons: a long shed open to the road with the saw in it, the logs that wait, and the boards that are done."""
@@ -460,24 +488,14 @@ class Country:
     def chapel(self):
         """St. Anne's on the hill: a chapel of white boards with a small steeple, its graves, and the wall round them."""
         def build(s, c, rng, at):
-            white = Material('whitewash', 'Ground/plaster', colour=(1.0, 0.98, 0.94)); slate = M['slate']; stone = M['stone']
-            s.box(white, (-3.5, 0, -14.0), (3.5, 4.2, -3.0), 2.0, 'b')
-            for sx in (-1, 1): s.quad(slate, (sx * 4.0, 4.0, -2.6) if sx > 0 else (-4.0, 4.0, -14.4), (sx * 4.0, 4.0, -14.4) if sx > 0 else (-4.0, 4.0, -2.6), (0, 7.2, -14.4) if sx > 0 else (0, 7.2, -2.6), (0, 7.2, -2.6) if sx > 0 else (0, 7.2, -14.4), 2.0)
-            for gz, turn in ((-3.0, 1), (-14.0, -1)):      # The gables.
-                s.soup(white, [(-3.5 * turn, 4.2, gz), (3.5 * turn, 4.2, gz), (0, 7.2, gz)], [(0, 0, turn)] * 3, [(0, 0), (3.5, 0), (1.75, -1.5)])
-            s.box(white, (-1.1, 0, -4.4), (1.1, 9.0, -2.2), 2.0, 'b')      # The steeple, before the door,
-            top = [(-1.3, 9.0, -4.6), (1.3, 9.0, -4.6), (1.3, 9.0, -2.0), (-1.3, 9.0, -2.0)]
-            for k in range(4):      # and its spire.
-                a, b = top[k], top[(k + 1) % 4]; n = np.cross(np.subtract(b, a), np.subtract((0, 13.0, -3.3), a)); n = n / np.linalg.norm(n) * -1
-                s.soup(slate, [b, a, (0, 13.0, -3.3)], [tuple(n)] * 3, [(0, 0), (1, 0), (0.5, -1.5)])
-            s.box(Material('door', colour=(0.16, 0.1, 0.07), rough=0.7), (-0.6, 0, -2.2), (0.6, 2.1, -2.14), 1.0, 'b')
+            stone = M['stone']; hall = homestead.chapel(s, -3.5, -14.0, 3.5, -3.0, 4.2, 7.4, 8.6, rng)
             for k in range(14):      # Those who lie here.
                 gx, gz = -15.0 + (k % 7) * 2.4, 4.0 + (k // 7) * 4.5 + rng.uniform(-0.3, 0.3); tall = rng.uniform(0.7, 1.2)
                 s.box(stone, (gx - 0.3, 0, gz - 0.07), (gx + 0.3, tall, gz + 0.07), 1.0, 'b')
             for (x0, z0), (x1, z1) in (((-19.0, -17.0), (19.0, -16.6)), ((-19.0, -17.0), (-18.6, 15.0)), ((18.6, -17.0), (19.0, 15.0)), ((-19.0, 14.6), (-3.0, 15.0)), ((3.0, 14.6), (19.0, 15.0))):
                 s.box(stone, (x0, 0, z0), (x1, 0.9, z1), 2.0, 'b')
             walls = [(((x0 + x1) / 2, 0.45, (z0 + z1) / 2), (abs(x1 - x0), 0.9, abs(z1 - z0))) for (x0, z0), (x1, z1) in (((-19.0, -17.0), (19.0, -16.6)), ((-19.0, -17.0), (-18.6, 15.0)), ((18.6, -17.0), (19.0, 15.0)), ((-19.0, 14.6), (-3.0, 15.0)), ((3.0, 14.6), (19.0, 15.0)))]
-            return walls + [((0.0, 2.1, -8.5), (7.0, 4.2, 11.0)), ((0.0, 4.5, -3.3), (2.2, 9.0, 2.2))]
+            return walls + hall
         self.site('chapel', 'chapel', build)
     def quarry(self):
         """The Merrow Stone Company: a face of rock cut into the hill, the heaps before it, and the shed where the stone is broken."""
@@ -621,7 +639,7 @@ def beside(land, which, lx, lz, turn=0.0):
     """A place given as the farm or the station has it, in the land. @return x, y, z and a heading turned as much as it."""
     x, y, z, heading = land.farm_at if which == 'farm' else land.station_at if which == 'station' else land.sites[which][0]; a = math.radians(heading); c, s_ = math.cos(a), math.sin(a)
     wx, wz = x + lx * c + lz * s_, z - lx * s_ + lz * c
-    return wx + OX, y, wz + OZ, heading + turn
+    return wx + OX, float(land.lie(wx, wz)), wz + OZ, heading + turn
 
 _made = []
 def make():

@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kit import boats, cards, cars, city, export, facades, fringe, ground, icon, maps, marks, meadow, music, play, prefabs, props, rail, railway, scenes, signs, sounds, weapons
+from kit import boats, cards, cars, city, export, facades, fringe, ground, homestead, icon, maps, marks, meadow, music, play, prefabs, props, rail, railway, scenes, signs, sounds, weapons
 from kit.scenes import Asset, Scene
 
 def city_scene(town):
@@ -111,11 +111,11 @@ def city_scene(town):
 
 def main(words):
     every = not words
-    if every or 'pictures' in words: facades.all(); signs.make(); ground.make(); marks.make(); icon.make(); facades.sheet('trims1'); facades.sheet('trims2'); fringe.picture(); meadow.models(); rail.make(); railway.make(); maps.make()
+    if every or 'pictures' in words: facades.all(); signs.make(); ground.make(); homestead.pictures(); marks.make(); icon.make(); facades.sheet('trims1'); facades.sheet('trims2'); fringe.picture(); meadow.models(); rail.make(); railway.make(); maps.make()
     if every or 'props' in words or 'city' in words or 'scenes' in words or 'cars' in words: props.make()
     if every or 'sounds' in words: sounds.make(); music.make()
     if every or 'city' in words or 'scenes' in words or 'cars' in words:
-        boats.make(); town = city.City().build(); made = city_scene(town); info = cars.make(); prefabs.make(info); export.header(town, info)
+        boats.make(); homestead.models(); town = city.City().build(); made = city_scene(town); info = cars.make(); prefabs.make(info); export.header(town, info)
         weapons.make(); from kit import country as lands; export.country(lands.make()); maps.region(); play.make(info); export.lips()
         print(f'{len(town.models)} models, {len(town.colliders)} walls, {len(town.props)} things, {len(made.entities)} entities')
 main(sys.argv[1:])

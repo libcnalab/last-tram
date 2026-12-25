@@ -250,6 +250,9 @@ def land_scene():
     names = {'grass': 'MeadowGrass', 'flowers': 'MeadowFlowers', 'wheat': 'MeadowWheat', 'fern': 'MeadowFern', 'reeds': 'MeadowReeds', 'laid': 'MeadowLaid'}
     field = s.add('Meadow', G_Meadow={key: Asset(f'Models/Props/{name}.glb') for key, name in names.items()})
     for k in range(13 * 13): s.add(f'Patch {k}', (0, -80, 0), parent=field, ModelRenderer={'model': Asset('Models/Props/MeadowGrass.glb'), 'castShadows': False})
+    for k, (x, y, z, heading, up) in enumerate(land.turning):
+        pump = s.add(f'Wind Pump {k}', (x, y + up, z), turn=heading, ModelRenderer={'model': Asset('Models/Props/Vane.glb'), 'drawDistance': 500.0})
+        s.add(f'Wind Wheel {k}', (0, 0, 0), parent=pump, ModelRenderer={'model': Asset('Models/Props/Sails.glb'), 'drawDistance': 500.0}, G_WindPump={})
     for k, (x, y, z) in enumerate(land.lights): s.add(f'Beacon {k}', (x, y, z), Light={'kind': 'Point', 'color': [255, 236, 190, 255], 'intensity': 5.0, 'range': 60.0, 'drawDistance': 1500.0})
     s.write()
 

@@ -101,7 +101,8 @@ def chart(land, cell, side, road):
     barred = np.zeros((n, n), bool)      # Where something stands: houses, walls, the quay; a tree only takes the patch its trunk is in the middle of.
     boxes = [((c[0], c[2]), (size[0] / 2 + 1.2, size[2] / 2 + 1.2)) for c, size in land.solids if min(size[0], size[2]) > 0.6] + [((t[1], t[3]), (0.8, 0.8)) for t in land.things if not t[0].startswith('#')]
     for (x, z), (hx, hz) in boxes: barred |= (np.abs(gx - x) < hx) & (np.abs(gz - z) < hz)
-    for px, pz, reach in land.pads: barred |= np.hypot(gx - px, gz - pz) < reach * 0.8
+    for points in land.covered:
+        cells = np.clip((points / PATCH).astype(int), 0, n - 1); barred[cells[:, 1], cells[:, 0]] = True
     for j in range(n):
         for i in range(n):
             x, z = xs[i], xs[j]
