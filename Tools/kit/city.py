@@ -245,8 +245,18 @@ def awning(s, cloth, a, b, out, y=3.5, reach=1.5, drop=0.75):
     a, b, o = np.array((a[0], 0, a[1])), np.array((b[0], 0, b[1])), np.array((out[0], 0, out[1])); w = np.linalg.norm(b - a); n = max(1, round(w / 1.6))
     top, low = np.array((0, y, 0)), np.array((0, y - drop, 0)); f = o * reach; hem = np.array((0, -0.22, 0))
     p = [a + f + low, b + f + low, b + top, a + top]; uv = ((0, 1), (n, 1), (n, 0), (0, 0))
-    for m, q, u in ((cloth, p, uv), (cloth, [p[0] + hem, p[1] + hem, p[1], p[0]], uv)):
-        s.quad(m, *q, u); s.quad(m, q[1], q[0], q[3], q[2], (u[1], u[0], u[3], u[2]))
+    s.quad(cloth, *p, uv); s.quad(cloth, p[1], p[0], p[3], p[2], (uv[1], uv[0], uv[3], uv[2]))
+    # What hangs down in front is cut round, a tongue to every stripe.
+    tongues = n * 8; along = (p[1] - p[0]) / tongues; ahead = o
+    for k in range(tongues):
+        left = p[0] + along * k; cut = [(0.0, 0.0), (0.0, 0.62), (0.22, 0.92), (0.5, 1.0), (0.78, 0.92), (1.0, 0.62), (1.0, 0.0)]
+        at = [left + along * u + hem * v for u, v in cut]; pic = [((k + u) / 8, 0.86 + 0.13 * v) for u, v in cut]
+        for i in range(1, 6):
+            tri, tex = [at[0], at[i], at[i + 1]], [pic[0], pic[i], pic[i + 1]]
+            if np.dot(np.cross(tri[1] - tri[0], tri[2] - tri[0]), ahead) < 0: tri, tex = tri[::-1], tex[::-1]
+            s.soup(cloth, tri, [ahead] * 3, tex); s.soup(cloth, tri[::-1], [-ahead] * 3, tex[::-1])
+    # The arms that hold it out.
+    for e in (a, b): s.rod(BLACK, e + f + low + (0, 0.01, 0), e + low * 1.0, 0.018, 4)
     for e, sign in ((a, -1), (b, 1)):
         t = (e + f + low, e + top, e + low * 1.0); d = (b - a) / w * sign
         for tri, nn in ((t, d), (t[::-1], -d)):

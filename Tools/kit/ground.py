@@ -42,10 +42,17 @@ def rails_unused():
     """The ground between and beside the rails of the streetcar: setts, 2.6 m wide."""
     a = photo('cobblestone_floor_08') * np.array((0.62, 0.6, 0.58)); store('Ground/tracks.jpg', a)
 
-def stripes(name, one, two, bands=8):
-    x = (np.arange(256) * bands // 256) % 2; a = np.where(x[None, :, None] == 0, np.asarray(one), np.asarray(two)) * np.ones((256, 1, 1))
-    rng = np.random.default_rng(5); d = smooth(rng.standard_normal((256, 256)), (14, 4)); a = a * (0.92 + 0.09 * d / d.std())[..., None]
-    store('Ground/' + name + '.jpg', a)
+def stripes(name, one, two, bands=8, side=1024):
+    """The canvas of an awning, 1.6 m wide and as long as the awning is deep, top to hem: threads one sees from near, a
+    seam where two breadths meet, dust that the rain has drawn down in streaks, and the sun's work on what lies highest."""
+    from scipy import ndimage
+    rng = np.random.default_rng(sum(map(ord, name))); y, x = np.mgrid[0:side, 0:side].astype(np.float32); noise = lambda sy, sx: (lambda d: d / d.std())(ndimage.gaussian_filter(rng.standard_normal((side, side)), (sy, sx), mode='wrap'))
+    wander = 1.2 * noise(60, 8)[:, :1]; at = (x + wander) * bands / side; band = np.floor(at) % 2; edge = np.abs(at - np.round(at)) * side / bands
+    a = np.where(band[..., None] == 0, np.asarray(one, np.float32), np.asarray(two, np.float32)); thread = 0.5 * np.sin(x * np.pi / 2) * np.sin(y * np.pi / 2) + 0.35 * noise(0.6, 5) + 0.35 * noise(5, 0.6)
+    a = a * (1 + 0.055 * thread)[..., None]; seam = np.exp(-(edge / 2.2) ** 2) * (np.round(at) % 4 == 0); a = a * (1 - 0.3 * seam)[..., None]
+    streaks = np.clip(noise(120, 5) * 0.5 + noise(200, 22) * 0.5 - 0.35, 0, 1.6) * (0.35 + 0.65 * y / side); a = a * (1 - 0.17 * streaks)[..., None] + np.array((0.30, 0.27, 0.22)) * (0.07 * streaks)[..., None]
+    pale = (np.clip(1 - y / side, 0, 1) ** 2 * 0.16)[..., None]; a = a * (1 - pale) + (a.mean(2, keepdims=True) * 0.6 + 0.3) * pale
+    a = a * (0.97 + 0.035 * noise(90, 70))[..., None]; store('Ground/' + name + '.jpg', np.clip(a, 0, 1), 88)
 
 def make():
     surface('tracks', 'cobblestone_floor_08', tint=(0.5, 0.48, 0.46), grey=0.5); surface('asphalt', 'asphalt_02', tint=(0.62, 0.61, 0.6), grey=0.5); surface('setts', 'cobblestone_floor_08', tint=(0.7, 0.66, 0.62), grey=0.45); surface('cobbles', 'cobblestone_05', tint=(0.78, 0.74, 0.7), grey=0.3)
