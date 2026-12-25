@@ -199,6 +199,7 @@ void Menu::showCar(int index)
 
 void Menu::onStart()
 {
+    beginLow(world().settings());
     if (kInPage) { if (Entity* quit = world().find("Quit")) { quit->setEnabled(false); } }  // One leaves a page by closing it.
     input().holdPointer(false);
     world().setTimeScale(1.0f);

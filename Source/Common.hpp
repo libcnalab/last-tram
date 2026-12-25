@@ -58,6 +58,12 @@ inline constexpr bool kInPage = true;
 #else
 inline constexpr bool kInPage = false;
 #endif
+/** @brief In a page, whoever has never chosen a level of graphics gets the lowest: asked before anything else sets one. */
+inline void beginLow(Progress& settings)
+{
+    if (!kInPage || settings.has("detail")) { return; }
+    for (const auto& [key, value] : {std::pair{"detail", 0.0}, {"view", 0.25}, {"shadows", 0.0}, {"lamps", 1.0}, {"renderScale", 0.6}}) { settings.set(key, Studio::JsonValue{value}); }
+}
 
 inline void playSound(const Entity& entity, std::string_view name)
 {

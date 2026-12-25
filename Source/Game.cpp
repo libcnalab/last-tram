@@ -132,14 +132,8 @@ void Game::onStart()
     {
         Progress& asked = world().settings();
         // The host draws the scene as large as the window unless it is told otherwise: whoever has never chosen gets four fifths.
-        if (!asked.has("renderScale")) { asked.set("renderScale", Studio::JsonValue{kInPage ? 0.6 : 0.8}); }
-        if (kInPage && !asked.has("detail"))
-        {
-            asked.set("detail", Studio::JsonValue{0.0});
-            asked.set("view", Studio::JsonValue{0.25});
-            asked.set("shadows", Studio::JsonValue{0.0});
-            asked.set("lamps", Studio::JsonValue{1.0});
-        }
+        beginLow(asked);
+        if (!asked.has("renderScale")) { asked.set("renderScale", Studio::JsonValue{0.8}); }
         const float view = std::clamp(static_cast<float>(asked.number("view", 0.5)), 0.0f, 1.0f);
         const int shadows = std::clamp(static_cast<int>(asked.number("shadows", 1.0)), 0, 2), lamps = std::clamp(static_cast<int>(asked.number("lamps", 2.0)), 1, 3);
         Studio::SceneEnvironment air = world().environment();
