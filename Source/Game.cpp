@@ -1010,7 +1010,7 @@ void Game::show(float elapsed)
             chatLeft_ = 4.4f;
             spoke_ = true;
             sound(answerSound_);
-            if (const Entity* found = world().find(answerer_)) { if (Person* who = found->get<Person>()) { who->speak(2.8f); } }
+            if (const Entity* found = world().find(answerer_)) { if (Person* who = found->get<Person>()) { who->speak(2.8f, answerSound_); } }
         }
     }
     // What somebody in the street said stands where the story's lines stand, for a few seconds.
@@ -1343,7 +1343,7 @@ void Game::addLines()
     now("mind", [personOf](const Words& words) { if (Person* one = words.size() > 1 ? personOf(words[0]) : nullptr) { one->become(mindOf(words[1])); } });
     now("arm", [personOf](const Words& words) { if (Person* one = words.size() > 1 ? personOf(words[0]) : nullptr) { one->take(armOf(words[1])); } });
     now("side", [personOf](const Words& words) { if (Person* one = words.size() > 1 ? personOf(words[0]) : nullptr) { one->faction = factionOf(words[1]); } });
-    now("talk", [personOf](const Words& words) { if (Person* one = words.size() > 1 ? personOf(words[0]) : nullptr) { one->speak(numberOf(words[1], 3.0f)); } });
+    now("talk", [personOf](const Words& words) { if (Person* one = words.size() > 1 ? personOf(words[0]) : nullptr) { one->speak(numberOf(words[1], 3.0f), words.size() > 2 ? std::string_view{words[2]} : std::string_view{}); } });
     now("idle", [personOf](const Words& words) { if (Person* one = words.size() > 1 ? personOf(words[0]) : nullptr) { one->idle = words[1]; } });
     now("follow", [this, personOf](const Words& words) {
         Person* one = words.size() > 1 ? personOf(words[0]) : nullptr;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "Person.hpp"
+#include "Lips.hpp"
 
 #include "Rail.hpp"
 
@@ -328,7 +329,7 @@ void Person::die(const Vector3& from)
         const bool behind = dot(flat(from - transform().worldPosition()), aheadOf(heading_)) < 0.0f;
         animation->speed = 1.0f;
         animation->play(behind ? "FallFace" : "FallBack", false);
-        for (const char* joint : {"Neck1", "Head", "Lids"}) { animation->turnJoint(joint, {}); }
+        rest(*animation);
         animation->playOver("Lids", "Shut", true);
     }
     for (const std::unique_ptr<Component>& component : entity().components())
@@ -700,9 +701,10 @@ void Person::lookAbout(ModelAnimation& animation, float elapsed)
     // Far off nobody sees where a head is turned, and nobody sees a blink.
     if (camera == nullptr || length(camera->transform().worldPosition() - transform().worldPosition()) > 22.0f)
     {
-        if (turnAside_ != 0.0f || turnDown_ != 0.0f) { turnAside_ = turnDown_ = 0.0f; for (const char* joint : {"Neck1", "Head", "Lids"}) { animation.turnJoint(joint, {}); } }
+        if (near_) { near_ = false; turnAside_ = turnDown_ = 0.0f; rest(animation); }
         return;
     }
+    near_ = true;
     gaze_ -= elapsed;
     if (gaze_ <= 0.0f) { gaze_ = 0.2f; regard_ = regards(); }
     const float front = headingOf(rotate(transform().world().rotation, {0.0f, 0.0f, 1.0f}));
@@ -721,6 +723,8 @@ void Person::lookAbout(ModelAnimation& animation, float elapsed)
         aside = game == nullptr || game->playerActs() ? std::remainder(camera->heading() - front, 2.0f * kPi) : 0.0f;
         if (std::fabs(aside) > 2.2f) { aside = 0.0f; }
     }
+    wantAside_ = aside;
+    wantDown_ = down;
     const float soft = std::min(elapsed * 6.0f, 1.0f);
     turnAside_ += (std::clamp(aside, -1.1f, 1.1f) - turnAside_) * soft;
     turnDown_ += (std::clamp(down, -0.4f, 0.45f) - turnDown_) * soft;
@@ -729,13 +733,111 @@ void Person::lookAbout(ModelAnimation& animation, float elapsed)
     };
     animation.turnJoint("Neck1", turn(0.35f, turnAside_, turnDown_));
     animation.turnJoint("Head", turn(0.65f, turnAside_, turnDown_));
+    makeFace(animation, elapsed);
+}
+
+void Person::rest(ModelAnimation& animation)
+{
+    for (const char* joint : {"Neck1", "Head", "Lids", "EyeL", "EyeR", "BrowL", "BrowR", "LipUp", "CornerL", "CornerR", "Jaw"}) { animation.turnJoint(joint, {}); }
+}
+
+void Person::speak(float seconds, std::string_view line)
+{
+    speaking_ = seconds;
+    spoken_ = 0.0f;
+    const auto* found = std::ranges::lower_bound(Lips::kLines, line, {}, [](const Lips::Line& one) { return std::string_view{one.name}; });
+    shapes_ = found != std::end(Lips::kLines) && line == found->name ? found->shapes : nullptr;
+}
+
+/** @brief Of faces alone: how somebody looks must not change what anybody does, and only whoever is near has a face that moves. */
+[[nodiscard]] static Dice& looks() { static Dice shared{0x51f15ea5u}; return shared; }
+
+void Person::makeFace(ModelAnimation& animation, float elapsed)
+{
+    // The axes of the head, which has been turned already: across it, up, and out of the face.
+    const Quaternion head = Studio::multiply(axisAngle({0.0f, 1.0f, 0.0f}, turnAside_), axisAngle({1.0f, 0.0f, 0.0f}, turnDown_));
+    const Vector3 across = rotate(head, {1.0f, 0.0f, 0.0f}), up = rotate(head, {0.0f, 1.0f, 0.0f}), out = rotate(head, {0.0f, 0.0f, 1.0f});
+    const auto towards = [elapsed](float& value, float target, float pace) { value += (target - value) * std::min(elapsed * pace, 1.0f); };
+
+    // Eyes: at once where the head is still on its way to, and with little darts. Whoever looks at nobody looks about.
+    dart_ -= elapsed;
+    if (dart_ <= 0.0f)
+    {
+        dart_ = regard_ ? looks().between(0.35f, 1.6f) : looks().between(0.6f, 2.8f);
+        const float far = regard_ ? 0.035f : 0.2f;
+        dartAside_ = looks().between(-far, far);
+        dartDown_ = looks().between(-far, far) * 0.4f;
+    }
+    towards(eyeAside_, std::clamp(wantAside_ - turnAside_ + dartAside_, -0.5f, 0.5f), 35.0f);
+    towards(eyeDown_, std::clamp(wantDown_ - turnDown_ + dartDown_, -0.3f, 0.35f), 35.0f);
+    const Quaternion eye = Studio::multiply(axisAngle(up, eyeAside_), axisAngle(across, eyeDown_));
+    animation.turnJoint("EyeL", eye);
+    animation.turnJoint("EyeR", eye);
+
     // A blink: down in less than a tenth of a second and up a little slower, every few seconds.
     blink_ -= elapsed;
-    if (blink_ < -0.3f) { blink_ = dice().between(1.4f, 5.0f); }
+    if (blink_ < -0.3f) { blink_ = looks().between(1.4f, 5.0f); }
     const float since = -blink_, shut = since <= 0.0f ? 0.0f : since < 0.08f ? since / 0.08f : since < 0.12f ? 1.0f : std::max(1.0f - (since - 0.12f) / 0.18f, 0.0f);
-    // About the line from eye to eye, which goes round with the head.
-    const Quaternion head = axisAngle({0.0f, 1.0f, 0.0f}, turnAside_);
-    animation.turnJoint("Lids", axisAngle(rotate(head, {1.0f, 0.0f, 0.0f}), 0.8f * shut));
+
+    // The mouth, to the sound of what it says.
+    float open = 0.0f, wide = 0.45f;
+    const bool speaks = speaking_ > 0.0f;
+    if (speaks && shapes_ != nullptr)
+    {
+        spoken_ += elapsed;
+        // The lips are there a moment before the sound is.
+        const float at = (spoken_ + 0.04f) / Lips::kStep;
+        const auto shape = [this](std::size_t k) {
+            const std::size_t count = std::char_traits<char>::length(shapes_);
+            const char* place = k < count ? std::char_traits<char>::find(Lips::kCode, 64, shapes_[k]) : nullptr;
+            const int code = place != nullptr ? static_cast<int>(place - Lips::kCode) : 3;
+            return std::pair{static_cast<float>(code / 8) / 7.0f, static_cast<float>(code % 8) / 7.0f};
+        };
+        const auto [openNow, wideNow] = shape(static_cast<std::size_t>(at));
+        const auto [openNext, wideNext] = shape(static_cast<std::size_t>(at) + 1);
+        const float part = at - std::floor(at);
+        open = openNow + (openNext - openNow) * part;
+        wide = wideNow + (wideNext - wideNow) * part;
+        // What is said loudest is said with the brows too.
+        if (openNext > 0.85f && stress_ <= 0.0f && looks().chance(0.12f)) { stress_ = looks().between(0.35f, 0.8f); }
+    }
+    else { shapes_ = speaks ? shapes_ : nullptr; }
+    stress_ = std::max(stress_ - elapsed, 0.0f);
+
+    // How it feels: afraid, angry, or neither.
+    const bool afraid = mind == Mind::Cower || mind == Mind::Flee, angry = mind == Mind::Attack || (aimed_ && faction != Faction::Player);
+    towards(brow_, afraid ? 1.0f : angry ? -0.55f : stress_ > 0.0f ? 0.75f : speaks ? 0.1f : 0.0f, 9.0f);
+    towards(frown_, afraid ? -0.7f : angry ? 1.0f : 0.0f, 6.0f);
+    if (afraid) { open = std::max(open, 0.3f); }
+    towards(open_, open, 28.0f);
+    towards(wide_, afraid ? 0.75f : wide, 20.0f);
+
+    animation.turnJoint("Lids", axisAngle(across, std::max(0.8f * shut, 0.0f) + (1.0f - shut) * (std::max(eyeDown_, 0.0f) * 0.7f - (afraid ? 0.12f : 0.0f) + (angry ? 0.1f : 0.0f))));
+    animation.turnJoint("BrowL", Studio::multiply(axisAngle(across, -0.06f * brow_), axisAngle(out, 0.3f * frown_)));
+    animation.turnJoint("BrowR", Studio::multiply(axisAngle(across, -0.06f * brow_), axisAngle(out, -0.3f * frown_)));
+    // Those who are heard without a line that is known move their mouths by a rule: see `show`.
+    animation.turnJoint("Jaw", axisAngle(across, 0.17f * open_));
+    animation.turnJoint("LipUp", axisAngle(across, -0.014f * open_));
+    const float apart = (wide_ - 0.45f) * 0.16f, sink = 0.03f * open_ - 0.02f * (wide_ - 0.45f);
+    animation.turnJoint("CornerL", Studio::multiply(axisAngle(up, apart), axisAngle(across, sink)));
+    animation.turnJoint("CornerR", Studio::multiply(axisAngle(up, -apart), axisAngle(across, sink)));
+}
+
+std::string Person::stance(float elapsed)
+{
+    std::uint32_t own = 2166136261u;
+    for (const char letter : entity().name()) { own = (own ^ static_cast<std::uint8_t>(letter)) * 16777619u; }
+    const float share = static_cast<float>(own % 997u) / 997.0f;
+    stood_ += elapsed;
+    ModelAnimation* animation = entity().get<ModelAnimation>();
+    if (settling_ > 0 && --settling_ == 0 && animation != nullptr) { animation->setTime(share * 6.0f); }
+    // Whoever has been given something to do, or has something in the hands, keeps to that.
+    if (idle != "Idle" || arm > Arm::Fists) { return idle; }
+    static constexpr const char* kStances[] = {"Idle", "Wait", "Wait2"};
+    constexpr float kLong = 13.0f;
+    // He whom one plays stands ready at first, and grows restless when nothing is asked of him.
+    if (faction == Faction::Player) { const int turn = static_cast<int>(stood_ / kLong); return turn % 2 == 0 ? kStances[0] : kStances[1 + turn / 2 % 2]; }
+    return kStances[(own / 997u + static_cast<std::uint32_t>(stood_ / kLong + share)) % 3u];
 }
 
 void Person::show(float elapsed)
@@ -772,7 +874,7 @@ void Person::show(float elapsed)
         else if (!holds && acting_ <= 0.0f) { animation->stopOver("Spine"); }
     }
     // And its mouth moves, whatever its hands are busy with.
-    const bool mouths = speaking_ > 0.0f && !isDead();
+    const bool mouths = speaking_ > 0.0f && shapes_ == nullptr && !isDead();
     if (mouths != mouthing_)
     {
         mouthing_ = mouths;
@@ -786,11 +888,12 @@ void Person::show(float elapsed)
     }
     else if (speed_ < 0.25f)
     {
-        animation->clip = mind == Mind::Cower ? "HandsUp" : mind == Mind::Attack && arm <= Arm::Bat ? "Guard" : idle;
+        animation->clip = mind == Mind::Cower ? "HandsUp" : mind == Mind::Attack && arm <= Arm::Bat ? "Guard" : stance(elapsed);
         animation->speed = 1.0f;
     }
     else if (speed_ < 2.5f)
     {
+        stood_ = 0.0f;
         animation->clip = walk;
         animation->speed = std::clamp(speed_ / paceOf(walk), 0.5f, 2.2f);
     }

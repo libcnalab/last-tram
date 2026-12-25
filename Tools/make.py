@@ -108,6 +108,6 @@ def main(words):
     if every or 'sounds' in words: sounds.make(); music.make()
     if every or 'city' in words or 'scenes' in words or 'cars' in words:
         boats.make(); town = city.City().build(); made = city_scene(town); info = cars.make(); prefabs.make(info); export.header(town, info)
-        weapons.make(); from kit import country as lands; export.country(lands.make()); maps.region(); play.make(info)
+        weapons.make(); from kit import country as lands; export.country(lands.make()); maps.region(); play.make(info); export.lips()
         print(f'{len(town.models)} models, {len(town.colliders)} walls, {len(town.props)} things, {len(made.entities)} entities')
 main(sys.argv[1:])

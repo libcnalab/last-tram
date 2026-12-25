@@ -43,6 +43,7 @@ def human(person):
                          'cupsize': 0.5, 'firmness': 0.5, 'race': person.get('race', {'caucasian': 0.9, 'asian': 0.05, 'african': 0.05})}
     info['rig'] = 'cmu_mb'
     info['eyes'] = 'low-poly.mhclo'
+    info['teeth'] = 'teeth_base.mhclo'; info['tongue'] = 'tongue01.mhclo'; info['eyelashes'] = 'eyelashes01.mhclo'      # A mouth that opens has something in it.
     info['eyebrows'] = person.get('eyebrows', 'eyebrow005') + '.mhclo'
     info['hair'] = (person['hair'] + '.mhclo') if person.get('hair') else ''
     info['clothes'] = [c + '.mhclo' for c in person['clothes']]

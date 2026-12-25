@@ -120,6 +120,40 @@ def upright(subject):
         _upright[subject] = held
     return _upright[subject]
 
+def frame(way, side):
+    """@return The turning whose first axis is `way` and whose second is as near to `side` as may be, for each row."""
+    way = way / np.linalg.norm(way, axis=-1, keepdims=True); side = side - (side * way).sum(-1, keepdims=True) * way; side = side / np.linalg.norm(side, axis=-1, keepdims=True)
+    return R.from_matrix(np.stack([way, side, np.cross(way, side)], -1))
+
+# Out of the palm of the left hand, as the figures were made; that of the right one is its mirror image.
+PALM = np.array([-0.69, -0.69, -0.24]); FINGERS = np.array([0.57, -0.72, 0.4])
+def arms(skeleton, made, sinks=True, hands={}):
+    """Turns the arms about their own length as arms do turn, and lays the hands along them.
+
+    Where the wrist and the elbow are the markers tell; how a limb is turned about itself they hardly do, and a wrist they
+    do not know at all: everybody stood with the hands bent in before the belly, and the backs of them ahead. An elbow is
+    a hinge. What it bends about is told by the upper and the lower arm together, and the palm of a hand at rest looks along
+    that hinge, inwards, and a little back. A shoulder sinks when the arm hangs; it was held as high as with the arm raised.
+
+    @param sinks Whether the shoulders are still to do so. @param hands For a side, where its fingers point and where its
+    palm looks, if the hand has something to do."""
+    for side, sign in (('Left', 1.0), ('Right', -1.0)):
+        arm, fore, hand = side + 'Arm', side + 'ForeArm', side + 'Hand'; mirror = np.array([sign, 1.0, 1.0]); long = len(made[arm])
+        upper, lower = skeleton.at(fore) - skeleton.at(arm), skeleton.at(hand) - skeleton.at(fore); upper, lower = upper / np.linalg.norm(upper), lower / np.linalg.norm(lower); hinge = np.cross(upper, lower) * sign
+        goes = lambda name, what: (made[name] * skeleton.rest(name).inv()).apply(np.tile(what, (long, 1)))
+        u, d, carried = goes(arm, upper), goes(fore, lower), goes(arm, hinge / np.linalg.norm(hinge)); about = np.cross(u, d) * sign + 0.25 * carried
+        turned = np.radians(20); out = lambda angle: np.cos(angle) * unit(about, d) + np.sin(angle) * sign * np.cross(d, unit(about, d))
+        chest = made['Spine1'] * skeleton.rest('Spine1').inv(); down = np.clip(-(u * chest.apply(np.tile([0.0, 1.0, 0.0], (long, 1)))).sum(1), 0, 1)
+        if sinks: made[side + 'Shoulder'] = R.from_rotvec(chest.apply(np.tile([0.0, 0.0, 1.0], (long, 1))) * (-sign * np.radians(10) * down)[:, None]) * made[side + 'Shoulder']
+        made[arm] = frame(u, about) * frame(upper, hinge).inv() * skeleton.rest(arm)
+        points, looks = d, out(turned)
+        if side in hands: points, looks = (np.tile(np.array(v, float), (long, 1)) for v in hands[side]); looks = unit(looks, points / np.linalg.norm(points, axis=1, keepdims=True))
+        made[fore] = frame(d, unit(looks, d) + out(0.0)) * frame(lower, hinge).inv() * skeleton.rest(fore)      # Half of what the hand is turned by is turned in the forearm.
+        made[hand] = frame(points, looks) * frame(FINGERS * mirror, PALM * mirror).inv() * skeleton.rest(hand)
+    return made
+def unit(side, way):
+    side = side - (side * way).sum(-1, keepdims=True) * way; return side / np.linalg.norm(side, axis=-1, keepdims=True)
+
 def retarget(skeleton, trial):
     """@return For each moved joint its turning in the world of the game's skeleton, 30 times a second, and its hips' place.
 
@@ -133,7 +167,7 @@ def retarget(skeleton, trial):
         if name in TOWARDS and name in LIMBS: fit = arc(skeleton.at(TOWARDS[name]) - skeleton.at(name), stood[name][0].apply(offset[TOWARDS[name]]))
         if name in held: fit = held[name].inv()
         made[name] = world[name] * stood[name][0].inv() * fit * skeleton.rest(name)
-    return made, hips * scale
+    return arms(skeleton, made), hips * scale
 
 def lowest(skeleton, world, hips):
     """How high the lower of the two feet is at each frame, over where it is when the figure rests."""
@@ -272,10 +306,20 @@ def places(skeleton, world, hips, chain):
     return at
 ARM = lambda side: ['Hips', 'LowerBack', 'Spine', 'Spine1', side + 'Shoulder', side + 'Arm', side + 'ForeArm', side + 'Hand']
 
-def held(skeleton, world, hips, frame, seconds=2.0, ground=True, upright=False, **limbs):
+GRIP = 0.085      # From the wrist to the middle of the fist.
+def reach(skeleton, pose_, hips, side, target, elbow):
+    """Bends an arm so that its fist comes to `target`, which is seen from the hips; the elbow goes the way `elbow` says."""
+    sign = 1.0 if side == 'Left' else -1.0; one = {name: turn if len(turn.as_quat().shape) == 2 else R.from_quat(turn.as_quat()[None]) for name, turn in pose_.items()}; chain = ARM(side)
+    shoulder = places(skeleton, one, np.zeros((1, 3)), chain[:-2])[0]; a = np.linalg.norm(skeleton.at(side + 'ForeArm') - skeleton.at(side + 'Arm')); b = np.linalg.norm(skeleton.at(side + 'Hand') - skeleton.at(side + 'ForeArm')) + GRIP
+    way = np.array(target, float) - shoulder; far = min(np.linalg.norm(way), (a + b) * 0.995); way = way / np.linalg.norm(way); along = (a * a - b * b + far * far) / (2 * far); aside = np.sqrt(max(a * a - along * along, 0.0))
+    pole = np.array(elbow, float); pole = pole - (pole @ way) * way; bend = shoulder + way * along + pole / np.linalg.norm(pole) * aside
+    pose_[side + 'Arm'] = arc(skeleton.at(side + 'ForeArm') - skeleton.at(side + 'Arm'), bend - shoulder) * skeleton.rest(side + 'Arm'); pose_[side + 'ForeArm'] = arc(skeleton.at(side + 'Hand') - skeleton.at(side + 'ForeArm'), shoulder + way * far - bend) * skeleton.rest(side + 'ForeArm')
+
+def held(skeleton, world, hips, frame, seconds=2.0, ground=True, upright=False, hands={}, reaches=(), **limbs):
     """One moment of a motion, kept: a pose. Limbs can be laid another way, by where each points, seen from the figure:
     x to its left, y up, z ahead. @param upright The trunk as the figure was made, straight, whatever it was at that
-    moment: who was filmed sitting down leans far forward at the lowest."""
+    moment: who was filmed sitting down leans far forward at the lowest. @param hands See `arms`. @param reaches For `reach`, one after the other:
+    a side, where its fist goes, or a side whose fist it goes before and how far, and where the elbow goes."""
     yaw = facing(world, frame); back = R.from_euler('y', -yaw); n = int(seconds * RATE) + 1
     pose_ = {name: back * world[name][frame] for name in MOVED}
     if upright:
@@ -283,6 +327,8 @@ def held(skeleton, world, hips, frame, seconds=2.0, ground=True, upright=False, 
     for name, towards in limbs.items():
         if towards is None: pose_[name] = pose_['Hips'] * skeleton.rest('Hips').inv() * skeleton.rest(name); continue
         pose_[name] = arc(skeleton.at(TOWARDS[name]) - skeleton.at(name), np.array(towards, float)) * skeleton.rest(name)
+    for side, target, elbow in reaches: reach(skeleton, pose_, hips, side, target, elbow)
+    pose_ = {name: R.from_quat(np.atleast_2d(turn.as_quat())) for name, turn in pose_.items()}; pose_ = {name: turn[0] for name, turn in arms(skeleton, pose_, sinks=upright, hands=hands).items()}
     still = {name: R.from_quat(np.tile(turn.as_quat(), (n, 1))) for name, turn in pose_.items()}
     where = np.tile(hips[frame] * [0, 1, 0], (n, 1)); where[:, 1] -= lowest(skeleton, still, where)[0] if ground else 0
     return locals_of(skeleton, still, where)
@@ -303,18 +349,21 @@ def found(skeleton, clips):
     chair = seat.copy(); chair[:, 1] = 0.55      # A chair's seat is 0.46 m up, and the joints of the hips a hand above it.
     clips['Sit'] = held(skeleton, world, chair, low, 2.0, ground=False, upright=True, Spine1=up + ahead * 0.05, Neck=up + ahead * 0.08,
                         LeftUpLeg=ahead - up * 0.05 + left * 0.16, RightUpLeg=ahead - up * 0.05 - left * 0.16, LeftLeg=-up + ahead * 0.06, RightLeg=-up + ahead * 0.06, LeftFoot=ahead - up * 0.3 + left * 0.1, RightFoot=ahead - up * 0.3 - left * 0.1,
-                        LeftArm=-up + ahead * 0.28 + left * 0.2, RightArm=-up + ahead * 0.28 - left * 0.2, LeftForeArm=ahead - up * 0.42 - left * 0.28, RightForeArm=ahead - up * 0.42 + left * 0.28, LeftHand=ahead - up * 0.4 - left * 0.3, RightHand=ahead - up * 0.4 + left * 0.3)
+                        LeftArm=-up + ahead * 0.28 + left * 0.2, RightArm=-up + ahead * 0.28 - left * 0.2, LeftForeArm=ahead - up * 0.42 - left * 0.28, RightForeArm=ahead - up * 0.42 + left * 0.28, hands={'Left': (ahead - up * 0.4 - left * 0.3, -up), 'Right': (ahead - up * 0.4 + left * 0.3, -up)})
     # Beside the driver or behind: as low as the seat of a car is, the hands in the lap.
     clips['Ride'] = held(skeleton, world, seat, low, 2.0, ground=False, upright=True, LeftUpLeg=ahead + up * 0.2 - left * 0.16, RightUpLeg=ahead + up * 0.2 + left * 0.16, LeftLeg=ahead * 0.3 - up - left * 0.1, RightLeg=ahead * 0.3 - up + left * 0.1,
                          LeftFoot=ahead + up * 0.12, RightFoot=ahead + up * 0.12, LeftArm=-up + ahead * 0.28 + left * 0.2, RightArm=-up + ahead * 0.28 - left * 0.2, LeftForeArm=ahead - up * 0.42 - left * 0.28, RightForeArm=ahead - up * 0.42 + left * 0.28,
-                         LeftHand=ahead - up * 0.4 - left * 0.3, RightHand=ahead - up * 0.4 + left * 0.3)
+                         hands={'Left': (ahead - up * 0.4 - left * 0.3, -up), 'Right': (ahead - up * 0.4 + left * 0.3, -up)})
     clips['Drive'] = held(skeleton, world, seat, low, 2.0, ground=False, upright=True, LeftUpLeg=ahead + up * 0.2 - left * 0.14, RightUpLeg=ahead + up * 0.2 + left * 0.14, LeftLeg=ahead * 0.4 - up - left * 0.08, RightLeg=ahead * 0.4 - up + left * 0.08,
-                          LeftFoot=ahead + up * 0.15, RightFoot=ahead + up * 0.15, LeftArm=ahead * 0.75 - up * 0.6 + left * 0.1, LeftForeArm=ahead + up * 0.25 - left * 0.25, RightArm=ahead * 0.75 - up * 0.6 - left * 0.1, RightForeArm=ahead + up * 0.25 + left * 0.25)
+                          LeftFoot=ahead + up * 0.15, RightFoot=ahead + up * 0.15, LeftArm=ahead * 0.75 - up * 0.6 + left * 0.1, LeftForeArm=ahead + up * 0.25 - left * 0.25, RightArm=ahead * 0.75 - up * 0.6 - left * 0.1, RightForeArm=ahead + up * 0.25 + left * 0.25,
+                          hands={'Left': (ahead * 0.6 + up * 0.6 - left * 0.5, -left * 0.6 - up * 0.3 + ahead * 0.3), 'Right': (ahead * 0.6 + up * 0.6 + left * 0.5, left * 0.6 - up * 0.3 + ahead * 0.3)})
     # Of standing: hands up, a pistol held out, a long gun at the hip, a blow taken.
     world, hips = retarget(skeleton, '77_02'); f = 200
-    clips['HandsUp'] = held(skeleton, world, hips, f, 2.0, LeftArm=left * 0.9 + up * 0.5, LeftForeArm=up + left * 0.15, RightArm=-left * 0.9 + up * 0.5, RightForeArm=up - left * 0.15)
-    clips['Aim'] = held(skeleton, world, hips, f, 2.0, RightArm=ahead - left * 0.12 + up * 0.02, RightForeArm=ahead + left * 0.08 + up * 0.06, RightHand=ahead)
-    clips['AimLong'] = held(skeleton, world, hips, f, 2.0, RightArm=-up * 0.9 - ahead * 0.25 - left * 0.25, RightForeArm=ahead + left * 0.35 + up * 0.05, RightHand=ahead + left * 0.3, LeftArm=ahead * 0.8 - up * 0.55 - left * 0.3, LeftForeArm=ahead * 0.9 - left * 0.55 + up * 0.15)
+    clips['HandsUp'] = held(skeleton, world, hips, f, 2.0, LeftArm=left * 0.9 + up * 0.5, LeftForeArm=up + left * 0.15, RightArm=-left * 0.9 + up * 0.5, RightForeArm=up - left * 0.15, hands={'Left': (up, ahead), 'Right': (up, ahead)})
+    # What is held out points where one looks, the thumb above; the other hand is laid under the barrel of a long one.
+    clips['Aim'] = held(skeleton, world, hips, f, 2.0, reaches=[('Right', ahead * 0.62 + up * 0.5 - left * 0.09, -up - left * 0.6)], hands={'Right': (ahead, left)})
+    grip = ahead * 0.24 + up * 0.36 - left * 0.15
+    clips['AimLong'] = held(skeleton, world, hips, f, 2.0, reaches=[('Right', grip, -up * 0.7 - left * 0.5 - ahead * 0.6), ('Left', grip + ahead * 0.32 - up * 0.045, -up + left * 0.5)], hands={'Right': (ahead, left), 'Left': (ahead * 0.55 - left * 0.8, up)})
     # A punch: where a fist goes ahead fastest, in a bout of boxing.
     world, hips = retarget(skeleton, '14_01'); n = len(hips)
     for name, side in (('Punch', 'Right'), ('Punch2', 'Left')):
@@ -331,6 +380,22 @@ def found(skeleton, clips):
     where = np.tile(hips[200] * [0, 1, 0], (n, 1)); where[:, 1] -= lowest(skeleton, blow, where)[0]; where[:, 2] -= give * 0.03
     clips['Hit'] = locals_of(skeleton, blow, where)
 
+def closer(skeleton, world, hips, apart=0.13):
+    """The legs drawn together, so that on the whole each foot is no further than `apart` aside of the hips: some who were filmed stood
+    as if on a ship. The feet keep their turning."""
+    for side, sign in (('Left', 1.0), ('Right', -1.0)):
+        chain = ['Hips', side[0] + 'HipJoint', side + 'UpLeg', side + 'Leg', side + 'Foot']; foot = places(skeleton, world, hips, chain) - hips; body = world['Hips'] * skeleton.rest('Hips').inv(); n = len(hips)
+        aside, up, ahead = (body.apply(np.tile(v, (n, 1))) for v in ([1.0, 0, 0], [0, 1.0, 0], [0, 0, 1.0])); out = (foot * aside).sum(1) * sign; tall = -(foot * up).sum(1); much = max(float(np.median(np.arctan2(out, tall))) - float(np.arctan2(apart, np.median(tall))), 0.0)
+        for name in (side + 'UpLeg', side + 'Leg'): world[name] = R.from_rotvec(ahead * (-sign * much)) * world[name]
+        print(f'  the {side.lower()} leg drawn in by {np.degrees(much):.0f} degrees')
+    return world, hips
+
+def fist(skeleton):
+    """Where a thing that lies along +Z, with +Y up, is held in the right hand: its place and its turning as the joint of the hand sees them.
+    It goes on where the forearm ends, and the thumb is above. See `hold` in kit/prefabs.py, which has these numbers."""
+    mirror = np.array([-1.0, 1.0, 1.0]); way = FINGERS * mirror / np.linalg.norm(FINGERS); palm = unit((PALM * mirror)[None], way[None])[0]; up = np.cross(way, palm); rest = skeleton.rest('RightHand')
+    return rest.inv().apply(way * GRIP + palm * 0.03 + up * 0.035), (rest.inv() * R.from_matrix(np.stack([np.cross(up, way), up, way], 1))).as_quat()
+
 skeleton_front = np.array([0.0, 0.0, 1.0])
 def main(whole):
     skeleton = Skeleton(ASSETS / 'Models' / 'People' / 'Emil.glb'); clips, speeds = {}, {}
@@ -343,7 +408,9 @@ def main(whole):
         else:
             a, b = (int(v * RATE) for v in more[0]); clips[name] = cut(skeleton, world, hips, a, min(b, len(hips) - 1) - a, 'loop' in more, 'place' in more)
     for name, (trial, begin, end, how) in PARTS.items():
-        world, hips = retarget(skeleton, trial); a = int(begin * RATE); b = min(int(end * RATE), len(hips) - 2); clips[name] = cut(skeleton, world, hips, a, b - a, 'loop' in how, 'place' in how)
+        world, hips = retarget(skeleton, trial); a = int(begin * RATE)
+        if name in ('Idle', 'Wait', 'Wait2', 'Talk', 'Talk2', 'Smoke', 'Phone', 'Drink'): world, hips = closer(skeleton, world, hips)
+        b = min(int(end * RATE), len(hips) - 2); clips[name] = cut(skeleton, world, hips, a, b - a, 'loop' in how, 'place' in how)
     found(skeleton, clips)
     # Down on one's heels and still: a moment of the walk of one who steals along, kept.
     world, hips = retarget(skeleton, CLIPS['Sneak'][0]); a, size, _ = cycle(skeleton, world, hips, *CLIPS['Sneak'][2:]); clips['Crouch'] = held(skeleton, world, hips, a + size // 4, 2.0)
@@ -364,6 +431,6 @@ def main(whole):
         for name, trial in WHOLE.items():
             if not (SOURCE / f'{trial}.bvh').exists(): print('missing', trial); continue
             world, hips = retarget(skeleton, trial); size = min(len(hips) - 2, 40 * RATE); clips['Raw' + name] = cut(skeleton, world, hips, 0, size, False, False); print(f'Raw{name}: {trial}, {size / RATE:.1f} s')
-    clips = {name: level(skeleton, name, clip) for name, clip in clips.items()}
+    clips = {name: level(skeleton, name, clip) for name, clip in clips.items()}; place, turn = fist(skeleton); print('fist: place', [round(float(v), 4) for v in place], 'turn', [round(float(v), 5) for v in turn])
     write(skeleton, clips, speeds)
 main('--whole' in sys.argv)

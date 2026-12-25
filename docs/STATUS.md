@@ -136,7 +136,16 @@ people walk.
   that draws the game and says so when it is one that draws on the processor.
   Measured once on a Radeon 780M at 1920 by 1200, off the screen, a free ride with all its crowds on MANY: 63 to 78
   frames a second on Low, 45 to 51 on Medium, 30 to 41 on High.
-- **Twenty-six people**, eleven of them with a name, and forty animations they share.
+- **Twenty-six people**, eleven of them with a name, and forty animations they share. They are dressed for their time:
+  hats, flat caps and policemen's caps made to the head that wears them, the bells of felt women wore, waved hair and
+  knots at the nape, skirts to the calf, blouses plain, striped, checked and with dots; each cloth has its folds and
+  seams. Men are from 1.66 to 1.88 metres tall and women from 1.55 to 1.65. Nobody stands the same way for long, and
+  no two change it together.
+- **Faces that live**: the lips and the jaw of whoever speaks move to the sound of that very line, which is read twenty
+  times a second for how open and how wide the mouth is; there are teeth and a tongue behind them. Eyes are where the
+  head is still on its way to, and dart a little; brows rise with what is said loudest, are drawn together in anger and
+  raised in fear.
+- **Hands that hold**: fingers are bent as at rest, weapons lie in the fist, and a long one is held with both hands.
 - **On foot**: running, walking, jumping, going down on one's heels (smaller to hit, steadier, slower), getting into
   any car and putting its driver out, fists, a pistol, a shotgun and a tommy gun, a weapon put away, drawn again or
   dropped. A gun that is drawn is aimed where the cross is.
@@ -200,7 +209,8 @@ people walk.
   elevated, and what waits on the platform. *Inventory*: a warehouse yard on the quay at night, a ledger, and the
   police shooting on sight. *Last Stop*: the car depot, the man who sold everybody, and the end of the story.
 - **Who speaks moves**: hands and head, as people do when they talk, over whatever the rest of them is doing, and
-  the mouth opens and shuts. It does so by a rule, not by the words: nobody's lips can be read.
+  the mouth moves to the sound of the words (Tools/kit/lips.py). It knows loud from soft and "ee" from "oo", not one
+  consonant from another.
 - **What is told between them**: the same room seven years on, a diner now, where the man who was there and the
   reporter sit in a booth, before chapters one, three, five and seven.
 - **The Blue Heron**, a room one walks about in: the counter and its bottles, tables, booths, a stage with a piano and

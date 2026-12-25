@@ -38,7 +38,18 @@ public:
     float gaze_ = 0.0f;         // Seconds until it thinks again of where to look.
     float glance_ = 0.0f;       // Seconds it still looks at whoever passes; below nought, seconds until it does again.
     float turnAside_ = 0.0f, turnDown_ = 0.0f;  // How its head is turned, against its shoulders.
+    bool near_ = false;         // Whether whoever plays is near enough to see its face.
     float blink_ = 1.0f;        // Seconds until it blinks; below nought, since when it does.
+    /** @brief Moves its eyes, its brows and its mouth: to where it looks, by how it feels, and to what it says. */
+    void makeFace(ModelAnimation& animation, float elapsed);
+    /** @brief Lets go of all that was turned: for one who is far off, or dead. */
+    static void rest(ModelAnimation& animation);
+    float wantAside_ = 0.0f, wantDown_ = 0.0f;  // Where it wants to look, against its shoulders. The eyes are there first and the head follows.
+    float eyeAside_ = 0.0f, eyeDown_ = 0.0f, dartAside_ = 0.0f, dartDown_ = 0.0f, dart_ = 0.0f;  // Eyes are never still: they dart a little, and stay.
+    float brow_ = 0.0f, frown_ = 0.0f, stress_ = 0.0f;
+    float open_ = 0.0f, wide_ = 0.45f;
+    const char* shapes_ = nullptr;  // Of what it says; null for nothing that is known.
+    float spoken_ = 0.0f;           // Seconds since it began to.
     float slide_ = 0.0f;        // Of its way onto a seat or off it: 1 at the beginning, 0 when it is done.
     float slideTurn_ = 0.0f;    // How it stood beside the seat, against the way the seat looks.
     Vector3 slideBy_;           // The place beside the car, as the seat has it.
@@ -87,7 +98,8 @@ public:
     void crouch(bool down);
     [[nodiscard]] bool isCrouched() const { return crouched_; }
     /** @brief For so many seconds it moves as one who speaks: the hands and the head, whatever the rest of it does. */
-    void speak(float seconds) { speaking_ = seconds; }
+    /** @param line The name of what it says, for its mouth to move to: see Lips.hpp. Without one it moves by a rule. */
+    void speak(float seconds, std::string_view line = {});
 
     /** @brief Steps into something that moves and walks about in it: a streetcar. Where it may go is a strip of floor,
      *  so wide and so long to either side of the middle, in the measure of that thing. */
@@ -129,6 +141,10 @@ private:
     void fight(float elapsed);
     void move(float elapsed);
     void show(float elapsed);
+    /** @brief What it stands like now: nobody keeps one stance for long, and no two change it together. */
+    [[nodiscard]] std::string stance(float elapsed);
+    float stood_ = 0.0f;        // Seconds it has been standing.
+    int settling_ = 2;          // Updates until its stance is moved on to a moment of its own.
     [[nodiscard]] Person* findFoe();
     void die(const Vector3& from);
 

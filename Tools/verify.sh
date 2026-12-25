@@ -23,6 +23,13 @@ played() {
         if grep -E '\[(warn|error)\]' "$name.log"; then echo "$name: the game complained"; exit 1; fi
     done
 }
+# Whoever says something in a scene has a mouth that moves to it: each line of each story is in Lips.hpp.
+python3 - "$root" <<'P' || exit 1
+import json, pathlib, re, sys
+root = pathlib.Path(sys.argv[1]); known = set(re.findall(r'\{"([^"]+)", "', (root / 'Source' / 'Lips.hpp').read_text())); said = set()
+for scene in root.glob('Scenes/**/*.cnascene'): said |= set(re.findall(r'(?:^|\\n)talk \w+ [0-9.]+ ([\w-]+)', scene.read_text()))
+if len(said) < 100 or said - known: print('no lips for', sorted(said - known), 'of', len(said)); sys.exit(1)
+P
 # expect <name> <python that is true>, with `world`, `by` (entities by name) and `text` (of a Text) at hand
 expect() {
     python3 - "$1.json" "$2" <<'P' || { echo "$1: not so: $2"; exit 1; }

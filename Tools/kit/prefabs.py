@@ -46,6 +46,13 @@ def car(s, name, tint, info, at=(0, 0, 0), turn=0, parent=None, title=None, **mo
     s.add('Smoke', (0, 1.0, info['front'] + 0.5), parent=root, enabled=False, ParticleEmitter={'rate': 14.0, 'lifetime': 2.2, 'speed': 1.2, 'angle': 25.0, 'startSize': 0.35, 'endSize': 1.6, 'startColor': [60, 60, 60, 170], 'endColor': [90, 90, 90, 0], 'gravityScale': -0.05, 'maximum': 60})
     return root
 
+# Where a thing lies in the fist, as the joint of the right hand sees it, and how it is turned: Tools/moves.py reckons and prints it.
+HOLD = ((-0.0408, 0.0858, -0.0178), (0.07871, -0.87103, -0.48489, -0.00098))
+def turned(q, v):
+    """@return The way v, turned by the quaternion q."""
+    x, y, z, w = q; t = (2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0]))
+    return (v[0] + w * t[0] + y * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - y * t[0])
+
 def person(s, name, at=(0, 0, 0), turn=0, parent=None, player=False, title=None, usable=None, **more):
     """Somebody: the figure and its animations, what stops others, the voice, and what the right hand holds."""
     clothes = {'ModelRenderer': {'model': Asset(f'Models/People/{name}.glb'), 'farModel': Asset(f'Models/People/{name}Far.glb'), 'farDistance': 10.0, 'drawDistance': 90.0},      # Beyond ten metres the simpler figure; beyond ninety none: people are most of what a street costs to draw.
@@ -55,11 +62,8 @@ def person(s, name, at=(0, 0, 0), turn=0, parent=None, player=False, title=None,
     if player: clothes['Character'] = {'stepHeight': 0.35, 'mass': 80.0, 'strength': 0.15, 'smooth': True}; clothes['G_Player'] = {}; clothes['Tags'] = {'tags': ['Player']}
     root = s.add(title or name, at, turn=turn, parent=parent, **clothes)
     hand = s.add('Hand', (0, 0, 0), parent=root, FollowJoint={'joint': 'RightHand'})
-    s.add('Pistol', (0.0, -0.1, 0.03), parent=hand, turn=(0, 0, 0, 1), scale=1.0, enabled=False, ModelRenderer={'model': Asset('Models/Weapons/Pistol.glb'), 'drawDistance': 60.0})
-    s.add('Tommy', (0.0, -0.1, 0.03), parent=hand, enabled=False, ModelRenderer={'model': Asset('Models/Weapons/Tommy.glb'), 'drawDistance': 60.0})
-    s.add('Shotgun', (0.0, -0.1, 0.03), parent=hand, enabled=False, ModelRenderer={'model': Asset('Models/Weapons/Shotgun.glb'), 'drawDistance': 60.0})
-    s.add('Bat', (0.0, -0.1, 0.03), parent=hand, enabled=False, ModelRenderer={'model': Asset('Models/Weapons/Bat.glb'), 'drawDistance': 60.0})
-    s.add('Flash', (0.0, -0.12, 0.3), parent=hand, enabled=False, Light={'kind': 'Point', 'color': [255, 200, 120, 255], 'intensity': 4.0, 'range': 7.0})
+    for thing in ('Pistol', 'Tommy', 'Shotgun', 'Bat'): s.add(thing, HOLD[0], parent=hand, turn=HOLD[1], enabled=False, ModelRenderer={'model': Asset(f'Models/Weapons/{thing}.glb'), 'drawDistance': 60.0})
+    s.add('Flash', tuple(a + b for a, b in zip(HOLD[0], turned(HOLD[1], (0.0, 0.03, 0.3)))), parent=hand, enabled=False, Light={'kind': 'Point', 'color': [255, 200, 120, 255], 'intensity': 4.0, 'range': 7.0})
     for child, clip in (('Step', 'step'), ('Shot', 'pistol'), ('Burst', 'tommy'), ('Blast', 'shotgun'), ('Blow', 'punch'), ('Swing', 'swing'), ('Reload', 'reload'), ('Empty', 'empty'), ('Voice', 'click')):
         s.add(child, (0, 1.2, 0), parent=root, AudioSource={'clip': Asset(f'Sounds/{clip}.wav'), 'is3D': True, 'volume': 0.8 if child != 'Step' else 0.35})
     return root

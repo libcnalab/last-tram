@@ -64,6 +64,11 @@ def header(town, info):
     out += ['}', '']
     write_if_new(ROOT / 'Source' / 'City.hpp', '\n'.join(out))
 
+def lips():
+    """Written last, when every scene has asked for what is said in it."""
+    from . import lips as read, voices
+    chat = voices.chatter(); write_if_new(ROOT / 'Source' / 'Lips.hpp', read.export([(name, name) for name in voices.SAID - {sound for _, sound in chat}] + chat))
+
 def country(land):
     from . import country as lands_; lands_ox, lands_oz = lands_.OX, lands_.OZ
     """The road of the country, for the cars that the game drives there: every other point of it."""

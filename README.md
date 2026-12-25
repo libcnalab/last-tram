@@ -17,6 +17,8 @@ it, only slower. More of them are in [`docs/pictures`](docs/pictures).
 
 | | |
 |---|---|
+| ![Those of the story](docs/pictures/people.jpg) | ![In 1938](docs/pictures/1938-talking.jpg) |
+| Some of those the story is about, before the depot | 1938: lips, eyes and brows move to what is said |
 | ![The menu](docs/pictures/menu.jpg) | ![A crossing in the old town](docs/pictures/crossing.jpg) |
 | The menu | A crossing in the old town |
 | ![At the wheel](docs/pictures/at-the-wheel.jpg) | ![The plan of Port Merrow](docs/pictures/map-of-the-town.jpg) |

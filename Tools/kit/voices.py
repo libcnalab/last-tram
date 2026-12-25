@@ -33,6 +33,7 @@ def chatter():
         for k, words in enumerate(lines): out.append((f'Chat {letter}{k}', say(who, words)[0]))
     return out
 
+SAID = set()     # Every sound that was asked for: `lips.export` writes how a mouth moves to each.
 def say(who, words):
     """@return The name of the sound below Assets/Voices, and how long it lasts."""
     speaker, slow, _ = CAST[who]; name = f'{who.lower()}_{hashlib.sha1((who + words).encode()).hexdigest()[:10]}'; path = ASSETS / 'Voices' / (name + '.wav')
@@ -45,5 +46,5 @@ def say(who, words):
         b, a = signal.butter(2, [70, 7000], 'bandpass', fs=rate); x = signal.lfilter(b, a, x); x = np.tanh(x * 1.6 / max(np.abs(x).max(), 1e-6)) * 0.8
         n = int(0.01 * rate); x[:n] *= np.linspace(0, 1, n); x[-n:] *= np.linspace(1, 0, n)
         with wave.open(str(path), 'wb') as file: file.setnchannels(1); file.setsampwidth(2); file.setframerate(rate); file.writeframes((x * 32767).astype('<i2').tobytes())
-    sidecar(path, 'SoundEffect', 'CNA.SoundEffectImporter')
+    sidecar(path, 'SoundEffect', 'CNA.SoundEffectImporter'); SAID.add(name)
     with wave.open(str(path)) as file: return name, file.getnframes() / file.getframerate()

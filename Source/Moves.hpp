@@ -7,7 +7,7 @@ inline constexpr MoveInfo kMoves[] = {
     {"WalkCasual", 1.239f, 1.200f},
     {"WalkStern", 2.014f, 0.933f},
     {"WalkLady", 0.608f, 1.700f},
-    {"Limp", 1.338f, 1.000f},
+    {"Limp", 1.334f, 0.933f},
     {"Drunk", 0.568f, 1.000f},
     {"Scared", 0.620f, 0.600f},
     {"Quick", 1.834f, 0.767f},
