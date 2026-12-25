@@ -138,7 +138,7 @@ void Game::onStart()
     {
         const Progress& asked = world().settings();
         const auto level = [&asked](const char* key, int usual) { return std::clamp(static_cast<int>(asked.number(key, usual)), 0, 3); };
-        constexpr int kCars[] = {0, 6, 11, 17}, kWalkers[] = {0, 8, 15, 24};
+        constexpr int kCars[] = {0, 7, 14, 21}, kWalkers[] = {0, 12, 26, 40};
         constexpr float kPolice[] = {0.0f, 0.05f, 0.1f, 0.22f}, kMob[] = {0.0f, 0.04f, 0.08f, 0.16f};
         town->cars = kCars[level("rideCars", 2)];
         town->walkers = kWalkers[level("rideWalkers", 2)];

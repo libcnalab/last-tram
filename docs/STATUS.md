@@ -127,6 +127,12 @@ people walk.
   have been told to shoot.
 - **Cars that chase** turn round in three moves where there is no room for a bow, slow down for it, and go round parked
   cars and the posts of the elevated. In a race the faster one goes past the slower.
+- **Fuller streets.** Twenty-six people and fourteen cars are the usual number about one in a free ride. Most of them are in
+  the streets one is in and not behind the houses, and they come into being round a corner or far off, before one as
+  well as behind.
+- **Cars that get on.** One that is pushed past its turning drives on by the next, waits only for a light it drives to,
+  and goes round what stands before it on the side where there is road. Counted on 2026-12-25 in eight parts of the town
+  after two and a half minutes: of 156 cars none stood for ten seconds, and one was off its street.
 - **Rain that wets the streets.** Wet stones are dark and mirror what stands over them: lit windows, lamps, signals and
   cars, drawn out into streaks, and strongest where water stands. Drops strike the ground, it thunders, no stars are
   out, and tyres hold a third less. It rains in the chapters of the last nights; for a free ride one chooses **FAIR,

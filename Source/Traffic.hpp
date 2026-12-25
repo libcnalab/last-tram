@@ -49,6 +49,8 @@ protected:
 private:
     void drive(const Vector3& centre, const Vector3& look);
     void park(const Vector3& centre);
+    /** @brief Whether something so wide would come into being there unseen: at one's back, or behind the corner of a house. */
+    [[nodiscard]] bool isUnseen(const Vector3& eye, const Vector3& look, const Vector3& place, float wide) const;
     void walk(const Vector3& centre, const Vector3& look);
     void roam(const Vector3& centre);
 

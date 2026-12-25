@@ -136,6 +136,7 @@ private:
     int passed_ = 0;
     bool round_ = false, limited_ = false;
     float lane_ = 0.0f;
+    float evaded_ = 100.0f;  // Seconds since it last began to go round something.
     int about_ = 0;        // Turning round to one behind it: 1 forward, -1 backwards, 0 for not at all.
     float aboutTo_ = 1.0f, aboutFor_ = 0.0f, stood_ = 0.0f;
     Vector3 aboutFrom_;

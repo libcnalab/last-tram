@@ -74,6 +74,21 @@ void Traffic::adopt(const Car& car)
     if (std::ranges::find(driving_, car.entity().handle()) == driving_.end()) { driving_.push_back(car.entity().handle()); }
 }
 
+bool Traffic::isUnseen(const Vector3& eye, const Vector3& look, const Vector3& place, float wide) const
+{
+    const Vector3 to = place - eye;
+    if (dot(normalize(flat(to)), look) < 0.25f) { return true; }
+    // Past both its sides: a lamp post before it hides nobody.
+    const Vector3 side = normalize(Vector3{-to.z, 0.0f, to.x});
+    for (const float aside : {-wide, wide})
+    {
+        const Vector3 way = place + side * aside + Vector3{0.0f, 1.2f, 0.0f} - eye;
+        const float far = length(way);
+        if (far < 2.0f || !raycast(world(), eye, way * (1.0f / far), far - 1.5f)) { return false; }
+    }
+    return true;
+}
+
 void Traffic::drive(const Vector3& centre, const Vector3& look)
 {
     std::erase_if(driving_, [&](const EntityHandle& handle) {
@@ -85,13 +100,13 @@ void Traffic::drive(const Vector3& centre, const Vector3& look)
         if (car->driver == Driver::Player || (car->bounty <= 0.0f && car->driver != Driver::Traffic && car->driver != Driver::Police)) { return true; }
         const float away = flatDistance(entity->transform().worldPosition(), centre);
         const bool behind = dot(normalize(flat(entity->transform().worldPosition() - centre)), look) < 0.2f;
-        if (away > reach + 30.0f || ((car->isWreck() || car->stuckFor() > 20.0f || car->atWheel() == nullptr) && away > 70.0f && behind)) { world().destroy(*entity); return true; }
+        if (away > reach + 30.0f || (away > reach * 0.75f && behind && car->driver == Driver::Traffic) || ((car->isWreck() || car->stuckFor() > 20.0f || car->atWheel() == nullptr) && away > 70.0f && behind)) { world().destroy(*entity); return true; }
         return false;
     });
     if (static_cast<int>(driving_.size()) >= cars) { return; }
     // A place in a lane, far enough not to be seen coming into being.
     const Roads::Crossing near = Roads::nearest(centre);
-    for (int attempt = 0; attempt < 6; ++attempt)
+    for (int attempt = 0; attempt < 10; ++attempt)
     {
         const Roads::Crossing from{near.i + dice_.below(5) - 2, near.j + dice_.below(5) - 2};
         const int way = dice_.below(4);
@@ -103,7 +118,7 @@ void Traffic::drive(const Vector3& centre, const Vector3& look)
         const float away = flatDistance(place, centre);
         // When the scene begins nobody has seen the street yet: it may be full at once, near too.
         const bool fresh = age_ < 3.0f;
-        if (away < (fresh ? 30.0f : 75.0f) || away > reach || (!fresh && away < 130.0f && dot(normalize(flat(place - centre)), look) > 0.35f)) { continue; }
+        if (away < (fresh ? 30.0f : 60.0f) || away > reach || (!fresh && away < 150.0f && !isUnseen(centre, look, place, 2.5f))) { continue; }
         bool taken = false;
         world().each<Car>([&](const Car& other) { taken = taken || flatDistance(other.transform().worldPosition(), place) < 16.0f; });
         if (taken) { continue; }
@@ -205,23 +220,28 @@ void Traffic::walk(const Vector3& centre, const Vector3& look)
         const Person* person = entity != nullptr ? entity->get<Person>() : nullptr;
         if (person == nullptr) { return true; }
         const float away = flatDistance(entity->transform().worldPosition(), centre);
-        // Nobody on foot is drawn beyond ninety metres, so nobody needs to be there: a street is full as far as one sees people.
-        if (away > std::min(reach * 0.75f, 100.0f) || (person->isDead() && person->deadFor() > 30.0f && away > 25.0f)) { world().destroy(*entity); return true; }
+        // Nobody on foot is drawn beyond ninety metres, so few need to be there: a street is full as far as one sees people.
+        // Who is at one's back and a good way off is missed there less than he would be before one.
+        const bool behind = dot(normalize(flat(entity->transform().worldPosition() - centre)), look) < 0.0f;
+        if (away > (behind ? 70.0f : 122.0f) || (person->isDead() && person->deadFor() > 30.0f && away > 25.0f)) { world().destroy(*entity); return true; }
         return false;
     });
     if (static_cast<int>(walking_.size()) >= walkers) { return; }
     const Vector3 middle = Roads::straight(centre);
     const int column = std::clamp(Roads::columnOf(middle.x), 0, City::kColumns - 1), row = std::clamp(static_cast<int>(std::floor(middle.z / City::kStepZ)), 0, City::kRows - 1);
-    for (int attempt = 0; attempt < 6; ++attempt)
+    const bool here = dice_.chance(0.65f);  // In the streets one is in, and not in those behind the houses.
+    for (int attempt = 0; attempt < 14; ++attempt)
     {
-        const int c = column + dice_.below(3) - 1, r = row + dice_.below(3) - 1, side = dice_.below(4);
+        const int c = column + dice_.below(5) - 2, r = row + dice_.below(5) - 2, side = dice_.below(4);
         if (!Roads::hasPavement(c, r)) { continue; }
         const Vector3 from = Roads::corner(c, r, side), to = Roads::corner(c, r, side + 1);
         const float along = dice_.share() * length(to - from);
-        const Vector3 place = Roads::bend(from + normalize(to - from) * along);
+        const Vector3 plan = from + normalize(to - from) * along, place = Roads::bend(plan);
+        if (here && std::fabs(plan.x - middle.x) > 15.0f && std::fabs(plan.z - middle.z) > 15.0f) { continue; }
         const float away = flatDistance(place, centre);
         const bool fresh = age_ < 3.0f;
-        if (away < (fresh ? 7.0f : 30.0f) || away > std::min(reach * 0.7f, 88.0f) || (!fresh && away < 85.0f && dot(normalize(flat(place - centre)), look) > 0.3f)) { continue; }
+        const bool ahead = dot(normalize(flat(place - centre)), look) > 0.0f;
+        if (away < (fresh ? 7.0f : 25.0f) || away > (ahead ? 112.0f : 65.0f) || (!fresh && away < 91.0f && !isUnseen(centre, look, place, 0.8f))) { continue; }
         const bool cop = dice_.chance(police), mobster = !cop && dice_.chance(gang);
         // An officer does not step out of the air at one's back: those who come into the street do it a good way off.
         if (cop && !fresh && away < 60.0f) { continue; }

@@ -540,6 +540,9 @@ void Car::steer(float step)
             route(Roads::next(from_, way_), then_, City::kRoad * 0.5f + 6.0f);
         }
         target = points_[std::min(next_, points_.size() - 1)];
+        // Who was pushed past his turning, or took it too wide, does not wait there for a light he does not drive to, nor
+        // turn on the spot across the pavement: he drives on the way he looks, by the next turning.
+        if (const Vector3 off = flat(target - here); length(off) > 5.0f && dot(normalize(off), f) < -0.15f && evade_ <= 0.0f && prey == nullptr) { routed_ = false; }
         const bool turning = next_ > line_ && way_ != then_;
         if (prey != nullptr || hasGoal_) { wanted = hasGoal_ ? cruise : 21.0f; }
         if (turning || (next_ == line_ && way_ != then_ && flatDistance(points_[line_], here) < 12.0f)) { wanted = std::min(wanted, 5.0f); }
@@ -547,7 +550,9 @@ void Car::steer(float step)
         atLight_ = false;
         if (next_ <= line_ && prey == nullptr && game != nullptr && !Roads::isGreen(Roads::next(from_, way_), way_ % 2 == 0, world().time()))
         {
-            const float line = dot(points_[line_] - here, f) - length_ * 0.5f;
+            const Vector3 there = points_[line_] - here;
+            const bool towards = length(flat(there)) < 8.0f || dot(normalize(flat(there)), f) > 0.5f;
+            const float line = towards ? dot(there, f) - length_ * 0.5f : 1000.0f;
             if (line < 30.0f) { wanted = std::min(wanted, std::max(line - 0.5f, 0.0f) * 0.75f); }
             atLight_ = line < 45.0f;
         }
@@ -571,12 +576,17 @@ void Car::steer(float step)
     // off with the wheel turned, and goes round. Not at a red light, where standing is what one does; unless it is a
     // car nobody sits in that keeps it from there.
     const bool standing = std::fabs(now) < 0.4f && meant > 2.0f && !arrived_ && (!atLight_ || (left && room < 6.0f));
+    evaded_ += step;
     held_ = standing ? held_ + step : std::max(held_ - step * 2.0f, 0.0f);
     if (held_ > (prey != nullptr ? 1.2f : left ? 2.5f : 5.0f) && evade_ <= 0.0f)
     {
         held_ = jammed_ = 0.0f;
         evade_ = 9.0f;
-        evadeTo_ = -evadeTo_;
+        // To where the road is: back to its lane when it is out of it, else to the middle and not over the kerb. When that
+        // has just been tried, the other way.
+        const float lies = dot(target - here, r);
+        evadeTo_ = evaded_ < 20.0f ? -evadeTo_ : lies > 1.0f ? 1.0f : -1.0f;
+        evaded_ = 0.0f;
         backs_ = true;
         evadeFrom_ = here;
         evadeWas_ = headingOf(f);
