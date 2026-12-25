@@ -8,7 +8,7 @@ repository is public**: nothing about the owner, their machine or other work on 
 
 **The state.** Everything is committed and pushed to `origin/develop`. Nothing is half done. The last piece of work: the
 doors of the hospital, the gunsmith and the workshop open. With it `Tools/verify.sh` and `Tools/soak.sh` both ended
-well (2026-12-25). CNA Studio was not changed for it; its last commit is `16f5937`. The owner asked to stop here: begin again
+well (2026-12-25). CNA Studio was not changed for it; its last commit is `c7a803f`. The owner asked to stop here: begin again
 when they say so.
 
 **What was just made, and how it hangs together** (doors that open):
@@ -22,7 +22,30 @@ when they say so.
   put more than 8 m away in one picture. Trials `dooropen`, `roomin`, `roomout`.
 - A fourth room: a function in `Tools/kit/rooms.py`, its name in `rooms.make()`, a `Doorway` in `city.doors` and its name in `Tools/door_views.py`.
 
-**What is next.** The standing goal is to go on improving the game, compared with Mafia 1 in look and logic, towards what is
+**Do these first: what the owner found while playing (2026-12-25).** None of it is begun, and what is said of causes is read
+from the code, not tried.
+
+1. **Cars turn too little.** An ordinary car must be able to turn a good deal more sharply. The angle of the front wheels is `'steer': 34.0`
+   in `prefabs.car` (`Tools/kit/prefabs.py`), the same for all cars; what the player asks for goes straight into
+   `vehicle->steering` in `Car::onUpdate`. See how tight a circle a car makes at 20, 40 and 60 km/h before and after, on dry and on wet
+   ground (`Car::holdRoad`), and whether it is the angle or the grip of the front tyres that ends it. The town's own drivers steer the
+   same cars (`Car::steer`): run the trials of the traffic and the soak again.
+2. **Brakes must bite harder.** `'braking': 9.0` in the same place, in metres a second squared. `Physics::steer` in Studio shares it out by the
+   load on each wheel and never lets it pass 0.95 of what the tyre holds, so a larger number alone may change nothing: measure the way
+   it takes to stop from 60 km/h, then raise the number, the grip or both. A car must still be steerable while it brakes.
+3. **Under Wine on Linux fullscreen does not work.** Studio's `serveScreen` (`gameplay/src/GameHost.cpp`) sets the size of the desktop
+   and `IsFullScreen`, and calls `ApplyChanges`; it is the same code that is to be tried on Linux itself, with F11, Alt+Enter and
+   the option in the menu.
+4. **Under Wine the mouse reaches only about the upper left quarter of the menu**; everything else had to be chosen with the keyboard. It looks as if
+   the pointer were told in another measure than the picture has (window against back buffer, `renderScale`, or the
+   scale of the desktop), and may well be one fault with 3: `readDevices` takes `Mouse::GetState()` as it is. Print the pointer, the size
+   of the window and that of the back buffer side by side, in a window and in fullscreen. If the fault is CNA's, which is read-only here, go
+   round it in Studio and tell the owner. An input script does not show it: it says where the pointer is, and `serveScreen`
+   does nothing while one plays.
+
+For 3 and 4 a Wine on a virtual display is enough (see "A game for Windows" below); then new packages for Windows.
+
+**What is next after that.** The standing goal is to go on improving the game, compared with Mafia 1 in look and logic, towards what is
 published on Steam. In the order in which it seems worth doing:
 
 1. New packages (`Tools/package.sh linux windows web`): those in `dist` are of the commit before the doors. Then look at the doors
