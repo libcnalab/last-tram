@@ -21,6 +21,8 @@ it, only slower. More of them are in [`docs/pictures`](docs/pictures).
 | Some of those the story is about, before the depot | 1938: lips, eyes and brows move to what is said |
 | ![Downtown by day](docs/pictures/downtown.jpg) | ![Run down](docs/pictures/run-down.jpg) |
 | Where a free ride begins | Whoever is struck falls by his weight |
+| ![The Merrow at dusk](docs/pictures/river-at-dusk.jpg) | ![Goods before the shops](docs/pictures/goods-before-the-shops.jpg) |
+| The Merrow at dusk, with the town in it | A bookstall and a florist's pails before the shops |
 | ![The menu](docs/pictures/menu.jpg) | ![A crossing in the old town](docs/pictures/crossing.jpg) |
 | The menu | A crossing in the old town |
 | ![At the wheel](docs/pictures/at-the-wheel.jpg) | ![The plan of Port Merrow](docs/pictures/map-of-the-town.jpg) |

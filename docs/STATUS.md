@@ -165,6 +165,10 @@ people walk.
   papers, fruit and tins, hats, shoes, a barber's chairs, a pawnbroker's odds and ends, meat, wireless sets, flowers, cigars and
   candy, a parlour suite, a lunch counter), built and drawn by `Tools/blender/windows.py`. They are pictures behind glass and
   have no depth when one walks past them close by.
+- **Goods before the shops**: a grocer's stand of fruit, a florist's pails, a bookstall, chairs that did not fit into the
+  shop, box trees in tubs; and over the doors a boot, a top hat, three golden balls, a mortar, a pretzel, a barber's pole.
+- **Water that moves**: the river, the harbour and the lake have waves, and the houses, bridges and boats round them are
+  mirrored in them, by day, at dusk and by night. Where a bridge meets its bank there is road and wall without a gap.
 - **Streets that are not empty**: some twenty cars and forty people round one by day, there from the first moment.
 - **Those who live there**: people who walk round the blocks and over the streets, who run or put their hands up when
   shots are fired; men who fight back; friends who fight beside one.

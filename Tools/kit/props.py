@@ -2,7 +2,7 @@
 import math, random
 import numpy as np
 from PIL import Image, ImageDraw
-from . import haven, signs, sky
+from . import haven, signs, sky, wares
 from .city import BLACK, LAMPGLASS, M, SIGNS, board
 from .pictures import store
 from .shapes import Material, Shape
@@ -143,5 +143,6 @@ def make():
                  streettree=(own('StreetTree'), (0.4, 3, 0.4), 260), streettree2=(own('StreetTree2'), (0.4, 3, 0.4), 260), tree=(own('Tree'), (0.7, 4, 0.7), 320), tree2=(own('Tree2'), (0.6, 4, 0.6), 320), bush=(own('Bush'), None, 120),
                  bench=(haven.model('painted_wooden_bench'), (1.8, 0.9, 0.6), 90), crate=(own('Crate'), (0.9, 0.9, 0.9), 90), crate2=(own('Crate2'), (0.9, 0.7, 0.9), 90),
                  barrel=(own('Barrel'), (0.7, 1.0, 0.7), 90), barrels=(own('Barrel'), (0.7, 1.0, 0.7), 90), tyre=(own('Tyre'), None, 60), hanginglamp=(own('HangingLamp'), None, 120))
+    wares.make(KINDS)
     for name, source in (('Day', 'kloofendal_48d_partly_cloudy_puresky'), ('Overcast', 'overcast_soil_puresky'), ('Evening', 'evening_road_01_puresky'), ('Dusk', 'belfast_sunset_puresky'), ('Morning', 'kloppenheim_06_puresky')): haven.sky(name, source)
     sky.night((-30, -50)); haven.sky('Night', None)      # The angles of the night in play.HOURS.

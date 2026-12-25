@@ -4,7 +4,7 @@ East is +x, south is +z, metres. The streets lie on a grid; `LAYOUT` says what s
 """
 import json, math, random
 import numpy as np
-from . import signs, windows
+from . import signs, wares, windows
 from .facades import BAY, FLOOR, HIGH, STREET, WIDE
 from .shapes import Material, Shape
 
@@ -140,7 +140,7 @@ M = {n: ground(n) for n in ('asphalt', 'setts', 'tracks', 'paving', 'slabs', 'ya
 RAIL = Material('rail', colour=(0.32, 0.31, 0.3), rough=0.35, metal=0.9)
 BLACK = Material('blackened', colour=(0.035, 0.036, 0.04), rough=0.6, metal=0.4)
 GILT = Material('gilt', colour=(0.55, 0.38, 0.14), rough=0.35, metal=0.9)
-SEA = Material('sea', colour=(0.035, 0.06, 0.07), rough=0.09)
+SEA = Material('sea', colour=(0.05, 0.085, 0.08), rough=0.14, shine=0.75)      # Its waves are the renderer's: see `waves` of the Model Renderer.
 LAMPGLASS = Material('lampglass', colour=(0.9, 0.86, 0.74), rough=0.3, glow=(1.0, 0.78, 0.46))
 
 class House:
@@ -356,7 +356,7 @@ class City:
 
     # --- houses -----------------------------------------------------------------------------------
     def next_sign(self): self.sign += 1; return SHOP_SIGNS[(self.sign * 7) % len(SHOP_SIGNS)]
-    def house(self, s, kind, x0, z0, x1, z1, open_, rng, floors=None, style=None, base=None, back='all', trade=None):
+    def house(self, s, kind, x0, z0, x1, z1, open_, rng, floors=None, style=None, base=None, back='all', trade=None, put_out=True):
         """@param trade What the shops in it sell, where whoever asks hangs the sign."""
         style = style or rng.choice(STYLES[kind])
         floors = floors or {'R': rng.randint(3, 4), 'S': rng.randint(2, 4), 'D': rng.randint(5, 9), 'H': 1, 'W': rng.randint(1, 2)}[kind]
@@ -372,6 +372,7 @@ class City:
                     sells = trade or SHOP_SIGNS[(self.sign * 7 + 5 * k + 3) % len(SHOP_SIGNS)]
                     if rng.random() < 0.85 and not trade: sells = self.next_sign(); board(s, sells, o, STREET - 0.745, out, 4.35, 0.1)
                     windows.hang(s, sells, at, out, k, long)
+                    if put_out: wares.before(self, sells, at, out, k, random.Random(f'{x0} {z0} {name} {k}').random())
                     if rng.random() < 0.4: left = 0.4 if k % 2 == 0 else 1.6; awning(s, M[rng.choice(['awning1', 'awning2', 'awning3'])], at(k * 2 * BAY + left), at(k * 2 * BAY + left + 3.15), out, 3.24)
                 if long / (2 * BAY) % 1 > 0.2: windows.hang(s, trade or SHOP_SIGNS[(self.sign * 7 + 2) % len(SHOP_SIGNS)], at, out, int(long / (2 * BAY)), long)      # Half a shop, cut by the corner.
                 if rng.random() < 0.35 and floors > 2: q = at(rng.choice([0.4, long - 0.4])); blade(s, rng.choice(['rooms', 'eat', 'hotel']), q, STREET + 0.9, out, 4.6)
@@ -848,8 +849,11 @@ class City:
             for z0, z1 in between(north, south, roads):          # The walk: paving at the height of a pavement, a kerb to the street.
                 s.flat(paving, a, z0, b, z1, KERB, 3.0); self.solid((a, -1, z0), (b, KERB, z1)); x = a if kerb == 'w' else b
                 p = [(x, -0.02, z0), (x, -0.02, z1), (x, KERB + 0.004, z1), (x, KERB + 0.004, z0)]; s.quad(cap, *(p if kerb == 'w' else [p[1], p[0], p[3], p[2]]), 2.0)
+            for j in crossed:                                    # The road from the street to where the bridge begins, and the kerbs along it.
+                zc = street_z(j); s.flat(M['asphalt' if j in MAIN_Z else 'setts'], a, zc - half, b, zc + half, 0.0, 4.0)
+                s.quad(cap, (a, -0.02, zc - half), (b, -0.02, zc - half), (b, KERB + 0.004, zc - half), (a, KERB + 0.004, zc - half), 2.0); s.quad(cap, (b, -0.02, zc + half), (a, -0.02, zc + half), (a, KERB + 0.004, zc + half), (b, KERB + 0.004, zc + half), 2.0)
             wall = xw if kerb == 'w' else xe
-            for z0, z1 in between(NORTH - 40, south + 16, decks):   # And a parapet over the water, as high as one's belt.
+            for z0, z1 in between(NORTH - 40, south + 16, [(z0 + 0.4, z1 - 0.4) for z0, z1 in decks]):   # And a parapet over the water, as high as one's belt.
                 lo, hi = (wall - 0.35, wall) if kerb == 'w' else (wall, wall + 0.35); s.box(cap, (lo, KERB, z0), (hi, KERB + 1.0, z1), 2.0, 'b'); self.solid((lo, KERB, z0), (hi, KERB + 1.0, z1))
             for z in np.arange(north + 14, south - 6, 26.0):
                 if all(abs(z - street_z(j)) > half + WALK + 3 for j in crossed): x = wall - 1.1 if kerb == 'w' else wall + 1.1; self.prop('lamp', x, float(z), 90 if kerb == 'w' else 270); self.lamps.append((x, float(z)))

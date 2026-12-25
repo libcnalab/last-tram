@@ -163,7 +163,7 @@ class Country:
                         uv = [(q[0] / 5.0, q[2] / 5.0) for q in p]
                         s.soup(ground(kind), [p[k] for k in (0, 3, 2, 0, 2, 1)], [nrm[k] for k in (0, 3, 2, 0, 2, 1)], [uv[k] for k in (0, 3, 2, 0, 2, 1)]); used = True
                 if used: self.save(s, f'Ground{pi:02d}{pj:02d}')
-        s = Shape(); s.flat(Material('lake', colour=(0.03, 0.07, 0.08), rough=0.07), -600, -600, SIZE + 600, SIZE + 1.0, WATER, 8.0); self.save(s, 'Lake')      # As far as the town and no farther: under it Market Street goes down into the tunnel, and that is dry.
+        s = Shape(); s.flat(Material('lake', colour=(0.045, 0.085, 0.085), rough=0.14, shine=0.75), -600, -600, SIZE + 600, SIZE + 1.0, WATER, 8.0); self.save(s, 'Lake')      # As far as the town and no farther: under it Market Street goes down into the tunnel, and that is dry.
         s = Shape(); mid = SIZE / 2; rows = []          # Hills that close the view all round: one sheet, higher the farther it is.
         for r, base, more in ((SIZE * 0.7, -3.0, 0.0), (SIZE * 0.9, 22.0, 30.0), (SIZE * 1.15, 70.0, 70.0), (SIZE * 1.5, 150.0, 110.0)):
             rows.append([(mid + r * math.cos(a), base + more * (0.5 + 0.5 * math.sin(a * 5 + r * 0.01) * math.cos(a * 3)) * min(1.0, (abs(a - 1.5 * math.pi) < 1.9) + 0.0 + max(0.0, 1 - (abs(a - 1.5 * math.pi) - 1.9) * 3)), mid + r * math.sin(a)) for a in np.linspace(0.5 * math.pi + 0.55, 2.5 * math.pi - 0.55, 60)])

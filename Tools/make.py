@@ -18,7 +18,7 @@ def city_scene(town):
     """Scenes/City: the town itself, which the scenes of the game include."""
     s = Scene('City')
     models = s.add('Town')
-    for name in town.models: s.add(name, parent=models, ModelRenderer={'model': Asset(f'Models/City/{name}.glb'), 'castShadows': not name.startswith(('Street', 'Sea', 'Walk', 'TramTrack', 'Land', 'Skyline')), **({'getsWet': False} if name == 'Tunnel' else {})})
+    for name in town.models: s.add(name, parent=models, ModelRenderer={'model': Asset(f'Models/City/{name}.glb'), 'castShadows': not name.startswith(('Street', 'Sea', 'Walk', 'TramTrack', 'Land', 'Skyline')), **({'getsWet': False} if name == 'Tunnel' else {'waves': 1.0} if name in ('Sea', 'RiverWater') else {})})
     # What stops things: not a box for each wall and lamp, which the runtime would ask about one by one in every step,
     # but a few models made of all those boxes, one for each strip of the town from west to east.
     from kit.shapes import Material, Shape
