@@ -822,6 +822,14 @@ def trials():
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.write()
     # East of the channel no two blocks are as wide: the cars of the town and those on foot keep to the streets there all the same.
     s, _ = scene('Dev/East', 'day', at=(city.street_x(15) + 10.0, 0.2, city.street_z(3) + 9.0), turn=90, cars=14, walkers=12, police=0.0); s.write()
+    # The doors of the other bodies, to be looked at: a roadster, a coupe, a lorry and a car of the police, somebody getting into each.
+    s, _ = scene('Dev/DoorShow', 'day', at=(129.0, 0.2, 280.0), turn=0, cars=0, walkers=0, police=0.0, story='hold\ncamera "Cam Doors"\nwait 0.5\n' + ''.join(f'seat Man{k} Show{k} wheel\n' for k in range(1, 5)))
+    for k, name in enumerate(('Tolland', 'Lark', 'Hauler', 'Pursuit'), 1):
+        x = 111.0 + k * 7.0; tint = next(iter(INFO[name]['colours'])); car(s, name, tint, f'Show{k}', (x, 289.72), -90); someone(s, f'Man{k}', f'Man{k}', (x - 0.4, 0.05, 288.1), 0)
+    camera(s, 'Cam Doors', (125.5, 3.4, 279.5), (128.5, 0.8, 289.0), 62); s.write()
+    # Into a car by its door, and out of it by its door.
+    s, _ = scene('Dev/Enter', 'day', at=(128.2, 0.2, 286.2), turn=0, cars=0, walkers=0, police=0.0, freeRide=True)
+    car(s, 'Marlow', 'Maroon', 'Start', (129.5, 289.72), -90); s.write()
     # A car with no wheels left goes nowhere, whatever the foot does.
     s, _ = scene('Dev/NoWheels', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='seat Player Start wheel\nwait 0.5\nunwheel Start\n')
     car(s, 'Calder', 'Grey', 'Start', (129.5, 289.72), -90); s.write()

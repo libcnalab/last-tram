@@ -30,6 +30,10 @@ public:
     float accuracy = 0.45f;  ///< 0 hits nothing, 1 hits what it aims at.
     float sight = 38.0f;     ///< Metres.
     float apart_ = 0.0f;        // Seconds its leader has been on another floor than it.
+    float slide_ = 0.0f;        // Of its way onto a seat or off it: 1 at the beginning, 0 when it is done.
+    float slideTurn_ = 0.0f;    // How it stood beside the seat, against the way the seat looks.
+    Vector3 slideBy_;           // The place beside the car, as the seat has it.
+    bool slidesOut_ = false;
     float still_ = 0.0f;        // Seconds a stroller has not got on.
     EntityRef follows;       ///< Whom it goes after, when its mind is to follow.
     bool keep = false;       ///< Stays in the scene when it is far away or dead: somebody of a mission.
@@ -79,6 +83,10 @@ public:
     /** @param stands On its feet all the same: a passenger of a streetcar. */
     void sitIn(Entity& seat, bool driving, bool stands = false);
     void standUp(const Vector3& at, float heading);
+    /** @brief From the seat to a place beside the car, still sitting: before `standUp` puts it there on its feet. */
+    void slideOut(const Vector3& to);
+    /** @brief Whether it is on its way onto a seat or off it. */
+    [[nodiscard]] bool isSliding() const { return slide_ > 0.0f; }
     [[nodiscard]] bool isSeated() const { return seated_; }
     /** @brief A shot was fired there. */
     void hear(const Vector3& where, Entity* by);

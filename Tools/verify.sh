@@ -86,7 +86,7 @@ play tunneltown Scenes/Dev/TunnelTown.cnascene 3000 ''
 play bridgetown Scenes/Dev/BridgeTown.cnascene 2400 ''
 play tunnelplayer Scenes/Dev/TunnelPlayer.cnascene 1100 '40 +W'
 played taxiwhole tunneltown bridgetown tunnelplayer
-play lock Scenes/Dev/Lock.cnascene 420 '30 +U'
+play lock Scenes/Dev/Lock.cnascene 560 '30 +U'
 play clock Scenes/Dev/Clock.cnascene 300 ''
 play roomin Scenes/Dev/Rooms.cnascene 110 $'60 +U\n64 -U'
 play roomout Scenes/Dev/Rooms.cnascene 220 $'60 +U\n64 -U\n150 +U\n154 -U'
@@ -210,8 +210,8 @@ expect roomout "-1 < by['Emil']['position'][1] < 2"
 expect patrols "sum(1 for e in world['entities'] if e['components'].get('LastTram.Car', {}).get('driver') == 'Police') >= 1"
 expect patrols "sum(1 for e in world['entities'] if e['components'].get('LastTram.Person', {}).get('faction') == 'Police') == 2 * sum(1 for e in world['entities'] if e['components'].get('LastTram.Car', {}).get('driver') == 'Police')"
 # The law is where its officers are: a car taken behind an officer's back is nobody's business, before his eyes it is.
-play unseen Scenes/Dev/Unseen.cnascene 420 '30 +U'
-play seen Scenes/Dev/Seen.cnascene 420 '30 +U'
+play unseen Scenes/Dev/Unseen.cnascene 560 '30 +U'
+play seen Scenes/Dev/Seen.cnascene 560 '30 +U'
 play outrun Scenes/Dev/Outrun.cnascene 600 '40 +W'
 play push Scenes/Dev/Push.cnascene 480 ''
 play round Scenes/Dev/Round.cnascene 1500 ''
@@ -224,8 +224,15 @@ play hornaside Scenes/Dev/HornAside.cnascene 200 '90 +K'
 play outside Scenes/Dev/Outside.cnascene 300 ''
 play redlight Scenes/Dev/RedLight.cnascene 900 '420 +W'
 play glass Scenes/Dev/Glass.cnascene 120 ''
+play enter Scenes/Dev/Enter.cnascene 80 $'30 +U\n34 -U'
+play entered Scenes/Dev/Enter.cnascene 180 $'30 +U\n34 -U'
+play stepped Scenes/Dev/Enter.cnascene 290 $'30 +U\n34 -U\n200 +U\n204 -U'
 play east Scenes/Dev/East.cnascene 6000 ''
-played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east
+played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east enter entered stepped
+# Into a car by its door: it stands open while one gets in, and the car is in one piece again when one sits; and out of it the same way.
+expect enter "by['Leaf L']['active'] or any(e['name'] == 'Leaf L' and e['active'] for e in world['entities'])"
+expect entered "part('Start', 'Car')['driver'] == 'Player' and not any(e['name'] in ('Leaf L', 'Leaf R') and e['active'] for e in world['entities'])"
+expect stepped "part('Start', 'Car')['driver'] == 'None' and 285 < by['Emil']['position'][2] < 288.9 and not any(e['name'] in ('Leaf L', 'Leaf R') and e['active'] for e in world['entities'])"
 # East of the channel, where no two blocks are as wide: after a hundred seconds every car that drives is on a street,
 # and everybody on foot is on a street or its pavement, none in the middle of a block.
 expect east "$(python3 -c "import sys; sys.path.insert(0, '$root/Tools'); from kit import city; print(f\"(lambda xs, zs: len([e for e in world['entities'] if e['components'].get('LastTram.Car', {{}}).get('driver') == 'Traffic']) >= 4 and all(min(min(abs(e['position'][0] - x) for x in xs), min(abs(e['position'][2] - z) for z in zs)) < {city.ROAD / 2 + 1.5} for e in world['entities'] if e['components'].get('LastTram.Car', {{}}).get('driver') == 'Traffic') and all(min(min(abs(e['position'][0] - x) for x in xs), min(abs(e['position'][2] - z) for z in zs)) < {city.ROAD / 2 + city.WALK + 2.0} for e in world['entities'] if e['components'].get('LastTram.Person', {{}}).get('mind') == 'Stroll'))({[round(city.street_x(i), 2) for i in range(city.COLUMNS + 1)]}, {[round(city.street_z(j), 2) for j in range(city.ROWS + 1)]})\")")"

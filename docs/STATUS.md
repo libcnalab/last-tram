@@ -71,6 +71,8 @@ people walk.
   level of graphics.
 - **A talk in the street is seen over the shoulder** of whoever plays: both are in the picture, and the face of the
   one who answers.
+- **Into a car by its door**: whoever gets in goes to the nearer front door, opens it, stoops onto the seat and lets it
+  fall shut; and gets out the same way. So do the officers and everybody else who gets in or out beside one.
 - **Wheels**: a shot at a wheel lets the air out, a second takes it off and it rolls away; the car does not go up
   for it, drags on what is gone, and with three or four off lies where it is.
 - **The horn** sounds while the key is held, and those on foot before the car step out of its way; so do those a

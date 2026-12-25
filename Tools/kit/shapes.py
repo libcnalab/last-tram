@@ -178,6 +178,43 @@ class Shape:
                 if mirror: p[:, 0] *= -1; n[:, 0] *= -1; p, n, t = (a.reshape(-1, 3, a.shape[1])[:, ::-1].reshape(-1, a.shape[1]) for a in (p, n, t))
                 self.parts.setdefault(material, []).append((p @ turn.T + np.asarray(at, float), n @ turn.T, t))
         return self
+    def cut(self, low, high, leave=()):
+        """What of the shape lies in a box, taken out of it. A triangle that reaches over an edge of the box is cut there.
+
+        @param leave Names of materials that stay as they are. @return The piece, as a shape of its own."""
+        piece = Shape(); low, high = np.asarray(low, float), np.asarray(high, float)
+        def clip(poly, axis, at, sign):
+            """A polygon of rows (point, normal, uv) in two: what lies on the near side of a plane, and what beyond."""
+            near, far = [], []
+            for a, b in zip(poly, poly[1:] + poly[:1]):
+                da, db = (a[axis] - at) * sign, (b[axis] - at) * sign
+                (near if da <= 0 else far).append(a)
+                if da * db < 0: m = a + (b - a) * (da / (da - db)); near.append(m); far.append(m)
+            return near, far
+        for material in list(self.parts):
+            if material.name in leave: continue
+            kept, taken = [], []
+            for points, normals, uvs in self.parts[material]:
+                rows = np.hstack([points, normals, uvs]).reshape(-1, 3, 8); ends_low, ends_high = rows[:, :, :3].min(1), rows[:, :, :3].max(1)
+                out = ((ends_low >= high - 1e-6) | (ends_high <= low + 1e-6)).any(1); inside = ((ends_low >= low - 1e-6) & (ends_high <= high + 1e-6)).all(1) & ~out
+                kept.extend(rows[out]); taken.extend(rows[inside])
+                for triangle in rows[~out & ~inside]:
+                    poly = list(triangle)
+                    for axis in range(3):
+                        for at, sign in ((low[axis], -1), (high[axis], 1)):
+                            if len(poly) < 3: break
+                            poly, beyond = clip(poly, axis, at, sign)
+                            for k in range(1, len(beyond) - 1): kept.append(np.array((beyond[0], beyond[k], beyond[k + 1])))
+                    for k in range(1, len(poly) - 1): taken.append(np.array((poly[0], poly[k], poly[k + 1])))
+            whole = lambda t: [(t[:, :, :3].reshape(-1, 3), t[:, :, 3:6].reshape(-1, 3), t[:, :, 6:].reshape(-1, 2))]
+            if kept: self.parts[material] = whole(np.array(kept))
+            else: del self.parts[material]
+            if taken: piece.parts[material] = whole(np.array(taken))
+        return piece
+    def moved(self, by):
+        """The same shape elsewhere: what was at `by` is at the origin."""
+        out = Shape(); out.parts = {m: [(p - np.asarray(by, float), n, t) for p, n, t in soups] for m, soups in self.parts.items()}; return out
+
     def triangles(self): return sum(len(p[0]) for part in self.parts.values() for p in part) // 3
 
     def save(self, name, folder='Models', settings=None):

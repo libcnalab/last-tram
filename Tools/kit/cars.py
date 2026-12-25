@@ -261,6 +261,22 @@ def dents(front, rear, half):
         return q
     return {'Front': lambda p: end(p, front, 1), 'Rear': lambda p: end(p, rear, -1), 'Left': lambda p: side(p, -1), 'Right': lambda p: side(p, 1)}
 
+def doors(car, body):
+    """The front doors of a car, cut out of it. @return The body without them, the two doors, each with its hinge at the
+    origin, and where the hinge of the left one is: the right one's is across from it.
+
+    The body itself stays whole: a car on the road is drawn as one piece, and only while somebody gets in or out does
+    the game put this one in its place, with the doors beside it."""
+    open_ = Shape(); open_.parts = {m: list(soups) for m, soups in body.parts.items()}; open_.shapes = body.shapes
+    long = 1.12 if car.kind == 'truck' else 0.98 if not car.pillars else car.pillars[0] + 0.3; z0, z1 = car.cowl + 0.112, car.cowl + min(long, 1.12)
+    top = car.belt - 0.002 if car.kind == 'roadster' else car.header - 0.012; low = car.sill + 0.035; out = car.half + 0.06; inner = car.half - 0.088; leaves = []
+    for sgn in (-1, 1):
+        box = sorted((sgn * out, sgn * inner)); leaf = open_.cut((box[0], low, z0), (box[1], top, z1), leave=('enamel', 'wings', 'seat', 'rubber', 'lens', 'bed', 'taillens'))
+        # Its edge, which one sees as it stands open: between the tin outside and the leather inside.
+        for z in (z0, z1): x = sorted((sgn * (car.half - 0.002), sgn * (car.half - 0.036))); leaf.box(UNDER, (x[0], low, z - 0.006 * (z == z1)), (x[1], car.belt - 0.012, z + 0.006 * (z == z0)), 1.0)
+        leaves.append(leaf.moved((sgn * car.half, 0.0, z0)))
+    return open_, leaves, (-car.half, z0)
+
 def make():
     """@return For each model what a scene needs to put it together."""
     # The plain materials of all cars are one, by a palette: see `Palette`. So the models are saved last, when it is written.
@@ -270,10 +286,12 @@ def make():
             car = Car(**{**what, 'colour': colour}); kind = 'truck' if car.kind == 'van' else car.kind; van = car.kind == 'van'; car.kind = 'truck' if van else car.kind
             if van: car.load_kind = 'van'
             body = car.body(True) if not van else van_body(car, True)
-            body.shapes = dents(car.zf - car.nose - 0.25, (car.zr + car.bed + 0.15) if car.kind == 'truck' else car.tail + 0.4, car.half); later.append((palette.flatten(body), f'Cars/{name}{tint}')); far = car.body(False) if not van else van_body(car, False); later.append((palette.flatten(far, True), f'Cars/{name}{tint}Far'))
+            body.shapes = dents(car.zf - car.nose - 0.25, (car.zr + car.bed + 0.15) if car.kind == 'truck' else car.tail + 0.4, car.half); later.append((palette.flatten(body), f'Cars/{name}{tint}')); without, leaves, hinge = doors(car, body)
+            later += [(palette.flatten(without), f'Cars/{name}{tint}Open')] + [(palette.flatten(leaf), f'Cars/{name}{tint}Door{side}') for leaf, side in zip(leaves, 'LR')]
+            far = car.body(False) if not van else van_body(car, False); later.append((palette.flatten(far, True), f'Cars/{name}{tint}Far'))
         later.append((palette.flatten(wheel(f'{name}Wheel', car.wheels, car.radius, 0.14 if car.kind != 'truck' else 0.2, car.white, car.kind != 'truck')), f'Cars/{name}Wheel'))
         made[name] = dict(colours=list(colours), speed=speed, pull=pull, mass=mass, wheelbase=car.wheelbase, track=car.track, radius=car.radius, front=car.zf - car.nose - 0.25, rear=(car.zr + car.bed + 0.15) if car.kind == 'truck' else car.tail + 0.4,
-                          half=car.half, sill=car.sill, belt=car.belt, top=car.top if car.kind not in ('roadster',) else car.belt + 0.4, cowl=car.cowl, seat=(-0.33, car.sill + 0.05, car.cowl + 0.72), triangles=body.triangles(), far=far.triangles())
+                          half=car.half, sill=car.sill, belt=car.belt, top=car.top if car.kind not in ('roadster',) else car.belt + 0.4, cowl=car.cowl, seat=(-0.33, car.sill + 0.05, car.cowl + 0.72), triangles=body.triangles(), far=far.triangles(), hinge=hinge)
     palette.write()
     for shape, name in later: shape.save(name)
     return made

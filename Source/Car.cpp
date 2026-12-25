@@ -181,9 +181,57 @@ void Car::seat(Person& who, int place)
     Entity* at = childOf(entity(), place == 0 ? "Seat" : place == 1 ? "Seat2" : "Seat3");
     if (at == nullptr) { at = childOf(entity(), "Seat2"); }
     if (at == nullptr) { return; }
+    // Through the door he stands at. Whoever is put into a car as it is made was never outside of it.
+    const bool stood = !grips_.empty() && flatDistance(who.transform().worldPosition(), at->transform().worldPosition()) < 3.0f;
+    if (stood) { swing(sideOf(who.transform().worldPosition()), 0.45f); }
     who.sitIn(*at, place == 0);
     if (place == 0) { wheel_ = who.entity().handle(); }
-    playSound(entity(), "DoorSound");
+}
+
+int Car::sideOf(const Vector3& place) const
+{
+    const Vector3 f = ahead(), r{-f.z, 0.0f, f.x};
+    return dot(place - transform().worldPosition(), r) < 0.0f ? 0 : 1;
+}
+
+void Car::swing(int side, float seconds)
+{
+    if (blown_ || side < 0 || side > 1) { return; }
+    if (leaf_[side] <= 0.0f && swing_[side] <= 0.0f) { playSound(entity(), "DoorSound"); }
+    swing_[side] = std::max(swing_[side], seconds);
+}
+
+void Car::leaves(float elapsed)
+{
+    hold_ = std::max(hold_ - elapsed, 0.0f);
+    for (int side = 0; side < 2; ++side)
+    {
+        swing_[side] = std::max(swing_[side] - elapsed, 0.0f);
+        const float was = leaf_[side];
+        leaf_[side] = approach(was, swing_[side] > 0.0f && !blown_ ? 1.0f : 0.0f, elapsed * 3.2f);
+        if (was > 0.0f && leaf_[side] <= 0.0f) { playSound(entity(), "DoorSound"); }
+    }
+    const bool apart = leaf_[0] > 0.0f || leaf_[1] > 0.0f;
+    if (!apart && !apart_) { return; }
+    ModelRenderer* body = entity().get<ModelRenderer>();
+    const Entity* without = childOf(entity(), "Body Open");
+    const ModelRenderer* other = without != nullptr ? without->get<ModelRenderer>() : nullptr;
+    if (body == nullptr || other == nullptr) { return; }
+    if (apart != apart_)
+    {
+        apart_ = apart;
+        if (apart) { whole_ = body->model; body->model = other->model; } else { body->model = whole_; }
+    }
+    for (int side = 0; side < 2; ++side)
+    {
+        Entity* leaf = childOf(entity(), side == 0 ? "Leaf L" : "Leaf R");
+        if (leaf == nullptr) { continue; }
+        leaf->setEnabled(apart);
+        // Open it stands a little less than square to the car; it starts and comes to rest softly.
+        const float share = leaf_[side] * leaf_[side] * (3.0f - 2.0f * leaf_[side]);
+        leaf->transform().rotation = turned((side == 0 ? -1.15f : 1.15f) * share);
+        if (ModelRenderer* shown = leaf->get<ModelRenderer>()) { shown->partMaterials = body->partMaterials; }
+    }
 }
 
 void Car::unseat(Person& who)
@@ -195,10 +243,10 @@ void Car::unseat(Person& who)
     Vector3 place = door(wasDriver);
     const Vector3 way = flat(place - middle);
     if (raycast(world(), middle, normalize(way), length(way) + 0.3f, &entity())) { place = door(!wasDriver); }
+    swing(sideOf(place), 0.5f);
     const auto ground = raycast(world(), place + Vector3{0.0f, 1.0f, 0.0f}, {0.0f, -1.0f, 0.0f}, 3.0f, &entity());
     if (ground) { place.y = ground->point.y; }
     who.standUp(place, headingOf(ahead()));
-    playSound(entity(), "DoorSound");
     if (wasDriver && driver == Driver::Player) { driver = Driver::None; }
 }
 
@@ -403,6 +451,7 @@ void Car::steer(float step)
     }
     if (const int off = wheelsOff(); off > 0) { wanted = off > 2 ? 0.0f : std::min(wanted, off > 1 ? 2.5f : 7.0f); }
     if (shaken_ > 0.0f) { shaken_ -= step; wanted = 0.0f; }
+    if (hold_ > 0.0f) { wanted = 0.0f; }
     const float room = roomAhead(8.0f + now * 2.2f);
     const float meant = wanted;
     wanted = std::min(wanted, std::max(room - 2.5f, 0.0f) * 0.8f);
@@ -493,13 +542,14 @@ void Car::onFixedUpdate(float step)
 
 void Car::onUpdate(float elapsed)
 {
+    leaves(elapsed);
     Vehicle* vehicle = entity().get<Vehicle>();
     if (vehicle == nullptr || elapsed <= 0.0f) { return; }
     const Game* game = theOnly<Game>(world());
     const bool manned = atWheel() != nullptr && !atWheel()->isDead() && !isWreck();
     if (driver == Driver::Player && manned)
     {
-        const bool free = game == nullptr || game->playerActs();
+        const bool free = (game == nullptr || game->playerActs()) && hold_ <= 0.0f;
         // Gears by hand, for whoever wants them: G takes them over and gives them back, B and V go up and down, X is the
         // clutch. Then forwards is the gas and backwards the brake, and reverse is a gear.
         if (free && input().wasPressed("Gears"))

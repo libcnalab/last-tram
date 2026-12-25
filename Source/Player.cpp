@@ -80,10 +80,58 @@ void Player::board(RailCar& car)
     ride_ = car.entity().handle();
 }
 
+void Player::walkTo(Car& car)
+{
+    boarding_ = car.entity().handle();
+    boardFor_ = 0.0f;
+    boardSide_ = car.sideOf(transform().worldPosition());
+    if (Person* person = entity().get<Person>()) { person->crouch(false); person->aim(std::nullopt); }
+}
+
+bool Player::gettingIn(Person& person, float elapsed)
+{
+    const Entity* found = world().find(boarding_);
+    Car* to = found != nullptr ? found->get<Car>() : nullptr;
+    if (to == nullptr) { boarding_ = {}; return false; }
+    const Vector3 here = transform().worldPosition(), place = to->door(boardSide_ == 0);
+    const float away = flatDistance(place, here);
+    // It drove off, it went up, or something has come between: then one stays where one is.
+    if (to->isWreck() || std::fabs(to->speed()) > 4.0f || away > 6.0f) { boarding_ = {}; person.go({}); return false; }
+    prompt_.clear();
+    boardFor_ += elapsed;
+    to->hold(0.4f);
+    if (away < 1.7f || boardFor_ > 0.8f) { to->swing(boardSide_, 0.7f); }
+    // As far as to the open door, and not for ever: a wall may stand there. Then it is in from where it stands.
+    const bool there = away < 0.35f || boardFor_ > 1.5f;
+    person.go(there ? Vector3{} : normalize(flat(place - here)) * std::clamp(away * 5.0f, 1.2f, runSpeed));
+    if (!there || to->leafAt(boardSide_) < 0.65f) { return true; }
+    boarding_ = {};
+    getIn(*to);
+    return true;
+}
+
 void Player::getOut()
 {
     if (Car* in = car()) { in->unseat(*entity().get<Person>()); }
     car_ = {};
+    leaving_ = 0.0f;
+}
+
+void Player::stepOut()
+{
+    Car* in = car();
+    if (in == nullptr) { car_ = {}; return; }
+    Person& person = *entity().get<Person>();
+    // The door first, then out of it: `onUpdate` puts him on his feet when he has come through.
+    if (leaving_ <= 0.0f)
+    {
+        leaving_ = 0.55f;
+        in->hold(0.9f);
+        const Vector3 middle = in->transform().worldPosition() + Vector3{0.0f, 0.9f, 0.0f}, way = flat(in->door(true) - middle);
+        const bool wall = raycast(world(), middle, normalize(way), length(way) + 0.3f, &in->entity()).has_value();
+        in->swing(wall ? 1 : 0, 1.0f);
+        person.slideOut(in->door(!wall));
+    }
 }
 
 void Player::use(Person& person)
@@ -184,7 +232,7 @@ void Player::use(Person& person)
             pick_ = 0.0f;
             near->locked = false;
             if (game != nullptr) { game->crime(2, here, "took a car"); }
-            getIn(*near);
+            walkTo(*near);
         }
         return;
     }
@@ -210,7 +258,7 @@ void Player::use(Person& person)
     {
         board(*stopped);
     }
-    else if (near != nullptr) { getIn(*near); }
+    else if (near != nullptr) { walkTo(*near); }
     (void)person;
 }
 
@@ -287,14 +335,23 @@ void Player::onUpdate(float elapsed)
     if (game != nullptr && !game->playerActs()) { person->go({}); person->aim(std::nullopt); prompt_.clear(); return; }
     // Put on a seat by the story, beside somebody who drives: one sits until the story says otherwise.
     if (person->isSeated() && car() == nullptr && ride() == nullptr) { prompt_.clear(); return; }
+    if (world().find(boarding_) != nullptr && gettingIn(*person, elapsed)) { return; }
+    if (Car* in = car(); in != nullptr && leaving_ > 0.0f)
+    {
+        prompt_.clear();
+        leaving_ -= elapsed;
+        if (leaving_ <= 0.0f) { leaving_ = 0.0f; in->unseat(*person); car_ = {}; }
+        return;
+    }
+    leaving_ = 0.0f;
     if (Car* in = car())
     {
         // At a pump or before a garage, standing, the key buys what is sold there; anywhere else it gets one out.
-        const bool slow = std::fabs(in->speed()) < 3.0f;
+        const bool slow = std::fabs(in->speed()) < 3.0f && !person->isSliding();  // Nor before one sits.
         Service* shop = slow && game != nullptr ? game->serviceAt(in->transform().worldPosition(), true) : nullptr;
         const std::string sold = shop != nullptr ? game->offer(*shop) : std::string{};
         prompt_ = !sold.empty() ? sold : slow ? "Get out" : "";
-        if (input().wasPressed("Use") && slow) { if (!sold.empty()) { game->buy(*shop); } else { getOut(); } }
+        if (input().wasPressed("Use") && slow) { if (!sold.empty()) { game->buy(*shop); } else { stepOut(); return; } }
         if (car() != nullptr) { arms(*person, game, theOnly<FollowCamera>(world()), elapsed, true); }
         return;
     }

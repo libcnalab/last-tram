@@ -30,6 +30,11 @@ def car(s, name, tint, info, at=(0, 0, 0), turn=0, parent=None, title=None, **mo
             s.add('Rim', (0, 0, 0), parent=wheel, turn=0 if sx > 0 else 180, ModelRenderer={'model': Asset(f'Models/Cars/{name}Wheel.glb'), 'drawDistance': 120.0})
     seat = info['seat']; s.add('Seat', (seat[0], seat[1] + 0.02, seat[2]), parent=root, turn=180); s.add('Seat2', (-seat[0], seat[1] + 0.02, seat[2]), parent=root, turn=180); s.add('Seat3', (0.0, seat[1] + 0.02, min(seat[2] + 0.95, info['rear'] - 0.75)), parent=root, turn=180)
     s.add('Door', (-info['half'] - 0.8, 0.05, info['cowl'] + 0.75), parent=root); s.add('Door2', (info['half'] + 0.8, 0.05, info['cowl'] + 0.75), parent=root)
+    # Its front doors, each with its hinge where the entity is, and the body without them: the game shows them for as long
+    # as somebody gets in or out, and has the car in one piece the rest of the time.
+    hinge = info['hinge']; hidden = lambda which: {'model': Asset(f'Models/Cars/{name}{tint}{which}.glb'), 'drawDistance': 45.0}
+    s.add('Body Open', parent=root, enabled=False, ModelRenderer=hidden('Open'))
+    for side, x in (('L', hinge[0]), ('R', -hinge[0])): s.add(f'Leaf {side}', (x, 0, hinge[1]), parent=root, enabled=False, ModelRenderer=hidden('Door' + side))
     s.add('Lamps', (0, 0.95, info['front'] + 0.2), parent=root, enabled=False, Light={'kind': 'Spot', 'color': [255, 232, 180, 255], 'intensity': 3.2, 'range': 30.0, 'innerAngle': 14.0, 'outerAngle': 30.0, 'drawDistance': 170.0})
     engine = 'engine_truck' if truck else 'engine_fast' if name in ('Comet', 'Regent', 'Sovereign', 'Baron', 'Ardent', 'Vandal', 'Brannock', 'Pursuit', 'Trooper') else 'engine_six' if name in ('Marlow', 'Calder', 'Harrow', 'Cab', 'Patrol') else 'engine'
     for child, clip, more_ in (('Engine', engine, {'loop': True, 'volume': 0.0}), ('EngineLoad', engine + '_load', {'loop': True, 'volume': 0.0}), ('Starter', 'starter', {'volume': 0.5}), ('Boom', 'boom', {'volume': 1.0}), ('Horn', 'klaxon' if name in ('Hauler', 'Marlow', 'Cab') else 'horn', {}), ('Skid', 'skid', {'loop': True, 'volume': 0.0}), ('Crash', 'crash', {}), ('Glass', 'glass', {}), ('Bump', 'bump', {}), ('DoorSound', 'door', {}), ('Siren', 'siren', {'loop': True, 'volume': 0.6})):

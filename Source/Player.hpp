@@ -32,9 +32,14 @@ public:
     /** @brief Takes away all it carries but its fists. */
     void disarm();
     void getIn(Car& car);
+    /** @brief Goes to the nearer door of a car, opens it and gets in. */
+    void walkTo(Car& car);
     /** @brief Whether it stands on its own feet: in no car and on no train. */
     [[nodiscard]] bool isOnFoot() const { return car() == nullptr && ride() == nullptr; }
+    /** @brief Out of the car and beside it, at once: for the story, and for the law. */
     void getOut();
+    /** @brief Opens the door and gets out by it. */
+    void stepOut();
     /** @brief Steps into a streetcar or a car of the elevated, at the place inside that is nearest to where it stands. */
     void board(RailCar& car);
 
@@ -44,6 +49,12 @@ protected:
 
 private:
     void use(Person& person);
+    /** @brief What there is of the way to a car's door and through it. @return Whether it is on such a way. */
+    bool gettingIn(Person& person, float elapsed);
+    EntityHandle boarding_;      // The car it is on its way into.
+    int boardSide_ = 0;          // By which of its doors.
+    float boardFor_ = 0.0f;      // Seconds since it set out.
+    float leaving_ = 0.0f;       // Seconds until it stands beside the car it gets out of.
     /** @brief What it holds: another weapon, a fresh magazine, away with it; and the shot. @param seated In a car or on a train. */
     void arms(Person& person, Game* game, const FollowCamera* camera, float elapsed, bool seated);
     EntityHandle car_, ride_;

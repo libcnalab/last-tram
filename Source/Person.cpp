@@ -346,9 +346,29 @@ void Person::sitIn(Entity& seat, bool driving, bool stands)
     {
         if (dynamic_cast<Collider*>(component.get()) != nullptr || dynamic_cast<Character*>(component.get()) != nullptr) { component->setEnabled(false); }
     }
+    // From where it stood beside the seat it gets there in half a second. From farther off, as when a story puts
+    // somebody into a car, it simply sits.
+    const Studio::WorldTransform at = seat.transform().world();
+    const Vector3 to = rotate(Quaternion{-at.rotation.x, -at.rotation.y, -at.rotation.z, at.rotation.w}, transform().worldPosition() - at.position);
+    const bool beside = !stands && !isDead() && length(to) < 2.8f && length(to) > 0.15f;
+    slide_ = beside ? 1.0f : 0.0f;
+    slideBy_ = to;
+    slideTurn_ = std::remainder(heading_ - headingOf(rotate(at.rotation, {0.0f, 0.0f, 1.0f})), 2.0f * kPi);
+    slidesOut_ = false;
     entity().setParent(&seat, false);
-    transform().position = {};
-    transform().rotation = {};
+    transform().position = beside ? to : Vector3{};
+    transform().rotation = beside ? turned(slideTurn_) : Quaternion{};
+}
+
+void Person::slideOut(const Vector3& to)
+{
+    const Entity* seat = entity().parent();
+    if (!seated_ || inside_ || seat == nullptr) { return; }
+    const Studio::WorldTransform at = seat->transform().world();
+    slideBy_ = rotate(Quaternion{-at.rotation.x, -at.rotation.y, -at.rotation.z, at.rotation.w}, to - at.position);
+    slideTurn_ = 0.0f;
+    slide_ = 1.0f;
+    slidesOut_ = true;
 }
 
 void Person::walkIn(Entity& car, const Vector3& at, float halfWidth, float halfLength)
@@ -365,6 +385,7 @@ void Person::standUp(const Vector3& at, float heading)
 {
     seated_ = false;
     inside_ = false;
+    slide_ = 0.0f;
     entity().setParent(nullptr, false);
     transform().position = at;
     heading_ = heading;
@@ -583,7 +604,14 @@ void Person::move(float elapsed)
     }
     if (seated_)
     {
-        transform().rotation = {};
+        if (slide_ > 0.0f)
+        {
+            slide_ = std::max(slide_ - elapsed / 0.55f, 0.0f);
+            const float soft = slide_ * slide_ * (3.0f - 2.0f * slide_), share = slidesOut_ ? 1.0f - soft : soft;  // 1 beside the car, 0 on the seat.
+            transform().position = slideBy_ * share;
+            transform().rotation = turned(slideTurn_ * share);
+        }
+        else { transform().rotation = {}; }
         before_ = transform().worldPosition();
         speed_ = 0.0f;
         return;
@@ -639,6 +667,8 @@ void Person::show(float elapsed)
         }
     }
     if (const Entity* hand = childOf(entity(), "Hand")) { if (Entity* flash = childOf(*hand, "Flash")) { flash->setEnabled(flash_ > 0.0f); } }
+    // On its way through the door it stoops; it sits when it is nearly there.
+    if (seated_ && !inside_ && slide_ > 0.0f && (slidesOut_ ? slide_ < 0.55f : slide_ > 0.5f)) { animation->clip = "Sneak"; animation->speed = 1.2f; animation->loop = true; return; }
     if (seated_ && !inside_) { animation->clip = driving_ ? "Drive" : standing_ ? idle : "Ride"; animation->speed = 1.0f; animation->loop = true; return; }
     const bool holds = aimed_.has_value() && acting_ <= 0.0f;
     if (holds != over_)

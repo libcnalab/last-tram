@@ -38,6 +38,14 @@ public:
     void seat(Person& who, int place);
     /** @brief Puts them beside the car, on the side that is free. */
     void unseat(Person& who);
+    /** @brief Opens a front door, 0 the left and 1 the right one, and lets it fall shut after so many seconds. */
+    void swing(int side, float seconds);
+    /** @brief How far a front door stands open, from 0 to 1. */
+    [[nodiscard]] float leafAt(int side) const { return leaf_[side]; }
+    /** @brief Which front door is nearer to a place: 0 the left one, 1 the right one. */
+    [[nodiscard]] int sideOf(const Vector3& place) const;
+    /** @brief Keeps it where it stands for so long, whoever drives it: while somebody gets in or out. */
+    void hold(float seconds) { hold_ = std::max(hold_, seconds); }
     [[nodiscard]] Person* atWheel() const;
     /** @brief Everybody who sits in it and is alive. */
     [[nodiscard]] std::vector<Person*> riders() const;
@@ -123,6 +131,12 @@ private:
     std::vector<float> radii_;   // How large each wheel was before it came off.
     std::vector<bool> drives_;   // Whether each wheel was driven, before it came off.
     std::vector<int> tyres_;     // Of each wheel: 0 round, 1 flat, 2 gone.
+    /** @brief Moves its doors, and has the car in one piece whenever both are shut. */
+    void leaves(float elapsed);
+    float leaf_[2] = {0.0f, 0.0f}, swing_[2] = {0.0f, 0.0f};  // How far each door stands open, and how long it is still to be.
+    bool apart_ = false;         // Whether the body without its doors is shown, and the doors beside it.
+    AssetRef whole_;             // The body in one piece, meanwhile.
+    float hold_ = 0.0f;
     float shaken_ = 0.0f;        // Seconds its driver sits still after a hard knock.
     bool shattered_ = false;     // Whether a shot has gone through its glass.
     bool honking_ = false;       // Whether whoever plays has the horn down.
