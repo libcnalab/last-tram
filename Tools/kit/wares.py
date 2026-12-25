@@ -164,7 +164,8 @@ OVER = {'shoes': 'boot', 'hats': 'hat', 'pawn': 'balls', 'drugs': 'mortar', 'bak
 MAKERS = [fruitstand, flowers, bookstall, chairs, planters, milkcans, boot, hat, balls, mortar, pretzel, pole, washing, washing2]
 
 def make(kinds):
-    from . import homes
+    from . import docks, homes
+    docks.make(kinds)
     palette = Palette('Palettes/Wares'); made = {f.__name__: palette.flatten(f(random.Random(f.__name__))) for f in MAKERS + homes.MAKERS}; palette.write()
     for name, shape in made.items():
         shape.save('Props/' + name.capitalize()); size = next((b for n, b in STANDS.values() if n == name), None)

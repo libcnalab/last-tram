@@ -733,6 +733,13 @@ def showers():
     for name, kind, more in (('Dev/Dry', 'Fair', {}), ('Dev/Rain', 'Rain', {}), ('Dev/Shower', 'Changeable', {'clock': 98.0})):
         s, _ = scene(name, 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story='seat Player Start wheel\n'); weather(s, 'day', kind, **more); car(s, 'Calder', 'Grey', 'Start', (123.0, 289.72), -90); s.write()
 
+def downpour():
+    """People of the street in the rain, before whoever looks: some have an umbrella."""
+    s, _ = scene('Dev/Downpour', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, story=''); weather(s, 'day', 'Rain')
+    for k, (figure, x, z, turn) in enumerate((('Man1', 125.0, 292.6, 90), ('Lady1', 123.6, 291.4, 60), ('Lady2', 122.0, 292.9, -90), ('Man3', 120.6, 291.6, 120), ('Lady3', 118.6, 292.5, 90), ('Man5', 117.4, 291.5, -60))):
+        prefabs.person(s, figure, (x, city.KERB, z), turn, title=f'Wet {k}', mind='Stand', faction='Civilian')
+    s.write()
+
 def wheatfield():
     """A car stands in the middle of the largest field of wheat; whoever sits in it drives off, and leaves a lane behind."""
     from scipy import ndimage
@@ -923,7 +930,7 @@ def trials():
 
 def make():
     trials()
-    carshot(); tramshot(); railshow(); levelcrossing(); wheatfield(); showers(); gaits(); seats(); tours(); tutorial(); tutorial('Dev/Tutorialwhole', test=True)
+    carshot(); tramshot(); railshow(); levelcrossing(); wheatfield(); showers(); downpour(); gaits(); seats(); tours(); tutorial(); tutorial('Dev/Tutorialwhole', test=True)
     for chapter in TALES: tale(chapter)
     tale(3, test=True)
     for chapter, (talk, hobbs, gift) in BARS.items(): bar(chapter, talk, hobbs, gift); bar(chapter, talk, hobbs, gift, test=True)

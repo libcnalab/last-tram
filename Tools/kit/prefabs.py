@@ -76,6 +76,9 @@ def person(s, name, at=(0, 0, 0), turn=0, parent=None, player=False, title=None,
     shade(s, root, (0, 0.025, 0), (1.2, 1.0, 1.1), 28.0)
     hand = s.add('Hand', (0, 0, 0), parent=root, FollowJoint={'joint': 'RightHand'})
     for thing in ('Pistol', 'Tommy', 'Shotgun', 'Bat'): s.add(thing, HOLD[0], parent=hand, turn=HOLD[1], enabled=False, ModelRenderer={'model': Asset(f'Models/Weapons/{thing}.glb'), 'drawDistance': 60.0})
+    if name.startswith(('Man', 'Lady')):       # Those of the street have an umbrella for the rain, a man a black one.
+        cloth = 'Umbrella' if name.startswith('Man') else {'1': 'UmbrellaWine', '2': 'UmbrellaGreen', '3': 'Umbrella'}.get(name[4], 'UmbrellaWine')
+        s.add('Umbrella', HOLD[0], parent=hand, turn=HOLD[1], enabled=False, ModelRenderer={'model': Asset(f'Models/Weapons/{cloth}.glb'), 'drawDistance': 80.0})
     s.add('Flash', tuple(a + b for a, b in zip(HOLD[0], turned(HOLD[1], (0.0, 0.03, 0.3)))), parent=hand, enabled=False, Light={'kind': 'Point', 'color': [255, 200, 120, 255], 'intensity': 4.0, 'range': 7.0})
     for child, clip in (('Step', 'step'), ('Shot', 'pistol'), ('Burst', 'tommy'), ('Blast', 'shotgun'), ('Blow', 'punch'), ('Swing', 'swing'), ('Reload', 'reload'), ('Empty', 'empty'), ('Voice', 'click')):
         s.add(child, (0, 1.2, 0), parent=root, AudioSource={'clip': Asset(f'Sounds/{clip}.wav'), 'is3D': True, 'volume': 0.8 if child != 'Step' else 0.35})

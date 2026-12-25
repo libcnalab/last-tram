@@ -39,6 +39,7 @@ inline constexpr MoveInfo kMoves[] = {
     {"Drive", 0.000f, 2.000f},
     {"HandsUp", 0.000f, 2.000f},
     {"Aim", 0.000f, 2.000f},
+    {"Umbrella", 0.000f, 2.000f},
     {"AimLong", 0.000f, 2.000f},
     {"Punch", 0.000f, 0.867f},
     {"Punch2", 0.000f, 0.867f},

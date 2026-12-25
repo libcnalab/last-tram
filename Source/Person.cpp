@@ -11,6 +11,7 @@
 #include "Player.hpp"
 #include "Roads.hpp"
 #include "Traffic.hpp"
+#include "Weather.hpp"
 
 CNA_GAMEPLAY_COMPONENT(Person, "LastTram.Person")
 CNA_GAMEPLAY_COMPONENT(Usable, "LastTram.Usable")
@@ -416,6 +417,7 @@ void Person::hurt(float amount, Entity* by, const Vector3& from, const Blow& blo
 void Person::die(const Vector3& from, const Vector3& push, const std::optional<Vector3>& at)
 {
     health = 0.0f;
+    if (const Entity* hand = childOf(entity(), "Hand")) { if (Entity* thing = childOf(*hand, "Umbrella")) { thing->setEnabled(false); } }
     // On its feet and not in anything that moves: it falls by its weight, at once when it was running or is thrown.
     // Away from what struck it. What was filmed of a fall on the face is a leap: whoever is struck from behind has only
     // his weight, if he has that.
@@ -635,7 +637,7 @@ void Person::walkRound(float elapsed)
         if (wall && dodge_ <= 0.0f) { dodge_ = 0.9f; aside_ = (entity().handle().index & 1) != 0 ? 1.0f : -1.0f; }
     }
     if (dodge_ > 0.0f) { dodge_ -= elapsed; to_ = normalize(to_ * 0.45f + Vector3{-to_.z, 0.0f, to_.x} * aside_); }
-    go(to_ * pace_);
+    go(to_ * (pace_ * (rains_ && !hasUmbrella() ? 1.4f : 1.0f)));  // Who gets wet makes haste.
     // Who has not got on for a while, before a car left on the pavement or in a corner, does what people do: turns
     // round and goes the other way.
     still_ = speed_ < 0.3f ? still_ + elapsed : 0.0f;
@@ -1028,6 +1030,40 @@ std::string Person::stance(float elapsed)
     return kStances[(own / 997u + static_cast<std::uint32_t>(stood_ / kLong + share)) % 3u];
 }
 
+bool Person::hasUmbrella() const
+{
+    const Entity* hand = childOf(entity(), "Hand");
+    // Two of three have thought of it.
+    return hand != nullptr && childOf(*hand, "Umbrella") != nullptr && (entity().handle().index * 2654435761u >> 24) % 3u != 0;
+}
+
+void Person::shelter(ModelAnimation& animation, float elapsed)
+{
+    if ((sky_ -= elapsed) <= 0.0f)
+    {
+        sky_ = 0.5f + 0.1f * static_cast<float>(entity().handle().index % 5u);  // They do not all open at once.
+        const Weather* weather = theOnly<Weather>(world());
+        rains_ = weather != nullptr && weather->rain > 0.12f && transform().worldPosition().y > -1.0f;  // The rooms lie under the streets.
+    }
+    const bool up = rains_ && !seated_ && !inside_ && !crouched_ && !aimed_ && arm <= Arm::Fists && faction == Faction::Civilian
+                    && mind != Mind::Attack && mind != Mind::Flee && mind != Mind::Cower && hasUmbrella();
+    if (up != covered_)
+    {
+        covered_ = up;
+        if (up) { animation.playOver("RightArm", "Umbrella", true); } else { animation.stopOver("RightArm"); }
+    }
+    const float before = std::exchange(opened_, std::clamp(opened_ + (up ? 1.8f : -3.0f) * elapsed, 0.0f, 1.0f));
+    if (before == opened_) { return; }
+    const Entity* hand = childOf(entity(), "Hand");
+    if (Entity* thing = hand != nullptr ? childOf(*hand, "Umbrella") : nullptr)
+    {
+        // Shut it is a stick, and opens with a push at the end.
+        const float wide = 0.1f + 0.9f * opened_ * opened_ * (3.0f - 2.0f * opened_);
+        thing->setEnabled(opened_ > 0.0f);
+        thing->transform().scale = {wide, 1.0f, wide};
+    }
+}
+
 void Person::show(float elapsed)
 {
     ModelAnimation* animation = entity().get<ModelAnimation>();
@@ -1041,9 +1077,10 @@ void Person::show(float elapsed)
         shown_ = arm;
         if (const Entity* hand = childOf(entity(), "Hand"))
         {
-            for (Entity* thing : hand->children()) { if (thing->get<ModelRenderer>() != nullptr) { thing->setEnabled(thing->name() == infoOf(arm).held); } }
+            for (Entity* thing : hand->children()) { if (thing->get<ModelRenderer>() != nullptr && thing->name() != "Umbrella") { thing->setEnabled(thing->name() == infoOf(arm).held); } }
         }
     }
+    shelter(*animation, elapsed);
     if (const Entity* hand = childOf(entity(), "Hand")) { if (Entity* flash = childOf(*hand, "Flash")) { flash->setEnabled(flash_ > 0.0f); } }
     // On its way through the door it stoops; it sits when it is nearly there.
     if (seated_ && !inside_ && slide_ > 0.0f && (slidesOut_ ? slide_ < 0.55f : slide_ > 0.5f)) { animation->clip = "Sneak"; animation->speed = 1.2f; animation->loop = true; return; }
@@ -1079,7 +1116,7 @@ void Person::show(float elapsed)
         else if (acting_ <= 0.0f) { animation->stopOver("Spine"); }
     }
     // Who speaks does not stand like a post: from the back up it moves as people do when they talk.
-    const bool gestures = speaking_ > 0.0f && !holds && acting_ <= 0.0f && !isDead();
+    const bool gestures = speaking_ > 0.0f && !holds && !covered_ && acting_ <= 0.0f && !isDead();
     if (gestures != gesturing_)
     {
         gesturing_ = gestures;

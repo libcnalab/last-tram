@@ -187,6 +187,11 @@ private:
     std::optional<Vector3> aimed_;
     Arm shown_ = Arm::None;
     int loaded_ = 0;
+    /** @brief Opens an umbrella when it rains, if it has one with it and nothing else to do with that hand. */
+    void shelter(ModelAnimation& animation, float elapsed);
+    float opened_ = 0.0f, sky_ = 0.0f;       // How far it is open; and seconds to the next look at the sky.
+    bool rains_ = false, covered_ = false;   // Whether it rains on it; and whether its hand holds an umbrella.
+    [[nodiscard]] bool hasUmbrella() const;
     float handled_ = 0.0f;   // How far its arms follow the wheel of a car.
     /** @brief Somebody who sits holds his gun out to where he aims: with his back turned to it, or, at a wheel, the one arm. */
     void aimSeated(ModelAnimation& animation, float elapsed);

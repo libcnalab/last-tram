@@ -5,8 +5,9 @@ from .project import ASSETS, sidecar, write_if_new
 
 class Material:
     """@param maps The name of a set below Assets/Textures: NAME.jpg, and NAME_n, _orm and _e where they exist."""
-    def __init__(self, name, maps=None, colour=(1, 1, 1), rough=0.8, metal=0.0, glow=None, alpha=None, two_sided=False, ext='.jpg', opacity=1.0, shine=1.0):
+    def __init__(self, name, maps=None, colour=(1, 1, 1), rough=0.8, metal=0.0, glow=None, alpha=None, two_sided=False, ext='.jpg', opacity=1.0, shine=1.0, grain=1.0):
         self.name, self.maps, self.colour, self.rough, self.metal, self.glow, self.alpha, self.two_sided, self.ext, self.opacity = name, maps, colour, rough, metal, glow, alpha, two_sided, ext, opacity
+        self.grain = grain      # How many times finer its picture lies than whoever lays it says.
         self.shine = shine      # Nought for leaves: even chalk reflects the sky where it is seen nearly edge on, and a tree of cards would be grey.
     def json(self, picture):
         pbr = {'baseColorFactor': [*self.colour, self.opacity], 'metallicFactor': self.metal, 'roughnessFactor': self.rough}
@@ -92,7 +93,7 @@ class Shape:
     def soup(self, material, points, normals, uvs):
         """@param points Three to a triangle, anticlockwise from outside."""
         points = np.asarray(points, float) @ self.turn.T + self.at; normals = np.asarray(normals, float) @ self.turn.T
-        self.parts.setdefault(material, []).append((points, normals, np.asarray(uvs, float)))
+        self.parts.setdefault(material, []).append((points, normals, np.asarray(uvs, float) * material.grain))
     def finer(self, longest=80.0):
         """The same with no side of a triangle longer than this. Fog is reckoned at the corners and laid between them: a
         quay in two triangles, whose corners are all far away, is in the fog where one stands on it. Two triangles that

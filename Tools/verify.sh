@@ -90,9 +90,10 @@ play ask Scenes/Dev/Talk.cnascene 460 $'60 +U\n64 -U\n300 +D2\n304 -D2'
 play askcop Scenes/Dev/AskCop.cnascene 460 $'60 +U\n64 -U\n300 +D3\n304 -D3'
 play padask Scenes/Dev/Talk.cnascene 460 $'60 +PadX\n64 -PadX\n300 +PadDPadRight\n304 -PadDPadRight'
 play paddrive Scenes/Dev/Gears.cnascene 420 $'60 %PadRightTrigger,1\n60 %PadLeftY,-0.6'
+play downpour Scenes/Dev/Downpour.cnascene 200 ''
 play taxi Scenes/Dev/Taxi.cnascene 900 ''
 play driveby Scenes/Dev/DriveBy.cnascene 300 $'60 +F\n240 -F'
-played loot talk ask askcop padask paddrive driveby taxi
+played loot talk ask askcop padask paddrive downpour driveby taxi
 play taxiwhole Scenes/Dev/TaxiWhole.cnascene 1200 ''
 play tunneltown Scenes/Dev/TunnelTown.cnascene 3000 ''
 play bridgetown Scenes/Dev/BridgeTown.cnascene 2400 ''
@@ -211,6 +212,8 @@ expect askcop "text('Subtitle').startswith('Officer:  I shall forget') and text(
 # whatever the stick that steers says of forwards and back.
 expect padask "text('Subtitle').startswith('Passer-by:  You want Voss') and text('HudDistance').endswith(' m')"
 expect paddrive "by['Start']['position'][0] > 150 and part('Start', 'Car')['driver'] == 'Player'"
+# In the rain most of those in the street have an umbrella up, and some have forgotten it.
+expect downpour "2 <= sum(e['name'] == 'Umbrella' and e['active'] and 114 < e['position'][0] < 128 and 290 < e['position'][2] < 295 for e in world['entities']) <= 5"
 # A cab in a free ride is hailed.
 expect taxi "text('HudGoal').startswith('A fare:') and part('Start', 'Car')['driver'] == 'Player'"
 expect driveby "part('Mark', 'Person')['health'] < 100 and part('Start', 'Car')['driver'] == 'Player'"

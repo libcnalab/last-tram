@@ -4,7 +4,7 @@ East is +x, south is +z, metres. The streets lie on a grid; `LAYOUT` says what s
 """
 import json, math, random
 import numpy as np
-from . import homes, signs, wares, windows
+from . import docks, homes, signs, wares, windows
 from .facades import BACKDOOR, BACKS, BARRED, HATCH, WINDOW, on_sheets, BAY, FLOOR, HIGH, STREET, WIDE
 from .shapes import Material, Shape
 
@@ -136,7 +136,8 @@ def wall(name):
     if name not in _wall: _wall[name] = Material(name, 'Facades/' + name)
     return _wall[name]
 SIGNS = Material('signs', 'Signs')
-M = {n: ground(n) for n in ('asphalt', 'setts', 'tracks', 'paving', 'slabs', 'yard', 'grass', 'gravel', 'roof', 'slate', 'tar', 'brick', 'brick2', 'stone', 'limestone', 'concrete', 'plaster', 'planks', 'steel', 'rust', 'iron', 'awning1', 'awning2', 'awning3', 'rock', 'mud', 'panel')}
+GRAIN = {'setts': 1.9, 'tracks': 1.15}      # A stone of the street is as long as a hand and a half, not as an arm.
+M = {n: ground(n, grain=GRAIN.get(n, 1.0)) for n in ('asphalt', 'setts', 'tracks', 'paving', 'slabs', 'yard', 'grass', 'gravel', 'roof', 'slate', 'tar', 'brick', 'brick2', 'stone', 'limestone', 'concrete', 'plaster', 'planks', 'steel', 'rust', 'iron', 'awning1', 'awning2', 'awning3', 'rock', 'mud', 'panel')}
 RAIL = Material('rail', colour=(0.32, 0.31, 0.3), rough=0.35, metal=0.9)
 BLACK = Material('blackened', colour=(0.035, 0.036, 0.04), rough=0.6, metal=0.4)
 GILT = Material('gilt', colour=(0.55, 0.38, 0.14), rough=0.35, metal=0.9)
@@ -517,7 +518,8 @@ class City:
             rows = [(x, first), (x + first * BAY + 1.6, second), (x + (first + second) * BAY + 3.2, WIDTHS[i] - first - second)]; names = ['cannery', 'storage', 'rourke']
             for k, (x0, n) in enumerate(rows):
                 w = n * BAY; w = min(w, X - x0); h = self.house(s, 'W', x0, z, x0 + w, Z - (0 if k != 1 else 4 * BAY), 'ns' + ('w' if k == 0 else '') + ('e' if k == 2 else ''), rng); self.sawtooth(s, h, rng)
-                board(s, names[(k + i) % 3], (x0 + w / 2, h.box[3] + 0.02), STREET + 0.1, (0, 1), 12.0, 0.15); board(s, names[(k + i) % 3], (x0 + w / 2, z - 0.02), STREET + 0.1, (0, -1), 12.0, 0.15)
+                board(s, names[(k + i) % 3], (x0 + w / 2, h.box[3] + 0.02), STREET + 0.1, (0, 1), 12.0, 0.24); board(s, names[(k + i) % 3], (x0 + w / 2, z - 0.02), STREET + 0.1, (0, -1), 12.0, 0.24)
+                for front, looks in ((z, -1), (h.box[3], 1)): docks.along(self, x0 + 1.0, x0 + w - 1.0, front, looks, f'docks {x0} {front}')
             s.flat(M['yard'], x, z, X, Z, KERB, 3.0)
             for _ in range(10): self.prop(rng.choice(['crate', 'barrel', 'crate2', 'barrels', 'crate']), rng.uniform(x + first * BAY + 2, x + (first + second - 1) * BAY), rng.uniform(Z - 9, Z - 1.5), rng.uniform(0, 360))
         elif kind == 'P': self.park(s, x, z, X, Z, rng, i, j)
@@ -557,7 +559,7 @@ class City:
         """Voss Auto Repair: a hall with three doors to Quay Street and pumps before it; behind it a yard, and along the
         street to the north a row of shops, the gunsmith's among them."""
         cx = (x + X) / 2; s.flat(M['yard'], x, z, X, Z, KERB, 3.0); deep = 5 * BAY
-        h = self.house(s, 'W', x + 5 * BAY, Z - 9 * BAY, X - 5 * BAY, Z, 'nsew', rng, 1, 'works', 'gates1'); self.sawtooth(s, h, rng); board(s, 'garage', (cx, Z + 0.02), STREET + 0.1, (0, 1), 12.0, 0.15)
+        h = self.house(s, 'W', x + 5 * BAY, Z - 9 * BAY, X - 5 * BAY, Z, 'nsew', rng, 1, 'works', 'gates1'); self.sawtooth(s, h, rng); board(s, 'garage', (cx, Z + 0.02), STREET + 0.1, (0, 1), 12.0, 0.24)
         for k in range(8): self.prop(rng.choice(['tyre', 'barrel', 'crate', 'tyre']), rng.uniform(x + 2, x + 5 * BAY - 2), rng.uniform(Z - 9 * BAY, Z - 3), rng.uniform(0, 360))
         self.pumps(s, cx - 13.0, Z + WALK, 1); self.service('repair', cx + 12.0, Z + WALK + 2.6, 7.5); self.marks['garageVoss'] = (cx + 12.0, Z + WALK + 2.6)
         s.box(M['panel'], (cx + 19.9, KERB, Z), (cx + 21.1, KERB + 2.15, Z + 0.07), 1.2, 'n'); self.doors.append(('Workshop', cx + 20.5, Z + 0.7, 0))      # A door for those who come on foot.

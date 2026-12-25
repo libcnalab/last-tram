@@ -81,6 +81,12 @@ people walk.
   it says, in the tutorial, over the map, and on the two lists beside the pause menu. Tried with an input script that moves
   sticks and triggers; nobody has held a real one yet.
 - **What is written on the picture has a soft dark edge**, and is read before the sky as well as before a wall.
+- **Umbrellas**: when it rains two of three who walk about open one, black, green or wine red, and shut it when it stops or
+  when they run; the third makes haste.
+- **Warehouses that are worked in**: before their gates stand crates with what is in them stencilled on, sacks of flour on a
+  floor of boards, casks, bales of cotton, coils of rope and a hand truck; all with one picture (`Tools/kit/docks.py`), and
+  the crates and barrels of the yards with the same. The setts of the streets are as large as setts are, some twenty
+  centimetres; they were twice that, and a street of them looked like a model.
 - **Homes that are lived in**: an iron rail at the steps of a house, and beside every other or third door two ash cans,
   geraniums in pots, a bicycle against the wall or a pram (`Tools/kit/homes.py`). Who walks into them stops.
 - **Nobody marches**: whoever sets off begins at a step of their own, and from a walk into a run the legs go on.

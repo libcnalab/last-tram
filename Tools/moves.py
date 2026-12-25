@@ -362,6 +362,8 @@ def found(skeleton, clips):
     clips['HandsUp'] = held(skeleton, world, hips, f, 2.0, LeftArm=left * 0.9 + up * 0.5, LeftForeArm=up + left * 0.15, RightArm=-left * 0.9 + up * 0.5, RightForeArm=up - left * 0.15, hands={'Left': (up, ahead), 'Right': (up, ahead)})
     # What is held out points where one looks, the thumb above; the other hand is laid under the barrel of a long one.
     clips['Aim'] = held(skeleton, world, hips, f, 2.0, reaches=[('Right', ahead * 0.62 + up * 0.5 - left * 0.09, -up - left * 0.6)], hands={'Right': (ahead, left)})
+    # An umbrella over the head: the fist before the breast, the elbow at the side. What it holds stands up out of it.
+    clips['Umbrella'] = held(skeleton, world, hips, f, 2.0, reaches=[('Right', ahead * 0.27 + up * 0.27 - left * 0.1, -up - left * 0.35)], hands={'Right': (ahead, left)})
     grip = ahead * 0.24 + up * 0.36 - left * 0.15
     clips['AimLong'] = held(skeleton, world, hips, f, 2.0, reaches=[('Right', grip, -up * 0.7 - left * 0.5 - ahead * 0.6), ('Left', grip + ahead * 0.32 - up * 0.045, -up + left * 0.5)], hands={'Right': (ahead, left), 'Left': (ahead * 0.55 - left * 0.8, up)})
     # A punch: where a fist goes ahead fastest, in a bout of boxing.

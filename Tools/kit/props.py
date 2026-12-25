@@ -46,21 +46,6 @@ def newsstand():
         x = -1.1 + k * 0.26; s.box(paper, (x, 1.0, d + 0.02), (x + 0.2, 1.0 + rng.uniform(0.02, 0.07), d + 0.3), 1.0, 'b'); s.box(paper, (x, 1.3 + (k % 2) * 0.36, -d + 0.06), (x + 0.2, 1.58 + (k % 2) * 0.36, -d + 0.08), 1.0, 'n')
     s.save('Props/Newsstand')
 
-# What lies about in yards. These were scans once, of ten thousand triangles a barrel; thirty of them in sight were
-# more than all the houses of the street. A barrel is staves and hoops, and from across a yard that is what one sees.
-def crate(name, wide, high, tint=(1.0, 1.0, 1.0)):
-    s, wood = Shape(), Material('crate' + name, 'Ground/planks', colour=tint); dark = Material('batten', 'Ground/planks', colour=(tint[0] * 0.6, tint[1] * 0.55, tint[2] * 0.5)); h = wide / 2
-    s.box(wood, (-h, 0, -h), (h, high, h), 0.9)
-    for x in (-h, h - 0.07):      # Battens round the edges, as a crate has them.
-        for z in (-h - 0.012, h - 0.058): s.box(dark, (x, 0, z), (x + 0.07, high, z + 0.07), 0.9, 'b')
-    for y in (0.0, high - 0.07):
-        for z, skip in ((-h - 0.012, 's'), (h - 0.03, 'n')): s.box(dark, (-h, y, z), (h, y + 0.07, z + 0.042), 0.9, skip)
-    s.save('Props/' + name)
-def barrel():
-    s, staves, hoop = Shape(), Material('staves', 'Ground/planks', colour=(0.75, 0.6, 0.45)), Material('hoop', colour=(0.06, 0.06, 0.065), rough=0.5, metal=0.7)
-    s.lathe(staves, [(0.0, 0.0), (0.0, 0.27), (0.25, 0.325), (0.5, 0.345), (0.75, 0.325), (1.0, 0.27), (0.96, 0.25), (0.96, 0.0)], 12, metres=0.9)
-    for y in (0.08, 0.3, 0.7, 0.92): r = 0.283 + 0.07 * math.sin(math.pi * y); s.lathe(hoop, [(y - 0.025, r), (y + 0.025, r)], 12)
-    s.save('Props/Barrel')
 def tyre():
     s = Shape(); s.lathe(Material('rubber', colour=(0.03, 0.03, 0.032), rough=0.9), [(0.0, 0.2), (0.0, 0.33), (0.05, 0.38), (0.15, 0.38), (0.2, 0.33), (0.2, 0.2), (0.0, 0.2)], 12); s.save('Props/Tyre')
 def hanging_lamp():
@@ -136,7 +121,7 @@ KINDS = {}
 def make():
     from .ground import surface
     surface('bark', 'bark_brown_02', 512, (0.7, 0.66, 0.6), small=256); leaves()
-    with together('Palettes/Street'): lamp(); hydrant(); mailbox(); bin(); newsstand(); signal(); crate('Crate', 0.9, 0.9); crate('Crate2', 0.9, 0.7, (0.8, 0.85, 0.75)); barrel(); tyre(); hanging_lamp()
+    with together('Palettes/Street'): lamp(); hydrant(); mailbox(); bin(); newsstand(); signal(); tyre(); hanging_lamp()
     trees()
     own = lambda n: f'Models/Props/{n}.glb'
     KINDS.update(lamp=(own('Lamp'), (0.4, 4.6, 0.4), 220), hydrant=(own('Hydrant'), (0.4, 0.75, 0.4), 70), mailbox=(own('Mailbox'), (0.5, 1.3, 0.45), 80), bin=(own('Bin'), (0.6, 0.82, 0.6), 70), newsstand=(own('Newsstand'), (2.6, 2.4, 1.6), 160),
