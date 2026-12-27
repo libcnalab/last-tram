@@ -108,6 +108,7 @@ private:
     int wanted_ = 0;
     float sought_ = 0.0f;
     float lost_ = 0.0f, look_ = 0.0f, resisting_ = 0.0f, noteLeft_ = 0.0f, titleLeft_ = 0.0f, speeding_ = 0.0f;
+    std::optional<Vector3> shore_;  // Where whoever plays last stood dry on his feet.
     bool seen_ = false, held_ = false, paused_ = false, over_ = false, marked_ = false, mapOpen_ = false;
     std::string reason_, note_, goal_, markName_, race_, typed_;
     bool lawless_ = false;      // A cheat: the police see nothing.

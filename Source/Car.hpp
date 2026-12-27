@@ -30,6 +30,8 @@ public:
 
     void hurt(float amount, Entity* by);
     [[nodiscard]] bool isWreck() const { return health <= 0.0f; }
+    /** @brief Whether it has gone into the river or the lake, so deep that nobody gets out of it. */
+    [[nodiscard]] bool isDrowned() const { return drowned_; }
     /** @brief Metres a second, forwards. */
     [[nodiscard]] float speed() const;
     [[nodiscard]] Vector3 ahead() const { return rotate(transform().world().rotation, {0.0f, 0.0f, -1.0f}); }
@@ -150,6 +152,10 @@ private:
     /** @brief Metres to a wall, a post or anything else that is no car and nobody, before the left and the right of its nose. */
     [[nodiscard]] std::pair<float, float> clearAhead(float reach) const;
     void explode();
+    /** @brief What the river and the lake do to it: they hold it back, let it sink, and drown whoever sits in it. */
+    void sink(float step);
+    bool drowned_ = false, wetted_ = false;  // Under water with its seats; and in it at all.
+    float drowns_ = 0.0f;                    // Seconds until it is over for whoever plays.
     float fuse_ = 0.0f, burning_ = 0.0f, near_ = 0.0f;  // Seconds until it goes up, seconds it burns on, and seconds those who chase have stood beside their prey.
     bool blown_ = false, dry_ = false, leaking_ = false;  // Gone up; out of petrol; and a hole in the tank, through which the rest runs out.
     bool manual_ = false;        // Gears by hand, for whoever plays.

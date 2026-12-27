@@ -86,6 +86,12 @@ namespace Roads
 
     /** @brief Where one walks round the block east and south of a crossing: the corners of the middle of its pavement, on the plan. */
     [[nodiscard]] Vector3 corner(int column, int row, int which);
+    /**
+     * @brief Whether a place lies under the river or the lake: below their level, and neither in the tunnel nor in a room.
+     *
+     * No road, no street and no floor in the open lies that low, so the height alone tells.
+     */
+    [[nodiscard]] bool isUnderWater(const Vector3& place);
     /** @brief Whether a block is one that people walk round. */
     [[nodiscard]] bool hasPavement(int column, int row);
     [[nodiscard]] Vector3 placeOf(std::string_view name);

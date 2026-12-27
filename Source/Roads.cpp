@@ -121,6 +121,17 @@ namespace Roads
         }
     }
 
+    bool isUnderWater(const Vector3& place)
+    {
+        if (place.y >= City::kWater || place.y < -30.0f) { return false; }  // Deeper than that are the rooms of the town, which lie under their houses.
+        for (int j = 0; j <= City::kRows; ++j)
+        {
+            if (std::fabs(place.z - static_cast<float>(j) * City::kStepZ) > City::kRoad * 0.5f + 0.5f) { continue; }
+            for (int i = 0; i < City::kColumns; ++i) { if (eastOf({i, j}) == 'T' && place.x >= streetX(i) && place.x <= streetX(i + 1)) { return false; } }
+        }
+        return true;
+    }
+
     bool hasPavement(int column, int row) { return column >= 0 && column < City::kColumns && row >= 0 && row < City::kRows && City::kLayout[row][column] != 'V'; }
 
     Vector3 placeOf(std::string_view name)

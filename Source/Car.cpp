@@ -318,6 +318,48 @@ void Car::hurt(float amount, Entity* by)
     }
 }
 
+void Car::sink(float step)
+{
+    constexpr float kSeats = 0.8f, kSinks = 1.3f;  // Metres of water at which those inside have it over the seats; metres a second it goes down.
+    const Vector3 here = transform().worldPosition();
+    RigidBody* body = entity().get<RigidBody>();
+    if (body == nullptr || !Roads::isUnderWater(here)) { wetted_ = false; return; }
+    const float deep = City::kWater - here.y;
+    if (!wetted_ && deep > 0.15f && length(body->velocity) > 3.0f)
+    {
+        wetted_ = true;
+        playSound(entity(), "Splash");
+        const float hard = std::min(length(body->velocity) / 14.0f, 1.0f);
+        Entity& made = world().createEntity("Splash");
+        made.transform().position = Vector3{here.x, City::kWater + 0.05f, here.z} + flat(body->velocity) * 0.12f;
+        ParticleEmitter& spray = made.add<ParticleEmitter>();
+        spray.rate = 0.0f;
+        spray.burst = 60 + static_cast<int>(80.0f * hard);
+        spray.duration = 0.05f;
+        spray.removeWhenDone = true;
+        spray.lifetime = 1.1f;
+        spray.speed = 3.5f + 4.0f * hard;
+        spray.angle = 42.0f;
+        spray.area = {2.2f, 0.0f, 2.2f};
+        spray.gravityScale = 0.9f;
+        spray.startSize = 0.28f;
+        spray.endSize = 0.7f;
+        spray.startColor = Color{206, 218, 224, 170};
+        spray.endColor = Color{206, 218, 224, 0};
+    }
+    // By and by, and no blow: it is water, not a wall.
+    const float held = std::exp(-1.8f * std::min(deep, 1.5f) * step);
+    body->velocity = {body->velocity.x * held, body->velocity.y < -kSinks ? std::min(body->velocity.y + 16.0f * step, -kSinks) : body->velocity.y, body->velocity.z * held};
+    body->angularVelocity = body->angularVelocity * held;
+    if (deep > 16.0f) { body->velocity = {}; body->angularVelocity = {}; body->gravityScale = 0.0f; }  // The river of the town has no bed.
+    if (drowned_ || deep < kSeats) { return; }
+    drowned_ = true;
+    drowns_ = 1.5f;
+    fuse_ = 0.0f;
+    health = std::min(health, 0.0f);
+    for (const char* name : {"Fire", "Smoke", "Trail", "Lamps"}) { if (Entity* part = childOf(entity(), name)) { part->setEnabled(false); } }
+}
+
 void Car::explode()
 {
     blown_ = true;
@@ -606,10 +648,10 @@ void Car::steer(float step)
     {
         held_ = jammed_ = 0.0f;
         evade_ = 9.0f;
-        // To where the road is: back to its lane when it is out of it, else to the middle and not over the kerb. When that
-        // has just been tried, the other way.
+        // To where the road is: back to its lane when it is out of it, else to the middle and not over the kerb. Who is
+        // after somebody has no lane: he goes to the side on which he meant to pass. When that has just been tried, the other way.
         const float lies = dot(target - here, r);
-        evadeTo_ = evaded_ < 20.0f ? -evadeTo_ : lies > 1.0f ? 1.0f : -1.0f;
+        evadeTo_ = evaded_ < 20.0f ? -evadeTo_ : lies > (direct ? 0.0f : 1.0f) ? 1.0f : -1.0f;
         evaded_ = 0.0f;
         backs_ = true;
         evadeFrom_ = here;
@@ -712,6 +754,7 @@ void Car::onFixedUpdate(float step)
     Vehicle* vehicle = entity().get<Vehicle>();
     const RigidBody* body = entity().get<RigidBody>();
     if (vehicle == nullptr || body == nullptr) { return; }
+    sink(step);
     if (const float wet = world().environment().wetness; wet != wet_) { wet_ = wet; holdRoad(); }
     // A blow is a speed that is gone within one step.
     const float lost = length(body->velocity - lastVelocity_);
@@ -779,6 +822,19 @@ void Car::onUpdate(float elapsed)
     Vehicle* vehicle = entity().get<Vehicle>();
     if (vehicle == nullptr || elapsed <= 0.0f) { return; }
     showHelm(*vehicle, elapsed);
+    if (drowns_ > 0.0f)
+    {
+        // A moment in which one sees what one has done, and then it is over for all who sit in it.
+        drowns_ -= elapsed;
+        if (drowns_ <= 0.0f)
+        {
+            const std::vector<Person*> inside = riders();
+            const bool played = std::ranges::any_of(inside, [](const Person* one) { return one->faction == Faction::Player; });
+            // Said first: what `died` has to say is less.
+            if (Game* told = theOnly<Game>(world()); told != nullptr && played) { told->fail("The water closed over the car, and over you."); }
+            for (Person* one : inside) { one->hurt(100000.0f, nullptr, transform().worldPosition()); }
+        }
+    }
     const Game* game = theOnly<Game>(world());
     const bool manned = atWheel() != nullptr && !atWheel()->isDead() && !isWreck();
     if (driver == Driver::Player && manned)
@@ -951,7 +1007,7 @@ void Car::onUpdate(float elapsed)
         }
     }
     if (Entity* lamps = childOf(entity(), "Lamps")) { lamps->setEnabled(manned && game != nullptr && game->isDark() && dents_[0] < 0.55f); }  // A front pushed in that far has no lamps left.
-    if (Entity* smoke = childOf(entity(), "Smoke")) { smoke->setEnabled(health < 45.0f); }
+    if (Entity* smoke = childOf(entity(), "Smoke")) { smoke->setEnabled(health < 45.0f && !drowned_); }
     raise(game != nullptr && game->player() != nullptr ? game->player()->entity().transform().worldPosition() : transform().worldPosition());
     if (Entity* siren = childOf(entity(), "Siren"))
     {

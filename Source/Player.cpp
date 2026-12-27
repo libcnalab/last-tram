@@ -517,6 +517,8 @@ void Player::onUpdate(float elapsed)
     // Put on a seat by the story, beside somebody who drives: one sits until the story says otherwise.
     if (person->isSeated() && car() == nullptr && ride() == nullptr) { prompt_.clear(); return; }
     if (world().find(boarding_) != nullptr && gettingIn(*person, elapsed)) { return; }
+    // Under water no door opens.
+    if (const Car* in = car(); in != nullptr && in->isDrowned()) { leaving_ = 0.0f; prompt_.clear(); return; }
     if (Car* in = car(); in != nullptr && leaving_ > 0.0f)
     {
         prompt_.clear();

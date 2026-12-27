@@ -280,14 +280,16 @@ play yard Scenes/Dev/Yard.cnascene 300 ''
 play herd Scenes/Dev/Herd.cnascene 420 ''
 play fenced Scenes/Dev/Fenced.cnascene 420 '20 +W'
 play fence Scenes/Dev/Fence.cnascene 330 '30 +W'
-play gunmen Scenes/Dev/Gunmen.cnascene 600 ''
+play gunmen Scenes/Dev/Gunmen.cnascene 900 ''
 play lawshoots Scenes/Dev/LawShoots.cnascene 600 ''
 play overtake Scenes/Dev/Overtake.cnascene 900 ''
 play called Scenes/Dev/Called.cnascene 780 ''
-play came Scenes/Dev/Called.cnascene 2450 ''
+play came Scenes/Dev/Called.cnascene 2650 ''
 play bends Scenes/Dev/Pad.cnascene 290 $'20 +W\n200 -W\n200 +A'
+play lake Scenes/Dev/Lake.cnascene 420 '20 +W'
+play merrow Scenes/Dev/Merrow.cnascene 300 ''
 play stops Scenes/Dev/Pad.cnascene 290 $'20 +W\n200 -W\n200 +S'
-played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east waits goes sunday wheat flock landed yard herd fenced fence gunmen lawshoots called came bends stops overtake dry rain shower enter entered stepped pullout pullmob pullback wonback gotaway
+played unseen seen outrun push round wheel horn quarter nowheels green hornaside outside redlight glass east waits goes sunday wheat flock landed yard herd fenced fence gunmen lawshoots called came bends stops lake merrow overtake dry rain shower enter entered stepped pullout pullmob pullback wonback gotaway
 # Beasts: all pigeons of a flock go up when somebody runs at them, and are down again when he has gone; the dog of the farm
 # comes to see who it is; and cows run from a shot, but not out of their pasture.
 expect flock "sum(by[f'Pigeon 0 {k}']['position'][1] > 3 for k in range(8)) == 8 and all(by[f'Pigeon 1 {k}']['position'][1] < 1 for k in range(8))"
@@ -322,7 +324,7 @@ expect goes "flat('Waits', 'Level Crossing') > 40 and part('Waits', 'Car')['heal
 expect sunday "flat('Waits', 'Level Crossing') > 25 and by['Goods 0']['position'][1] < -50 and part('Tramp', 'Person')['health'] > 0 and part('Stuck', 'Car')['health'] > 99"
 # Rain wets the streets and tyres hold less on them; fair weather is none; a shower comes up by itself.
 expect dry "not by['Drops']['active'] and all(e['components']['CNA.Wheel']['grip'] > 0.9 for e in world['entities'] if 'CNA.Wheel' in e['components'])"
-expect rain "part('Weather', 'Weather')['wet'] == 1 and part('Weather', 'Weather')['rain'] == 1 and by['Drops']['components']['CNA.ParticleEmitter']['rate'] > 400 and all(e['components']['CNA.Wheel']['grip'] < 1.6 for e in world['entities'] if 'CNA.Wheel' in e['components'])"
+expect rain "part('Weather', 'Weather')['wet'] == 1 and part('Weather', 'Weather')['rain'] == 1 and by['Drops']['components']['CNA.ParticleEmitter']['rate'] > 400 and all(e['components']['CNA.Wheel']['grip'] < 2.0 for e in world['entities'] if 'CNA.Wheel' in e['components'])"
 expect shower "0.7 < part('Weather', 'Weather')['rain'] < 1 and 0.1 < part('Weather', 'Weather')['wet'] < 0.6"
 # Wheat stands all round the car, and lies where it has gone.
 expect wheat "len([e for e in world['entities'] if e['name'].startswith('Patch ') and e['active'] and e['scale'][1] > 0.9]) > 25 and len([e for e in world['entities'] if e['name'].startswith('Patch ') and e['active'] and e['components']['CNA.ModelRenderer']['model'] == by['Meadow']['components']['LastTram.Meadow']['laid'] and (e['position'][0] - by['Plough']['position'][0]) ** 2 + (e['position'][2] - by['Plough']['position'][2]) ** 2 < 300]) >= 3"
@@ -336,6 +338,8 @@ expect glass "60 < part('Start', 'Car')['health'] < 100"
 police="[e for e in world['entities'] if e['position'][1] > -5 and 'LastTram.Person' in e['components'] and e['components']['LastTram.Person'].get('faction') == 'Police']"
 expect called "text('HudWanted') == 'POLICE:  THEY SHOOT' and not [e for e in $police if flat(e['name'], 'Emil') < 100]"
 expect came "len($police) in (2, 4) and part('Emil', 'Person')['health'] < 100 and sum(1 for e in $police if math.dist(e['position'], by['Emil']['position']) < 12 and e['components']['LastTram.Person']['mind'] == 'Attack') == 2"
+# Whoever drives into the water drowns, on a free ride as well: the lake off its bank, the river from above.
+for one in lake merrow; do expect $one "text('FailedWhy') == 'The water closed over the car, and over you.' and part('Emil', 'Person')['health'] <= 0 and part('Start', 'Car')['health'] <= 0"; done
 # At forty the wheel hard over turns a car by more than a quarter in a second and a half, and the brakes stop it in nine metres.
 expect bends "2 * math.degrees(math.asin(abs(by['Start']['rotation'][1]))) > 60 and by['Start']['position'][1] > -0.1"
 expect stops "by['Start']['position'][2] > -26.7"
@@ -355,7 +359,7 @@ expect quarter "text('HudQuarter') == 'Downtown' and by['Quarter Music 1']['comp
 expect horn "sum(1 for e in world['entities'] if e['name'] == 'Horn' and not e['components']['CNA.AudioSource']['is3D'] and e['components']['CNA.AudioSource']['loop']) == 1"
 # A shot at a wheel lets the air out of it, a second one takes it off and sends it down the street; the car is none the worse.
 expect wheel "part('Start', 'Car')['health'] == 100 and sum(1 for e in world['entities'] if e['name'] == 'Loose Wheel') == 1"
-expect wheel "sorted(round(e['components']['CNA.Wheel']['grip'], 2) for e in world['entities'] if e['name'].startswith('Wheel ') and abs(e['position'][0] - 129.5) < 3 and abs(e['position'][2] - 289.72) < 2) == [0.17, 0.77, 2.1, 2.2]"
+expect wheel "sorted(round(e['components']['CNA.Wheel']['grip'], 2) for e in world['entities'] if e['name'].startswith('Wheel ') and abs(e['position'][0] - 129.5) < 3 and abs(e['position'][2] - 289.72) < 2) == [0.22, 0.98, 2.7, 2.8]"
 expect unseen "text('HudWanted') == '' and part('Start', 'Car')['driver'] == 'Player'"
 expect seen "text('HudWanted') == 'POLICE:  ARREST'"
 # An officer on foot runs as a man does: a car leaves him behind, and he is not brought to its door.

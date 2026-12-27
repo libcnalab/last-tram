@@ -31,7 +31,7 @@ def car(s, name, tint, info, at=(0, 0, 0), turn=0, parent=None, title=None, **mo
     for sx, side in ((-1, 'L'), (1, 'R')):
         for z, end in ((-info['wheelbase'] / 2, 'F'), (info['wheelbase'] / 2, 'R')):
             wheel = s.add(f'Wheel {end}{side}', (sx * info['track'], info['radius'], z), parent=root,
-                          Wheel={'radius': info['radius'], 'width': 0.16, 'steer': 40.0 if end == 'F' else 0.0, 'driven': end == 'R', 'handBrake': end == 'R', 'grip': 2.2 if end == 'F' else 2.1, 'travel': 0.14, 'spring': 1.7, 'damping': 0.55})
+                          Wheel={'radius': info['radius'], 'width': 0.16, 'steer': 46.0 if end == 'F' else 0.0, 'driven': end == 'R', 'handBrake': end == 'R', 'grip': 2.8 if end == 'F' else 2.7, 'travel': 0.14, 'spring': 1.7, 'damping': 0.55})
             s.add('Rim', (0, 0, 0), parent=wheel, turn=0 if sx > 0 else 180, ModelRenderer={'model': Asset(f'Models/Cars/{name}Wheel.glb'), 'drawDistance': 120.0})
     seat = info['seat']; s.add('Seat', (seat[0], seat[1] + 0.02, seat[2]), parent=root, turn=180, scale=info['size']); s.add('Seat2', (-seat[0], seat[1] + 0.02, seat[2]), parent=root, turn=180, scale=info['size']); s.add('Seat3', (0.0, seat[1] + 0.02, min(seat[2] + 0.95, info['rear'] - 0.75)), parent=root, turn=180)
     # The wheel he steers with; and what is seen by whoever looks out of the car, with the place that is seen from.
@@ -47,7 +47,7 @@ def car(s, name, tint, info, at=(0, 0, 0), turn=0, parent=None, title=None, **mo
     for side, x in (('L', hinge[0]), ('R', -hinge[0])): s.add(f'Leaf {side}', (x, 0, hinge[1]), parent=root, enabled=False, ModelRenderer=hidden('Door' + side))
     s.add('Lamps', (0, 0.95, info['front'] + 0.2), parent=root, enabled=False, Light={'kind': 'Spot', 'color': [255, 232, 180, 255], 'intensity': 3.2, 'range': 30.0, 'innerAngle': 14.0, 'outerAngle': 30.0, 'drawDistance': 170.0})
     engine = 'engine_truck' if truck else 'engine_fast' if name in ('Comet', 'Regent', 'Sovereign', 'Baron', 'Ardent', 'Vandal', 'Brannock', 'Pursuit', 'Trooper') else 'engine_six' if name in ('Marlow', 'Calder', 'Harrow', 'Cab', 'Patrol') else 'engine'
-    for child, clip, more_ in (('Engine', engine, {'loop': True, 'volume': 0.0}), ('EngineLoad', engine + '_load', {'loop': True, 'volume': 0.0}), ('Starter', 'starter', {'volume': 0.5}), ('Boom', 'boom', {'volume': 1.0}), ('Horn', 'klaxon' if name in ('Hauler', 'Marlow', 'Cab') else 'horn', {}), ('Skid', 'skid', {'loop': True, 'volume': 0.0}), ('Crash', 'crash', {}), ('Glass', 'glass', {}), ('Bump', 'bump', {}), ('DoorSound', 'door', {}), ('Siren', 'siren', {'loop': True, 'volume': 0.6})):
+    for child, clip, more_ in (('Engine', engine, {'loop': True, 'volume': 0.0}), ('EngineLoad', engine + '_load', {'loop': True, 'volume': 0.0}), ('Starter', 'starter', {'volume': 0.5}), ('Boom', 'boom', {'volume': 1.0}), ('Splash', 'splash', {'volume': 0.9}), ('Horn', 'klaxon' if name in ('Hauler', 'Marlow', 'Cab') else 'horn', {}), ('Skid', 'skid', {'loop': True, 'volume': 0.0}), ('Crash', 'crash', {}), ('Glass', 'glass', {}), ('Bump', 'bump', {}), ('DoorSound', 'door', {}), ('Siren', 'siren', {'loop': True, 'volume': 0.6})):
         if child == 'Siren' and name not in ('Patrol', 'Pursuit', 'Trooper'): continue
         s.add(child, (0, 0.8, -0.5), parent=root, AudioSource={'clip': Asset(f'Sounds/{clip}.wav'), 'is3D': True, 'group': 'Cars', **more_})
     # What burns when it is shot to pieces, a moment before it goes up and for a while after.

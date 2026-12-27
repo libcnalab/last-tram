@@ -24,7 +24,7 @@ cores for compiling.
 
 **Done on 2026-12-27: what the owner found while playing.** How each of it hangs together:
 
-1. **Cars turn more sharply.** `'steer': 40.0` and tyres that hold (`'grip'` 2.2 before, 2.1 behind) in `Tools/kit/prefabs.py`: it was the grip that
+1. **Cars turn more sharply** (and more again, see 9). `'steer': 40.0` and tyres that hold (`'grip'` 2.2 before, 2.1 behind) in `Tools/kit/prefabs.py`: it was the grip that
    ended the circle, not the angle. The Calder on a dry floor: at 40 km/h a radius of 7.4 m (was 13.2), at 60 18.5 m (35.4); wet 9.8
    and 24.3 m. It does not tip over. Trial `bends`, scene `Dev/Pad`.
 2. **Brakes bite harder**: `'braking': 14.0`. From 40 km/h it stops in 8.1 m (was 11.7), from 60 in 15.8 (23.8); wet 18.7. Trial `stops`.
@@ -47,6 +47,21 @@ cores for compiling.
 8. **The game was heard before it was seen**: the first picture waits some seconds for models and pictures. Studio's `GameHost` plays the
    sounds of a scene only once a picture of it has been drawn (`seen_`), at the start and after each change of scene; music that both
    scenes have plays on. Tried with SDL's `disk` audio driver: the first sound 0.1 to 0.2 s after the first picture.
+
+9. **Cars turn more sharply still** (asked again the same day): `'steer': 46.0`, `'grip'` 2.8 before and 2.7 behind. The Calder on a
+   dry floor: at 40 km/h a radius of 6.2 m, at 60 15.1 m; wet 7.9 and 20.8 m; it stops from 40 in 7.2 m and from 60 in 14.0. It does
+   not tip over. `Dev/Pad` and the trials `bends` and `stops` hold it there.
+   With it one who chases turned round nearer to what was parked in his way and then backed off towards the kerb: he backs to the side
+   on which he meant to pass (`Car::steer`, `evadeTo_`). The trials `gunmen` and `came` were given more time: both come a little later.
+10. **Who drives into the water drowns.** `Roads::isUnderWater` tells by the height alone (below `City::kWater`, not in the tunnel, not
+    in a room): no road and no floor in the open lies that low. `Car::sink` holds the car back, lets it sink, throws water up and is heard
+    (`splash.wav`); with the water over its seats (0.8 m) the car is done for, no door opens, and a second and a half later all in it are
+    dead and whoever plays reads "The water closed over the car, and over you." In a free ride too. On foot one wades to 1.4 m, and deeper
+    it is as it was: the end in a chapter, fished out in a free ride, now where one last stood dry, and of the lake as well. The camera stays
+    above the water. Trials `lake` (off the bank of Loon Lake) and `merrow` (into the river from above), scenes `Dev/Lake` and `Dev/Merrow`.
+11. **On the page the mouse turned the view slowly**: Studio's fault, mended there (the way of the mouse was told in points of the game's
+    window, of which a large page has fewer). Tried without a window on pages 480, 1280 and 1920 wide: 300 of the page's points come to
+    270 to 285 in the game on all three. If it is still slow for somebody, *Options*, *Look* is the setting.
 
 `Tools/soak.sh` runs its three rides at the same time now (a minute), `Tools/verify.sh` takes two to three.
 

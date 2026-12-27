@@ -855,6 +855,12 @@ def trials():
     # How sharply a car turns and in how many metres it stops: on a floor, with nothing in its way.
     s, _ = scene('Dev/Pad', 'day', at=(0.0, 0.2, 3.0), turn=0, town=False, story='seat Player Start wheel\n'); s.entities = [e for e in s.entities if e['name'] not in ('City', 'Country')]
     s.add('Floor', (0, -0.5, 0), BoxCollider={'size': [3000, 1, 3000]}); car(s, 'Calder', 'Grey', 'Start', (0.0, 0.0), 0); s.write()
+    # Into the lake off its bank, and into the river from above: whoever sits in the car is drowned.
+    land = lands.make(); x, y, z, h = land.shore(60, 9.0); x += lands.OX; z += lands.OZ
+    s, _ = country('Dev/Lake', 'day', (x, y + 0.2, z, h), story='seat Player Start wheel\n'); prefabs.car(s, 'Calder', 'Grey', INFO['Calder'], (x, y + 0.3, z), h, title='Start'); s.write()
+    middle = sum(city.walls(city.RIVERS[0])) / 2
+    s, _ = scene('Dev/Merrow', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0, freeRide=True, story='seat Player Start wheel\n'); car(s, 'Calder', 'Grey', 'Start', (middle, city.street_z(2) + 40.0), 0)
+    next(e for e in s.entities if e['name'] == 'Start')['components']['CNA.Transform']['position'][1] = 3.0; s.write()
     # The law is where its officers are. A car taken behind an officer's back is not his business; before his eyes it is.
     for name, heading in (('Unseen', 90), ('Seen', -90)):      # Somebody turned by 90 looks east, by -90 west: the car is to the west of him.
         s, _ = scene('Dev/' + name, 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0)

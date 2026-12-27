@@ -295,7 +295,9 @@ void Traffic::onStart()
             {
                 if (dynamic_cast<ModelRenderer*>(component.get()) == nullptr) { component->setEnabled(false); }
             }
-            all.insert(all.end(), all[i]->children().begin(), all[i]->children().end());
+            // One by one: of `insert` the compiler says, wrongly, that it writes where there is no room.
+            const std::vector<Entity*> children = all[i]->children();
+            for (Entity* child : children) { all.push_back(child); }
         }
         shown_.push_back(made->handle());
     };

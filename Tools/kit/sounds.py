@@ -126,6 +126,12 @@ def make():
     drops = band(noise(5.0, 42), 1500, 9000) * 0.5 + band(noise(5.0, 43), 300, 1500) * 0.5; rng = np.random.default_rng(44)
     for _ in range(260): i = rng.integers(0, len(drops) - 400); drops[i:i + 300] += np.exp(-np.arange(300) / 40.0) * rng.uniform(0.3, 1.2) * np.sin(np.arange(300) * rng.uniform(0.5, 1.4))
     save('rain', loop(drops, 0.4), 0.45)
+    # A car goes into the water: a blow, what is thrown up and comes down again, and the air that bubbles out of it.
+    x = t(2.6); rng = np.random.default_rng(97); gurgle = np.zeros_like(x)
+    for _ in range(46):
+        n = int(rng.uniform(0.04, 0.11) * RATE); u = np.arange(n) / n; i = int(rng.uniform(0.55, 2.4) * RATE)
+        if i + n < len(x): gurgle[i:i + n] += np.sin(2 * np.pi * np.cumsum(rng.uniform(170, 420) * (1 + 0.8 * u)) / RATE) * np.sin(np.pi * u) ** 2 * rng.uniform(0.2, 0.6)
+    save('splash', fade(band(noise(2.6, 98), 40, 260) * np.exp(-x * 7) * 1.6 + band(noise(2.6, 99), 500, 6000) * (np.exp(-x * 4.5) + 0.35 * np.exp(-((x - 0.75) / 0.3) ** 2)) * 0.8 + gurgle * 0.3, 0.003, 0.5), 0.8)
     # Thunder: a crack, and what the clouds and the streets make of it for five seconds.
     x = t(5.5); rng = np.random.default_rng(90); roll = sum(a * np.exp(-((x - at) / wide) ** 2) for at, wide, a in ((0.12, 0.1, 1.0), (0.5, 0.3, 0.8), (1.25, 0.45, 0.65), (2.1, 0.5, 0.42), (3.2, 0.8, 0.22)))
     save('thunder', fade(band(noise(5.5, 91), 28, 160) * roll * 1.6 + band(noise(5.5, 92), 150, 900) * roll * np.exp(-x * 1.5) * 0.7 + band(noise(5.5, 93), 900, 5000) * np.exp(-((x - 0.08) / 0.05) ** 2) * 0.35, 0.004, 1.2), 0.8)

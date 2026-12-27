@@ -1279,17 +1279,24 @@ void Game::onUpdate(float elapsed)
         }
     }
     if (!paused_ && !over_) { law(elapsed); }
-    // Whoever falls into the river is not seen again in a chapter of the story; from a free ride he is fished out.
-    if (Player* one = player(); one != nullptr && !over_ && one->isOnFoot() && one->entity().transform().worldPosition().y < -9.0f && one->entity().transform().worldPosition().y > -30.0f)  // Deeper than that are the rooms of the town, which lie under their houses.
+    // Whoever goes into the river or the lake over his head is not seen again in a chapter of the story; from a free ride he
+    // is fished out where he went in. In a car nobody is: that is the car's to say.
+    if (Player* one = player(); one != nullptr && !over_ && one->isOnFoot())
     {
-        Person* person = one->entity().get<Person>();
-        if (!freeRide || person == nullptr) { fail("The Merrow took you, and kept you."); }
-        else
+        const Vector3 here = one->entity().transform().worldPosition();
+        const Character* feet = one->entity().get<Character>();
+        if (here.y > City::kWater + 0.3f && feet != nullptr && feet->onGround()) { shore_ = here; }
+        if (here.y < City::kWater - 1.4f && Roads::isUnderWater(here))
         {
-            const Vector3 here = one->entity().transform().worldPosition();
-            one->entity().transform().setWorldPosition(Roads::nearest(here).at() + Vector3{0.0f, 0.4f, 0.0f});
-            person->health = std::max(person->health - 25.0f, 5.0f);
-            note("Fished out of the Merrow, wet through.", 5.0f);
+            Person* person = one->entity().get<Person>();
+            const bool lake = here.z < City::kNorth;
+            if (!freeRide || person == nullptr) { fail(lake ? "Loon Lake took you, and kept you." : "The Merrow took you, and kept you."); }
+            else
+            {
+                one->entity().transform().setWorldPosition(shore_.value_or(Roads::nearest(here).at()) + Vector3{0.0f, 0.4f, 0.0f});
+                person->health = std::max(person->health - 25.0f, 5.0f);
+                note(lake ? "Fished out of Loon Lake, wet through." : "Fished out of the Merrow, wet through.", 5.0f);
+            }
         }
     }
     show(world().realElapsed());

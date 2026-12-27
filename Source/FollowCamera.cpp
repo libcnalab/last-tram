@@ -70,7 +70,7 @@ void FollowCamera::onLateUpdate(float elapsed)
             heading_ = turnTowards(heading_, headingOf(ahead), elapsed * (view_ == 3 ? 3.0f : 1.8f));
             down_ += ((view_ == 3 ? 0.06f : 0.2f) - down_) * std::min(elapsed * 1.5f, 1.0f);
         }
-        if (view_ == 3) { lookOutOf(*car, *followed, real); return; }
+        if (view_ == 3 && !car->isDrowned()) { lookOutOf(*car, *followed, real); return; }
     }
     if (seated_)
     {
@@ -133,6 +133,7 @@ void FollowCamera::onLateUpdate(float elapsed)
         place += Vector3{dice().between(-1.0f, 1.0f), dice().between(-1.0f, 1.0f), dice().between(-1.0f, 1.0f)} * (shake_ * 0.12f);
         shake_ = std::max(shake_ - real * 3.0f, 0.0f);
     }
+    if (Roads::isUnderWater(place - Vector3{0.0f, 0.35f, 0.0f})) { place.y = City::kWater + 0.35f; }  // It stays dry, whoever it looks at.
     transform().position = place;
     transform().rotation = combine(axisAngle({1.0f, 0.0f, 0.0f}, -down_), axisAngle({0.0f, 1.0f, 0.0f}, heading_ + kPi));
 }
