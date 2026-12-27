@@ -66,12 +66,12 @@ cores for compiling.
     console says "Pointer lock pending". The game goes on; the page of the engine could keep quiet about it.
 
 12. **On a Windows in VirtualBox the game was heard and not seen.** Its Direct3D 9 driver refuses the textures of CNA 0.3.0, and
-    Studio went on with the renderer SOFTWARE, which opens no window. Studio now gives a game for Windows OpenGL 3.3 as well and starts
-    it anew with that; where nothing draws, a window says why. Tried in that Windows 10: the game has its window and runs at about
-    twelve pictures a second, **but that machine's OpenGL driver draws every lit surface far too bright and blue**, with the lowest
-    graphics too. Under Wine the same OpenGL draws right, so it is that driver. What would cure it is Direct3D 9 itself: CNA has
-    mended it after 0.3.0 (`b08eee25c`), and its changes to the renderer apply to 0.3.0 as they are; Studio cannot take the newer
-    CNA whole, as CNA Engine does not build against it. Whether Studio may carry that as a patch is the owner's to say.
+    Studio went on with the renderer SOFTWARE, which opens no window. Mended in Studio, in two steps. Studio builds CNA with
+    CNA's own later fix for those textures, as a patch (`cmake/patches/cna` there, the owner said yes to it): with it **Direct3D 9
+    draws the game right in that Windows 10**, the free ride too, at about four pictures a second in that machine, after a minute
+    or two of loading. And where Direct3D 9 fails for another reason, a game for Windows has OpenGL 3.3 as well and starts anew
+    with it; where nothing draws, a window says why. That machine's OpenGL driver draws every lit surface far too bright, so
+    OpenGL is no cure there. Not tried on a real graphics card in Windows.
 
 `Tools/soak.sh` runs its three rides at the same time now (a minute), `Tools/verify.sh` takes two to three.
 
