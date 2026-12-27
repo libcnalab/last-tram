@@ -73,6 +73,12 @@ cores for compiling.
     with it; where nothing draws, a window says why. That machine's OpenGL driver draws every lit surface far too bright, so
     OpenGL is no cure there. Not tried on a real graphics card in Windows.
 
+13. **Release 0.1.0** (2026-12-27, the owner asked for it): the tag `v0.1.0` on `6d62735`, a pre-release on GitHub with
+    `LastTram-0.1.0-linux-x86_64.tar.xz` and `LastTram-0.1.0-windows-x64.zip`, which are the two archives of `Tools/package.sh linux
+    windows` under names with the number in them. Before it: both archives unpacked and started (Linux by Mesa's software renderer,
+    Windows in Wine, the same menu in both), `Tools/verify.sh`, `Tools/soak.sh`. The notes of the release say how far it was tried and
+    give the SHA-256 of both. The game itself does not say its number anywhere yet. For the next one: the same steps, the next number.
+
 `Tools/soak.sh` runs its three rides at the same time now (a minute), `Tools/verify.sh` takes two to three.
 
 **What is next after that.** The standing goal is to go on improving the game, compared with Mafia 1 in look and logic, towards what is
