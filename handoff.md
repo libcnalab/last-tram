@@ -62,6 +62,8 @@ cores for compiling.
 11. **On the page the mouse turned the view slowly**: Studio's fault, mended there (the way of the mouse was told in points of the game's
     window, of which a large page has fewer). Tried without a window on pages 480, 1280 and 1920 wide: 300 of the page's points come to
     270 to 285 in the game on all three. If it is still slow for somebody, *Options*, *Look* is the setting.
+    Seen once while trying it: a click that is over before the browser has given the mouse away asks for it a second time, and the
+    console says "Pointer lock pending". The game goes on; the page of the engine could keep quiet about it.
 
 `Tools/soak.sh` runs its three rides at the same time now (a minute), `Tools/verify.sh` takes two to three.
 
