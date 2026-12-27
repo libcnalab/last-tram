@@ -44,6 +44,10 @@ cores for compiling.
    anybody (`Car::unseat` looks for a free one, `Person::fight` goes round what is in the way). Trials `called` and `came`.
 7. **The board under a car that blows up** was its blurred shade, painted black with the rest: it is off until the wreck lies still (`Car::explode`).
 
+8. **The game was heard before it was seen**: the first picture waits some seconds for models and pictures. Studio's `GameHost` plays the
+   sounds of a scene only once a picture of it has been drawn (`seen_`), at the start and after each change of scene; music that both
+   scenes have plays on. Tried with SDL's `disk` audio driver: the first sound 0.1 to 0.2 s after the first picture.
+
 `Tools/soak.sh` runs its three rides at the same time now (a minute), `Tools/verify.sh` takes two to three.
 
 **What is next after that.** The standing goal is to go on improving the game, compared with Mafia 1 in look and logic, towards what is
