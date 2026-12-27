@@ -119,9 +119,9 @@ void Game::onStart()
     // how many lamps light one surface. Nothing is drawn beyond where the haze has taken everything anyway.
     {
         Progress& asked = world().settings();
-        // The host draws the scene as large as the window unless it is told otherwise: whoever has never chosen gets four fifths.
+        // The host draws the scene as large as the window unless it is told otherwise: whoever has never chosen gets what the card can do.
         beginLow(asked);
-        if (!asked.has("renderScale")) { asked.set("renderScale", Studio::JsonValue{0.8}); }
+        if (!asked.has("renderScale")) { asked.set("renderScale", Studio::JsonValue{kInPage ? 0.8 : 0.0}); }
         const float view = std::clamp(static_cast<float>(asked.number("view", 0.5)), 0.0f, 1.0f);
         const int shadows = std::clamp(static_cast<int>(asked.number("shadows", 1.0)), 0, 2), lamps = std::clamp(static_cast<int>(asked.number("lamps", 2.0)), 1, 3);
         Studio::SceneEnvironment air = world().environment();
@@ -141,7 +141,7 @@ void Game::onStart()
         const Progress& asked = world().settings();
         const auto level = [&asked](const char* key, int usual) { return std::clamp(static_cast<int>(asked.number(key, usual)), 0, 3); };
         constexpr int kCars[] = {0, 7, 14, 21}, kWalkers[] = {0, 12, 26, 40};
-        constexpr float kPolice[] = {0.0f, 0.05f, 0.1f, 0.22f}, kMob[] = {0.0f, 0.04f, 0.08f, 0.16f};
+        constexpr float kPolice[] = {0.0f, 0.04f, 0.07f, 0.12f}, kMob[] = {0.0f, 0.04f, 0.08f, 0.16f};
         town->cars = kCars[level("rideCars", 2)];
         town->walkers = kWalkers[level("rideWalkers", 2)];
         town->police = extreme ? 0.0f : kPolice[level("ridePolice", 2)];
@@ -864,6 +864,7 @@ void Game::law(float elapsed)
     const Vector3 here = body->transform().worldPosition();
     Car* car = one->car();
     look_ -= elapsed;
+    sought_ = wanted_ > 0 ? sought_ + elapsed : 0.0f;
     if (look_ <= 0.0f)
     {
         look_ = 0.5f;
@@ -874,7 +875,7 @@ void Game::law(float elapsed)
             if (cop.faction != Faction::Police || cop.isDead()) { return; }
             const float away = length(cop.transform().worldPosition() - here);
             // On foot nobody catches a car: an officer left far behind goes back to his beat, and the cars take it up.
-            if (away > 80.0f && !cop.isSeated() && !cop.keep && (cop.mind == Mind::Follow || cop.mind == Mind::Guard)) { cop.take(Arm::Fists); settle(cop); }
+            if (away > 80.0f && !cop.isSeated() && !cop.keep && (cop.mind == Mind::Follow || cop.mind == Mind::Guard || cop.mind == Mind::Attack)) { cop.take(Arm::Fists); settle(cop); }
             if (away > 60.0f) { return; }
             const auto wall = raycastOver(world(), cop.chest(), normalize(here + Vector3{0.0f, 1.0f, 0.0f} - cop.chest()), away, &cop.entity());
             bool clear = !wall || wall->distance > away - 2.5f;
@@ -888,10 +889,24 @@ void Game::law(float elapsed)
             else if (wanted_ == 2 && cop.mind != Mind::Follow) { cop.take(Arm::Bat); cop.follows = EntityRef{one->entity()}; cop.mind = Mind::Follow; }
         });
         // The cars of the police come after whoever is wanted, and their men get out when they have him.
+        // Not all of them at once: those who heard or saw it come now, those farther off when word has reached them, and
+        // never more than the matter is worth. Who is after him already stays after him.
+        std::vector<std::pair<float, Car*>> patrols;
+        world().each<Car>([&](Car& patrol) {
+            if (patrol.driver != Driver::Police || patrol.atWheel() == nullptr || patrol.atWheel()->isDead()) { return; }
+            patrols.emplace_back(flatDistance(patrol.transform().worldPosition(), here) - (patrol.isChasing() ? 1000.0f : 0.0f), &patrol);
+        });
+        std::ranges::sort(patrols, {}, &std::pair<float, Car*>::first);
+        constexpr std::size_t kSent[] = {0, 1, 2, 3};
+        const float word = std::min(70.0f + sought_ * 6.0f, 260.0f);
+        for (std::size_t i = 0; i < patrols.size(); ++i)
+        {
+            const float away = flatDistance(patrols[i].second->transform().worldPosition(), here);
+            patrols[i].second->chase(i < kSent[std::clamp(wanted_, 0, 3)] && away < (patrols[i].second->isChasing() ? 260.0f : word) ? body : nullptr);
+        }
         world().each<Car>([&](Car& patrol) {
             if (patrol.driver != Driver::Police) { return; }
             const float away = flatDistance(patrol.transform().worldPosition(), here);
-            patrol.chase(wanted_ > 0 && away < 260.0f ? body : nullptr);
             Person* cop = patrol.atWheel();
             if (cop == nullptr || cop->isDead()) { return; }
             if (away < 60.0f) { seen_ = true; }
@@ -904,7 +919,8 @@ void Game::law(float elapsed)
                     patrol.unseat(*officer);
                     officer->follows = EntityRef{one->entity()};
                     officer->take(wanted_ >= 3 ? Arm::Pistol : wanted_ == 2 ? Arm::Bat : Arm::Fists);
-                    officer->mind = wanted_ >= 3 ? Mind::Guard : Mind::Follow;
+                    if (wanted_ >= 3) { officer->attack(one->entity()); }  // He knows whom he has come for, and looks for him.
+                    else { officer->mind = Mind::Follow; }
                 }
             }
         });

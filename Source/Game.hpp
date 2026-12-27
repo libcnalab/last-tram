@@ -31,6 +31,8 @@ public:
     bool quarterMusic = true;  ///< Whether each ward of the town plays its own tune here; not where the scene has music of its own to keep.
 
     [[nodiscard]] int wanted() const { return wanted_; }
+    /** @brief For how many seconds the police have been after the player. */
+    [[nodiscard]] float soughtFor() const { return sought_; }
     /** @brief Whether a race is run on Shore Road: no trains then. */
     [[nodiscard]] bool isRacing() const { return rounds_ > 0; }
     /** @brief Seconds the clock of the trains is before that of the world. */
@@ -104,6 +106,7 @@ private:
     [[nodiscard]] int price(const Service& service, std::string* words) const;
 
     int wanted_ = 0;
+    float sought_ = 0.0f;
     float lost_ = 0.0f, look_ = 0.0f, resisting_ = 0.0f, noteLeft_ = 0.0f, titleLeft_ = 0.0f, speeding_ = 0.0f;
     bool seen_ = false, held_ = false, paused_ = false, over_ = false, marked_ = false, mapOpen_ = false;
     std::string reason_, note_, goal_, markName_, race_, typed_;

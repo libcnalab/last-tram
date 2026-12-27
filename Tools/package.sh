@@ -59,7 +59,7 @@ if [[ " $what " == *" windows "* ]]; then
     sdk="$(cd "${CNA_WINDOWS_SDK:-$root/../cna-studio/build/sdk-windows}" && pwd)"; dir="$stage/LastTram"
     cmake -S "$root" -B "$root/build-probe/windows" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_TOOLCHAIN_FILE=$sdk/lib/cmake/CnaGameplay/windows.cmake" \
         "-DCMAKE_PREFIX_PATH=$sdk" -DCMAKE_CXX_COMPILER_LAUNCHER=ccache > "$root/build-probe/windows-configure.log"
-    cmake --build "$root/build-probe/windows" --parallel 4 > "$root/build-probe/windows-build.log" || { tail -40 "$root/build-probe/windows-build.log"; exit 1; }
+    cmake --build "$root/build-probe/windows" --parallel 3 > "$root/build-probe/windows-build.log" || { tail -40 "$root/build-probe/windows-build.log"; exit 1; }
     cmake --install "$root/build-probe/windows" --prefix "$dir" --strip > /dev/null
     papers "$dir" windows
     sed -i 's/$/\r/' "$dir/README.txt"

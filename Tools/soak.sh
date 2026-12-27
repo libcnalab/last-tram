@@ -27,20 +27,27 @@ for seed in (1, 2, 3):
     open(f'keys{seed}.txt', 'w').write('\n'.join(lines) + '\n')
 EOF
 
-for run in "1 FreeRide" "2 FreeRideNight" "3 Country"; do
-    set -- $run
+# ride <number> <scene>: false when something was wrong with it, after saying what
+ride() {
     mkdir -p "save$1"
     echo '{"version": 1, "values": {"rideCars": 3, "rideWalkers": 3, "ridePolice": 3, "rideMob": 3}}' > "save$1/settings.json"
     env -u DISPLAY -u WAYLAND_DISPLAY SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 600 "$game" "--project=$root/LastTram.cnaproject" \
         "--scene=Scenes/$2.cnascene" --headless --lockstep --frames=18000 "--input-script=keys$1.txt" "--save-directory=$work/save$1" \
-        "--dump-world=world$1.json" > "run$1.log" 2>&1 || { echo "$2: the game did not live through it"; tail -20 "run$1.log"; exit 1; }
-    if grep -E '\[error\]|\[warn\]|ERROR' "run$1.log" > "said$1.txt"; then echo "$2: the game complained"; sort "said$1.txt" | uniq -c | sort -rn | head -10; exit 1; fi
-    python3 - "$1" "$2" <<'EOF'
+        "--dump-world=world$1.json" > "run$1.log" 2>&1 || { echo "$2: the game did not live through it"; tail -20 "run$1.log"; return 1; }
+    if grep -E '\[error\]|\[warn\]|ERROR' "run$1.log" > "said$1.txt"; then echo "$2: the game complained"; sort "said$1.txt" | uniq -c | sort -rn | head -10; return 1; fi
+    python3 - "$1" "$2" <<'EOF' || return 1
 import json, sys
 world = json.load(open(f'world{sys.argv[1]}.json'))
 fallen = [(e['name'], [round(v) for v in e['position']]) for e in world['entities']
           if e['position'][1] < -60 and any(c in e['components'] for c in ('CNA.RigidBody', 'LastTram.Person', 'LastTram.Car'))]
 if fallen: sys.exit(f'{sys.argv[2]}: fallen out of the world: {fallen[:8]}')
 EOF
-done
+}
+# At the same time: each is a process of its own and uses one core.
+ride 1 FreeRide & one=$!
+ride 2 FreeRideNight & two=$!
+ride 3 Country & three=$!
+well=0
+for run in "$one" "$two" "$three"; do wait "$run" || well=1; done
+[[ "$well" == 0 ]] || exit 1
 echo "Last Tram: three rides of five minutes with keys at random, and nothing went wrong"

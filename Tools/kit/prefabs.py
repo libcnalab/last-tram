@@ -20,7 +20,7 @@ def car(s, name, tint, info, at=(0, 0, 0), turn=0, parent=None, title=None, **mo
     """A car, ready to be driven: the body, four wheels on springs, where the driver sits and where he gets in."""
     c = cars.Car(**cars.MODELS[name][0]); truck = c.kind in ('truck', 'van'); long = info['rear'] - info['front']; middle = (info['rear'] + info['front']) / 2
     root = s.add(title or name, at, turn=turn, parent=parent, Layer={'layer': 'Car'}, RigidBody={'mass': info['mass'], 'angularDrag': 0.3, 'smooth': True},      # Between two steps of the physics too: a screen may show more pictures than those.
-                 Vehicle={'topSpeed': info['speed'], 'acceleration': info['pull'], 'braking': 9.0, 'centerOfMass': [0, -0.32, 0], 'steepestLean': 60.0},
+                 Vehicle={'topSpeed': info['speed'], 'acceleration': info['pull'], 'braking': 14.0, 'centerOfMass': [0, -0.32, 0], 'steepestLean': 60.0},
                  BoxCollider={'size': [1.56, 0.62, long], 'center': [0, 0.68, middle], 'friction': 0.3},
                  ModelRenderer={'model': Asset(f'Models/Cars/{name}{tint}.glb'), 'farModel': Asset(f'Models/Cars/{name}{tint}Far.glb'), 'farDistance': 38.0, 'drawDistance': 260.0},
                  ModelAnimation={'clip': '', 'playing': False},      # For its dents: the forms of its body that the game gives it more and more of.
@@ -31,7 +31,7 @@ def car(s, name, tint, info, at=(0, 0, 0), turn=0, parent=None, title=None, **mo
     for sx, side in ((-1, 'L'), (1, 'R')):
         for z, end in ((-info['wheelbase'] / 2, 'F'), (info['wheelbase'] / 2, 'R')):
             wheel = s.add(f'Wheel {end}{side}', (sx * info['track'], info['radius'], z), parent=root,
-                          Wheel={'radius': info['radius'], 'width': 0.16, 'steer': 34.0 if end == 'F' else 0.0, 'driven': end == 'R', 'handBrake': end == 'R', 'grip': 1.0 if end == 'F' else 0.95, 'travel': 0.14, 'spring': 1.7, 'damping': 0.55})
+                          Wheel={'radius': info['radius'], 'width': 0.16, 'steer': 40.0 if end == 'F' else 0.0, 'driven': end == 'R', 'handBrake': end == 'R', 'grip': 2.2 if end == 'F' else 2.1, 'travel': 0.14, 'spring': 1.7, 'damping': 0.55})
             s.add('Rim', (0, 0, 0), parent=wheel, turn=0 if sx > 0 else 180, ModelRenderer={'model': Asset(f'Models/Cars/{name}Wheel.glb'), 'drawDistance': 120.0})
     seat = info['seat']; s.add('Seat', (seat[0], seat[1] + 0.02, seat[2]), parent=root, turn=180, scale=info['size']); s.add('Seat2', (-seat[0], seat[1] + 0.02, seat[2]), parent=root, turn=180, scale=info['size']); s.add('Seat3', (0.0, seat[1] + 0.02, min(seat[2] + 0.95, info['rear'] - 0.75)), parent=root, turn=180)
     # The wheel he steers with; and what is seen by whoever looks out of the car, with the place that is seen from.

@@ -89,6 +89,9 @@ bool Traffic::isUnseen(const Vector3& eye, const Vector3& look, const Vector3& p
     return true;
 }
 
+// How many cars of the police there are at a time where so many of a hundred are theirs; of officers on foot, twice that.
+static int most(float police) { return police >= 0.1f ? 3 : police >= 0.06f ? 2 : 1; }
+
 void Traffic::drive(const Vector3& centre, const Vector3& look)
 {
     std::erase_if(driving_, [&](const EntityHandle& handle) {
@@ -103,7 +106,15 @@ void Traffic::drive(const Vector3& centre, const Vector3& look)
         if (away > reach + 30.0f || (away > reach * 0.75f && behind && car->driver == Driver::Traffic) || ((car->isWreck() || car->stuckFor() > 20.0f || car->atWheel() == nullptr) && away > 70.0f && behind)) { world().destroy(*entity); return true; }
         return false;
     });
-    if (static_cast<int>(driving_.size()) >= cars) { return; }
+    int patrols = 0;
+    for (const EntityHandle& handle : driving_) { if (const Entity* entity = world().find(handle)) { if (const Car* car = entity->get<Car>()) { patrols += car->driver == Driver::Police ? 1 : 0; } } }
+    const Game* game = theOnly<Game>(world());
+    const int wanted = game != nullptr ? game->wanted() : 0;
+    // A call to the precinct takes its time, and so does the way from there: the first car is sent after a quarter of a
+    // minute where they shoot, after nearly half a one for an arrest, for a fine none; the others each a while later.
+    const float waited = wanted >= 2 ? game->soughtFor() - (wanted >= 3 ? 14.0f : 24.0f) : -1.0f;
+    const bool called = cars > 0 && police > 0.0f && waited > 0.0f && patrols < std::min({wanted, most(police), 1 + static_cast<int>(waited / 20.0f)});
+    if (static_cast<int>(driving_.size()) >= cars + (called ? 1 : 0)) { return; }
     // A place in a lane, far enough not to be seen coming into being.
     const Roads::Crossing near = Roads::nearest(centre);
     for (int attempt = 0; attempt < 10; ++attempt)
@@ -122,7 +133,10 @@ void Traffic::drive(const Vector3& centre, const Vector3& look)
         bool taken = false;
         world().each<Car>([&](const Car& other) { taken = taken || flatDistance(other.transform().worldPosition(), place) < 16.0f; });
         if (taken) { continue; }
-        const bool patrol = dice_.chance(police), mob = !patrol && dice_.chance(gang);
+        // The police do not come out of the air when they are wanted. A patrol car enters the street a good way off, there
+        // are never many of them, and while somebody is sought only those come that were called from the precinct.
+        if (called && (away < 120.0f || flatDistance(Roads::next(from, way).at(), centre) > flatDistance(from.at(), centre))) { continue; }
+        const bool patrol = called || (dice_.chance(police) && (fresh || away > 120.0f) && patrols < most(police) && wanted == 0), mob = !patrol && dice_.chance(gang);
         // Of the police's cars one in three is the faster kind the 9th Precinct got in 1930.
         const char* name = dice_.chance(0.35f) ? "Pursuit" : "Patrol";
         constexpr const char* kMobCars[] = {"Regent", "Sovereign", "Baron", "Calder"};
@@ -144,6 +158,7 @@ void Traffic::drive(const Vector3& centre, const Vector3& look)
         car->cruise = patrol ? 9.0f : dice_.between(8.5f, 12.0f);
         car->fuel = dice_.between(14.0f, Car::kTank);
         car->bounty = mob ? 100.0f : 0.0f;
+        if (called) { car->chase(game->playerBody()); }  // First, as the way it takes follows from it.
         car->route(from, way, along + 8.0f);
         // Who sits in it: one at the wheel; in a car of the police always two; in one of the mob two or three.
         constexpr const char* kMobsters[] = {"Gunman1", "Gunman2", "Gunman3"};
@@ -227,6 +242,10 @@ void Traffic::walk(const Vector3& centre, const Vector3& look)
         return false;
     });
     if (static_cast<int>(walking_.size()) >= walkers) { return; }
+    int beats = 0;
+    for (const EntityHandle& handle : walking_) { if (const Entity* entity = world().find(handle)) { if (const Person* one = entity->get<Person>()) { beats += one->faction == Faction::Police ? 1 : 0; } } }
+    const Game* game = theOnly<Game>(world());
+    const bool sought = game != nullptr && game->wanted() > 0;
     const Vector3 middle = Roads::straight(centre);
     const int column = std::clamp(Roads::columnOf(middle.x), 0, City::kColumns - 1), row = std::clamp(static_cast<int>(std::floor(middle.z / City::kStepZ)), 0, City::kRows - 1);
     const bool here = dice_.chance(0.65f);  // In the streets one is in, and not in those behind the houses.
@@ -243,8 +262,9 @@ void Traffic::walk(const Vector3& centre, const Vector3& look)
         const bool ahead = dot(normalize(flat(place - centre)), look) > 0.0f;
         if (away < (fresh ? 7.0f : 25.0f) || away > (ahead ? 112.0f : 65.0f) || (!fresh && away < 91.0f && !isUnseen(centre, look, place, 0.8f))) { continue; }
         const bool cop = dice_.chance(police), mobster = !cop && dice_.chance(gang);
-        // An officer does not step out of the air at one's back: those who come into the street do it a good way off.
-        if (cop && !fresh && away < 60.0f) { continue; }
+        // An officer does not step out of the air at one's back: those who come into the street do it a good way off, not
+        // while somebody is sought there, and never more of them than walk a beat.
+        if (cop && ((!fresh && away < 90.0f) || sought || beats >= 2 * most(police))) { continue; }
         constexpr const char* kMobsters[] = {"Gunman1", "Gunman2", "Gunman3"};
         const char* figure = prefabOf(cop ? (dice_.chance(0.5f) ? "Cop1" : "Cop2") : mobster ? kMobsters[dice_.below(3)] : kPassers[dice_.below(14)]);
         Entity* made = figure != nullptr ? world().instantiate(AssetRef{Uuid::parse(figure)}) : nullptr;

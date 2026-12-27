@@ -120,11 +120,12 @@ void Menu::choosePlayer(int step)
 void Menu::choosePicture(const char* which)
 {
     // Three levels, as such games have them: each is a draw distance, how far shadows are thrown, how many lamps light
-    // one surface by night, and how large the scene is drawn before it is stretched over the screen.
+    // one surface by night, and how large the scene is drawn before it is stretched over the screen: at 0 as large as
+    // the graphics card draws in time, which a page cannot find out.
     struct Level { const char* name; double view, shadows, lamps, scale; };
-    constexpr Level kLevels[] = {{"LOW", 0.25, 0.0, 1.0, 0.6}, {"MEDIUM", 0.5, 1.0, 2.0, 0.8}, {"HIGH", 1.0, 2.0, 3.0, 1.0}};
+    constexpr Level kLevels[] = {{"LOW", 0.25, 0.0, 1.0, kInPage ? 0.6 : 0.0}, {"MEDIUM", 0.5, 1.0, 2.0, kInPage ? 0.8 : 0.0}, {"HIGH", 1.0, 2.0, 3.0, kInPage ? 1.0 : 0.0}};
     constexpr const char* kShadows[] = {"NONE", "NEAR", "FAR"};
-    constexpr double kScales[] = {0.5, 0.6, 0.8, 1.0};
+    constexpr double kScales[] = {kInPage ? 0.5 : 0.0, 0.5, 0.6, 0.8, 1.0};
     Progress& settings = world().settings();
     const auto number = [&settings](const char* key, double otherwise) { return settings.number(key, otherwise); };
     const std::string_view asked = which != nullptr ? which : "";
@@ -144,7 +145,7 @@ void Menu::choosePicture(const char* which)
     else if (asked == "Scale")
     {
         std::size_t at = 0;
-        for (std::size_t k = 0; k < std::size(kScales); ++k) { if (std::fabs(kScales[k] - number("renderScale", 0.8)) < 0.05) { at = k; } }
+        for (std::size_t k = kInPage ? 1 : 0; k < std::size(kScales); ++k) { if (std::fabs(kScales[k] - number("renderScale", 0.8)) < 0.05) { at = k; } }
         settings.set("renderScale", Studio::JsonValue{kScales[(at + 1) % std::size(kScales)]});
     }
     // Whoever has never chosen gets the middle of everything: the host draws the scene at full size unless it is told otherwise.
@@ -157,7 +158,8 @@ void Menu::choosePicture(const char* which)
     const std::string& by = world().drawnBy();
     const bool slow = by.find("llvmpipe") != std::string::npos || by.find("softpipe") != std::string::npos || by.find("SOFTWARE") != std::string::npos;
     write("Drawn By", by.empty() ? std::string{} : slow ? "Drawn on the processor, by no graphics card: " + by : "Drawn by " + by);
-    write("Scale", "Picture:  " + std::to_string(static_cast<int>(std::lround(number("renderScale", 0.8) * 100.0))) + " %");
+    const double scale = number("renderScale", 0.8);
+    write("Scale", scale > 0.0 ? "Picture:  " + std::to_string(static_cast<int>(std::lround(scale * 100.0))) + " %" : std::string{"Picture:  AUTO"});
 }
 
 void Menu::showKeys()

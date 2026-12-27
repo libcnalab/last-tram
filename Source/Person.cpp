@@ -692,8 +692,20 @@ void Person::fight(float elapsed)
     Vector3 step = Vector3{-to.z, 0.0f, to.x} * (std::fabs(dodge_) > 0.4f ? dodge_ * 1.3f : 0.0f);
     if (!clear || away > 16.0f) { step = to * 3.2f; }
     else if (away < 5.0f) { step = step - to * 1.6f; }
-    // Not through a wall.
-    if (length(step) > 0.1f && raycast(world(), here + Vector3{0.0f, 0.6f, 0.0f}, normalize(step), 0.9f, &entity())) { step = {}; }
+    // Not through a wall. Whoever does not see him for what is in the way, such as the car he has just got out of, goes
+    // round it: along it to one side, and to the other when that is no way.
+    const auto blocked = [&](const Vector3& way) { return raycast(world(), here + Vector3{0.0f, 0.6f, 0.0f}, way, 0.9f, &entity()).has_value(); };
+    if (length(step) > 0.1f && blocked(normalize(step)))
+    {
+        step = {};
+        for (int attempt = 0; !clear && attempt < 6 && length(step) < 0.1f; ++attempt)
+        {
+            if (attempt == 3) { round_ = -round_; }
+            const float turn = round_ * (0.8f + 0.6f * static_cast<float>(attempt % 3)), c = std::cos(turn), s = std::sin(turn);
+            const Vector3 way{to.x * c - to.z * s, 0.0f, to.x * s + to.z * c};
+            if (!blocked(way)) { step = way * 2.6f; }
+        }
+    }
     go(step);
     if (clear && std::fabs(std::remainder(headingOf(to) - heading_, 2.0f * kPi)) < 0.35f)
     {

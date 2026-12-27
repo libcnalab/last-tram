@@ -16,7 +16,7 @@ python3 -B "$root/Tools/web_data.py" "$data"
 cmake -S "$data" -B "$root/build-probe/web" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     "-DCMAKE_TOOLCHAIN_FILE=$emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake" \
     "-DCMAKE_FIND_ROOT_PATH=$sdk" "-DCMAKE_PREFIX_PATH=$sdk" -DCMAKE_CXX_COMPILER_LAUNCHER=ccache > "$root/build-probe/web-configure.log"
-cmake --build "$root/build-probe/web" --parallel 4 > "$root/build-probe/web-build.log" || { tail -40 "$root/build-probe/web-build.log"; exit 1; }
+cmake --build "$root/build-probe/web" --parallel 3 > "$root/build-probe/web-build.log" || { tail -40 "$root/build-probe/web-build.log"; exit 1; }
 cmake --install "$root/build-probe/web" --prefix "$out" > /dev/null
 
 # The page asks before it loads: it is a lot to load, and a browser lets a page be heard only once somebody has clicked in it.

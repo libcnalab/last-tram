@@ -6,10 +6,10 @@ repository is public**: nothing about the owner, their machine or other work on 
 
 ## Where to continue
 
-**The state.** Everything is committed and pushed to `origin/develop`. Nothing is half done. The last piece of work: the
-doors of the hospital, the gunsmith and the workshop open. With it `Tools/verify.sh` and `Tools/soak.sh` both ended
-well (2026-12-25). CNA Studio was not changed for it; its last commit is `c7a803f`. The owner asked to stop here: begin again
-when they say so.
+**The state.** Everything is committed and pushed to `origin/develop`. The last piece of work: what the owner found while playing, below
+(2026-12-27). With it `Tools/verify.sh` and `Tools/soak.sh` both ended well. CNA Studio was changed for it, and **the game
+needs that Studio**: with an older one a Picture on AUTO is drawn at three tenths of its size. The owner asked for at most three
+cores for compiling.
 
 **What was just made, and how it hangs together** (doors that open):
 
@@ -22,28 +22,29 @@ when they say so.
   put more than 8 m away in one picture. Trials `dooropen`, `roomin`, `roomout`.
 - A fourth room: a function in `Tools/kit/rooms.py`, its name in `rooms.make()`, a `Doorway` in `city.doors` and its name in `Tools/door_views.py`.
 
-**Do these first: what the owner found while playing (2026-12-25).** None of it is begun, and what is said of causes is read
-from the code, not tried.
+**Done on 2026-12-27: what the owner found while playing.** How each of it hangs together:
 
-1. **Cars turn too little.** An ordinary car must be able to turn a good deal more sharply. The angle of the front wheels is `'steer': 34.0`
-   in `prefabs.car` (`Tools/kit/prefabs.py`), the same for all cars; what the player asks for goes straight into
-   `vehicle->steering` in `Car::onUpdate`. See how tight a circle a car makes at 20, 40 and 60 km/h before and after, on dry and on wet
-   ground (`Car::holdRoad`), and whether it is the angle or the grip of the front tyres that ends it. The town's own drivers steer the
-   same cars (`Car::steer`): run the trials of the traffic and the soak again.
-2. **Brakes must bite harder.** `'braking': 9.0` in the same place, in metres a second squared. `Physics::steer` in Studio shares it out by the
-   load on each wheel and never lets it pass 0.95 of what the tyre holds, so a larger number alone may change nothing: measure the way
-   it takes to stop from 60 km/h, then raise the number, the grip or both. A car must still be steerable while it brakes.
-3. **Under Wine on Linux fullscreen does not work.** Studio's `serveScreen` (`gameplay/src/GameHost.cpp`) sets the size of the desktop
-   and `IsFullScreen`, and calls `ApplyChanges`; it is the same code that is to be tried on Linux itself, with F11, Alt+Enter and
-   the option in the menu.
-4. **Under Wine the mouse reaches only about the upper left quarter of the menu**; everything else had to be chosen with the keyboard. It looks as if
-   the pointer were told in another measure than the picture has (window against back buffer, `renderScale`, or the
-   scale of the desktop), and may well be one fault with 3: `readDevices` takes `Mouse::GetState()` as it is. Print the pointer, the size
-   of the window and that of the back buffer side by side, in a window and in fullscreen. If the fault is CNA's, which is read-only here, go
-   round it in Studio and tell the owner. An input script does not show it: it says where the pointer is, and `serveScreen`
-   does nothing while one plays.
+1. **Cars turn more sharply.** `'steer': 40.0` and tyres that hold (`'grip'` 2.2 before, 2.1 behind) in `Tools/kit/prefabs.py`: it was the grip that
+   ended the circle, not the angle. The Calder on a dry floor: at 40 km/h a radius of 7.4 m (was 13.2), at 60 18.5 m (35.4); wet 9.8
+   and 24.3 m. It does not tip over. Trial `bends`, scene `Dev/Pad`.
+2. **Brakes bite harder**: `'braking': 14.0`. From 40 km/h it stops in 8.1 m (was 11.7), from 60 in 15.8 (23.8); wet 18.7. Trial `stops`.
+3. and 4. **Wine: fullscreen and the mouse were one fault.** Direct3D 9's own fullscreen left the window at its old size while the game reckoned
+   with the size it had asked for. On Windows and under Wine Studio's `serveScreen` now makes a window without a frame over the whole
+   desktop. `CNA_GAME_SCREEN_STATS=60` prints window, picture, desktop and pointer side by side.
+5. **Speed.** In Studio: `ShadowReach.hpp` leaves out of the shadow map what throws no shadow into the picture (a street of the
+   town: 18 to 115 things instead of 290 to 340, the pictures the same to the point), `componentAs` remembers which component is what (a
+   step of the simulation a fifth cheaper), `PictureSize.hpp` chooses the size of the picture when `renderScale` is 0: here "Picture: AUTO",
+   which is the default and what each Graphics level sets. It goes back where a smaller picture did not help. **Not measured
+   on a real card**; whoever saved a Picture of 100 % keeps it until they choose AUTO. What is left of a step: `Physics::Impl::sync` costs
+   as much as Jolt itself.
+6. **The police come from somewhere.** `Traffic::drive`: at most 1 to 3 patrol cars, none enters the street nearer than 120 m, and while one is
+   wanted only those that were called: the first after 14 s where they shoot, after 24 s for an arrest, the next ones 20 s apart.
+   `Game::law` sends as many as the matter is worth, the nearest first. Two faults came to light: a car that was told whom to chase kept the
+   way it had made up before (`Car::chase` plans anew), and two officers who got out stood in one place and never saw
+   anybody (`Car::unseat` looks for a free one, `Person::fight` goes round what is in the way). Trials `called` and `came`.
+7. **The board under a car that blows up** was its blurred shade, painted black with the rest: it is off until the wreck lies still (`Car::explode`).
 
-For 3 and 4 a Wine on a virtual display is enough (see "A game for Windows" below); then new packages for Windows.
+`Tools/soak.sh` runs its three rides at the same time now (a minute), `Tools/verify.sh` takes two to three.
 
 **What is next after that.** The standing goal is to go on improving the game, compared with Mafia 1 in look and logic, towards what is
 published on Steam. In the order in which it seems worth doing:
@@ -99,8 +100,8 @@ that say why).
 
 ## Rules that are in force
 
-- **At most 4 CPU cores for compilation** (`--parallel 4`), one build at a time. (`../CLAUDE.md` allows 8; the owner
-  said 4.)
+- **At most 3 CPU cores for compilation** (`--parallel 3`), one build at a time. (`../CLAUDE.md` allows 8; since 2026-12-27 the owner
+  says 3.)
 - **Spare the SSD**: incremental builds of needed targets only; no clean builds without need; temporaries and
   screenshots in `/dev/shm` (mine are in `/dev/shm/rr`, gone after a reboot); downloads once, into `~/deps`.
 - `export CCACHE_DIR=/rv/cnaccache CCACHE_BASEDIR=/rv`; pass the ccache launchers to CMake; never set
@@ -120,7 +121,7 @@ that say why).
 ```bash
 export CCACHE_DIR=/rv/cnaccache CCACHE_BASEDIR=/rv
 cd ../cna-studio
-cmake --build build --target cna-gameplay-tests cna-game-sdk --parallel 4   # after any change in gameplay/
+cmake --build build --target cna-gameplay-tests cna-game-sdk --parallel 3   # after any change in gameplay/
 ./build/gameplay/tests/cna-gameplay-tests                                    # 144 tests, a second
 # The whole suite: 64 tests, eleven to fifteen minutes. Run it ALONE: with anything else on the machine
 # two or three tests fail by timing, different ones each time, and pass when run by themselves.
@@ -130,7 +131,7 @@ cd ../last-tram
 python3 -B Tools/make.py [pictures] [city] [props] [scenes] [cars] [sounds]   # no word: all of it; `city scenes` takes up to 3.5 minutes
 python3 -B Tools/moves.py                                            # animations, from ~/deps/cmu-mocap/bvh
 BLENDER_USER_EXTENSIONS=$HOME/deps/blender-rust-and-rye/extensions blender -b --python-use-system-env --python Tools/blender/people.py [-- Name...]
-cmake --build build --parallel 4          # configured against ../cna-studio/build/sdk
+cmake --build build --parallel 3          # configured against ../cna-studio/build/sdk
 Tools/verify.sh                           # plays everything headless in about four minutes; must end with "... are right"
 Tools/soak.sh                             # three rides with keys at random, two to four minutes
 build/LastTram --project=LastTram.cnaproject

@@ -63,7 +63,7 @@ it, only slower. More of them are in [`docs/pictures`](docs/pictures).
 It needs the game SDK of CNA Studio (`cmake --build build --target cna-game-sdk` there, which writes `build/sdk`):
 
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=../cna-studio/build/sdk
-    cmake --build build --parallel 4
+    cmake --build build --parallel 3
     build/LastTram --project=LastTram.cnaproject
 
 Or open `LastTram.cnaproject` in CNA Studio and press Play.
@@ -78,7 +78,7 @@ The one for Linux wants a system not older than Ubuntu 24.04 or Debian 13. Neith
 
     sdk=../cna-studio/build/sdk-windows
     cmake -S . -B build-probe/windows -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$sdk/lib/cmake/CnaGameplay/windows.cmake -DCMAKE_PREFIX_PATH=$sdk
-    cmake --build build-probe/windows --parallel 4
+    cmake --build build-probe/windows --parallel 3
     cmake --install build-probe/windows --prefix DIRECTORY --strip
 
 `DIRECTORY` then holds `LastTram.exe`, its libraries and everything it reads: 246 MB. It was run in Wine 10 on a
@@ -143,7 +143,7 @@ The keys are those of the game it takes after, as far as they could be found out
 | Esc | pause |
 | F11 | the whole screen |
 
-**If the game is slow**: Options, Video, and set Graphics to LOW; a smaller Picture and fewer Lamps a surface gain
+**If the game is slow**: Options, Video, and set Graphics to LOW; a Picture on AUTO or smaller and fewer Lamps a surface gain
 most. Turn Frames a second on to see where the time of a picture goes. The same page names the driver that draws the
 game: if it says the game is drawn on the processor, the machine's graphics driver is not in use, and that is the
 thing to mend.

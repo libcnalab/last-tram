@@ -81,7 +81,8 @@ public:
     /** @brief Lets the town drive it from a crossing, along the street that leaves it that way. */
     void route(const Roads::Crossing& from, int way, float begin = 9.0f);
     /** @brief Drives after somebody, or no longer. */
-    void chase(Entity* whom) { chased_ = whom != nullptr ? whom->handle() : EntityHandle{}; }
+    [[nodiscard]] bool isChasing() const { return chased_.generation != 0; }
+    void chase(Entity* whom);
     /** @brief For a script: drive to a place by the streets and stop there. */
     void driveTo(const Vector3& place) { goal_ = place; hasGoal_ = true; driver = Driver::Script; arrived_ = false; }
     [[nodiscard]] bool hasArrived() const { return arrived_; }

@@ -251,8 +251,21 @@ void Car::unseat(Person& who, const std::optional<Vector3>& at)
     // The driver's side first; the other when a wall is there.
     const Vector3 middle = transform().worldPosition() + Vector3{0.0f, 0.9f, 0.0f};
     Vector3 place = at.value_or(door(wasDriver));
-    const Vector3 way = flat(place - middle);
-    if (!at && raycast(world(), middle, normalize(way), length(way) + 0.3f, &entity())) { place = door(!wasDriver); }
+    if (!at)
+    {
+        // Nor where somebody stands who has just got out: two in one place are in each other's way for good.
+        const auto isFree = [&](const Vector3& there) {
+            const Vector3 way = flat(there - middle);
+            if (raycast(world(), middle, normalize(way), length(way) + 0.3f, &entity())) { return false; }
+            bool alone = true;
+            world().each<Person>([&](const Person& other) { alone = alone && (&other == &who || other.isSeated() || flatDistance(other.transform().worldPosition(), there) > 0.7f); });
+            return alone;
+        };
+        const Vector3 back = ahead() * -1.1f;
+        const std::array<Vector3, 4> places{door(wasDriver), door(!wasDriver), door(wasDriver) + back, door(!wasDriver) + back};
+        const auto found = std::ranges::find_if(places, isFree);
+        place = found != places.end() ? *found : places[1];
+    }
     swing(sideOf(place), 0.5f);
     const auto ground = raycast(world(), place + Vector3{0.0f, 1.0f, 0.0f}, {0.0f, -1.0f, 0.0f}, 3.0f, &entity());
     if (ground) { place.y = ground->point.y; }
@@ -327,12 +340,23 @@ void Car::explode()
     std::vector<Entity*> all{&entity()};
     for (std::size_t i = 0; i < all.size(); ++i)
     {
+        // The soft dark under it is a picture on the ground: burnt it would be a black board, and go up with the car.
+        if (all[i]->name() == "Shade") { all[i]->setEnabled(false); continue; }
         if (ModelRenderer* shown = all[i]->get<ModelRenderer>()) { shown->material = burnt; }
         for (Entity* child : all[i]->children()) { if (child->get<Person>() == nullptr && childOf(*all[i], "Seat") != child && childOf(*all[i], "Seat2") != child && childOf(*all[i], "Seat3") != child) { all.push_back(child); } }
     }
     if (Entity* lamps = childOf(entity(), "Lamps")) { lamps->setEnabled(false); }
     if (Game* game = theOnly<Game>(world())) { game->blast(here + Vector3{0.0f, 0.8f, 0.0f}, by, &entity(), bounty); }
     bounty = 0.0f;
+}
+
+void Car::chase(Entity* whom)
+{
+    const EntityHandle whose = whom != nullptr ? whom->handle() : EntityHandle{};
+    if (chased_ == whose) { return; }
+    chased_ = whose;
+    // Which way to turn at the next crossing was made up before there was anybody to go after.
+    if (whom != nullptr && routed_ && next_ <= line_) { route(from_, way_, dot(Roads::straight(transform().worldPosition()) - from_.plan(), Roads::wayOf(way_)) + 6.0f); }
 }
 
 void Car::route(const Roads::Crossing& from, int way, float begin)
@@ -833,6 +857,12 @@ void Car::onUpdate(float elapsed)
     else if (blown_ && burning_ > 0.0f)
     {
         burning_ -= elapsed;
+        // The wreck has its dark again once it lies on its wheels. On its side or its roof it has none.
+        if (Entity* shade = childOf(entity(), "Shade"); shade != nullptr && burning_ < 28.0f)
+        {
+            const RigidBody* body = entity().get<RigidBody>();
+            shade->setEnabled(rotate(transform().world().rotation, {0.0f, 1.0f, 0.0f}).y > 0.97f && (body == nullptr || std::fabs(body->velocity.y) < 0.3f));
+        }
         if (burning_ <= 0.0f) { if (Entity* fire = childOf(entity(), "Fire")) { fire->setEnabled(false); } }
     }
     // Nobody but whoever plays changes gears by hand: the town's drivers get the car as it shifts by itself.

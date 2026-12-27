@@ -209,6 +209,7 @@ private:
     // Of its mind.
     EntityHandle foe_;
     float look_ = 0.0f, mood_ = 0.0f, aside_ = 0.0f, dodge_ = 0.0f;
+    float round_ = 1.0f;  // To which side one goes round what is in the way.
     int column_ = 0, row_ = 0, side_ = 0, direction_ = 1;
     float along_ = 0.0f, lane_ = 0.0f, pace_ = 1.2f;
     bool crossing_ = false;

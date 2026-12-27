@@ -850,6 +850,11 @@ def trials():
     s, _ = scene('Dev/Rooms', 'day', at=(hx, 0.3, hz + 1.7), turn=180, cars=0, walkers=0, police=0.0); s.write()
     # A car of the police has two officers in it.
     s, _ = scene('Dev/Patrols', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=8, walkers=0, police=1.0); s.write()
+    # Whoever is wanted in a full street has those after him who are near, and then a car from the precinct: not a whole one out of the air.
+    s, _ = scene('Dev/Called', 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=21, walkers=40, police=0.12, freeRide=True, story='give Pistol 14\nwait 10\nwanted 3\n'); s.write()
+    # How sharply a car turns and in how many metres it stops: on a floor, with nothing in its way.
+    s, _ = scene('Dev/Pad', 'day', at=(0.0, 0.2, 3.0), turn=0, town=False, story='seat Player Start wheel\n'); s.entities = [e for e in s.entities if e['name'] not in ('City', 'Country')]
+    s.add('Floor', (0, -0.5, 0), BoxCollider={'size': [3000, 1, 3000]}); car(s, 'Calder', 'Grey', 'Start', (0.0, 0.0), 0); s.write()
     # The law is where its officers are. A car taken behind an officer's back is not his business; before his eyes it is.
     for name, heading in (('Unseen', 90), ('Seen', -90)):      # Somebody turned by 90 looks east, by -90 west: the car is to the west of him.
         s, _ = scene('Dev/' + name, 'day', at=(130.0, 0.2, 291.9), turn=-90, cars=0, walkers=0, police=0.0)
